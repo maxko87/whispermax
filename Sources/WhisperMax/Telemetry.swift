@@ -13,7 +13,7 @@ final class Telemetry {
 
     /// Project API key of the WhisperMax project in PostHog. These keys can only send events, which
     /// is why they're meant to ship inside apps. Empty means nothing is sent.
-    private static let apiKey = ""
+    private static let apiKey = "phc_wYtVzVkwATgxXtniWWJyPXchdeBZPATEEg5PkPjABNJU"
     private static let endpoint = URL(string: "https://us.i.posthog.com/i/v0/e/")!
 
     private let d = UserDefaults.standard
