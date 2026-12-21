@@ -250,6 +250,7 @@ html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: #fff; }
 a { color: var(--wm-accent); }
 .wm-page p { margin: 0 0 12px; }
+.wm-page .wm-sub { margin: 0 auto 28px; }
 
 .wm-buttons {
   display: flex;
