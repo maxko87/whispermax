@@ -1,0 +1,11 @@
+{
+  "openwhispr-ribbon-1": {
+    "note": "OpenWhispr 1.12.7 (free, open source, github.com/OpenWhispr/openwhispr) set up for on-device transcription, with the speech model its setup recommends on an Apple silicon Mac for English and other European languages: its own Ribbon 1 (509 MB download). OpenWhispr has no command for files, so the app has to be running (see tools/openwhispr_api.py); the script sends the app's local server each recording's path and the app transcribes it on this Mac. The text is the speech model's own: the optional clean-up model that removes filler words and fixes grammar in live dictation is not applied by this route, and the live path (microphone, typing into the front app) is not exercised. OpenWhispr's default out of the box is its cloud service, which needs an account and is not measured here. The app reports no time, so the time is the script's wait for the answer: reading the file and recognizing it, with the model already loaded. No language is passed. Run with: python3 run_engine.py openwhispr-ribbon-1 --engines engines-openwhispr.json --batch 50",
+    "command": "python3 -I tools/openwhispr_api.py --model openwhispr-ribbon-1 {audio}",
+    "batch_command": "python3 -I tools/openwhispr_api.py --model openwhispr-ribbon-1 {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  }
+}
