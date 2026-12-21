@@ -1,6 +1,7 @@
 # WhisperMax
 
-Menu bar dictation for macOS, served from https://maxkolysh.com/whispermax.
+Free, open-source dictation for macOS that runs entirely on your Mac. Download it at
+**[whispermax.app](https://whispermax.app)**.
 
 - Hold fn: push to talk. Let go and the text is pasted at the cursor.
 - Double-tap fn (or fn + Space): hands-free until the next fn press.
@@ -11,6 +12,20 @@ Transcription runs on the Mac. Whisper models come from
 [WhisperKit](https://github.com/argmaxinc/WhisperKit) and are downloaded after install, never bundled.
 Apple Speech (macOS 26) is offered as the instant, less accurate option.
 
+Needs a Mac with Apple silicon and macOS 14 or newer. MIT licensed, see [LICENSE](LICENSE).
+
+## Building from source
+
+```bash
+brew install xcodegen
+swift build -c release            # command-line build, enough for the tests and benchmarks below
+xcodegen generate && open WhisperMax.xcodeproj   # the full app
+```
+
+To run your own signed build, set `DEVELOPMENT_TEAM` in `project.yml` to your Apple developer team
+and change the bundle id prefix. Bug reports and pull requests are welcome at
+[github.com/maxko87/whispermax/issues](https://github.com/maxko87/whispermax/issues).
+
 ## Layout
 
 - `Sources/WhisperMaxCore`: pure logic with unit tests (the fn state machine, text cleanup, audio analysis).
@@ -20,10 +35,12 @@ Apple Speech (macOS 26) is offered as the instant, less accurate option.
 - `project.yml`: XcodeGen spec for the signed builds. Two app targets share the code and bundle id:
   `WhisperMaxApp` (website, Developer ID, pastes into other apps) and `WhisperMaxStore` (Mac App
   Store, sandboxed, built with the `APPSTORE` flag; see `Distribution` in `Support.swift`).
-- `scripts/build-app.sh`: archives, signs with Developer ID, notarizes, zips, and copies the download
-  into `public/downloads/whispermax`.
+- `scripts/build-app.sh`: archives, signs with Developer ID, notarizes, zips into `dist/`, and
+  updates `docs/version.json`.
 - `scripts/build-appstore.sh`: archives the sandboxed build and uploads it to App Store Connect.
 - `appstore/`: the App Store screenshots (2880x1800) and the HTML they were rendered from.
+- `docs/`: the website at whispermax.app (GitHub Pages), including `version.json`, which running
+  apps check once a day, and `install.sh`.
 
 ## Commands
 
@@ -42,12 +59,16 @@ Both scripts need Xcode signed in to the developer account (Xcode, Settings, Acc
 `brew install xcodegen`.
 
 1. Bump `VERSION`.
-2. `./scripts/build-app.sh` (website), then commit `public/downloads/whispermax/*` and push to
-   master. Running apps see the new `version.json` within a day and show "Get WhisperMax x.y".
-3. `./scripts/build-appstore.sh` (App Store). In App Store Connect (app id 6850028289), add a new
-   macOS version, pick the processed build, and submit it for review. Version 1.0.1 was submitted
-   on 2026-12-20. The listing's privacy policy is https://maxkolysh.com/whispermax-privacy and the
-   App Privacy answer is "Data Not Collected".
+2. `./scripts/build-app.sh` (website build). Then publish the zip and the site:
+   `gh release create v$(cat VERSION) dist/WhisperMax.zip --title "WhisperMax $(cat VERSION)"`,
+   commit `docs/version.json`, and push to main. Running apps see the new `version.json` within a
+   day and show "Get WhisperMax x.y". The download button always points at the latest release.
+3. `./scripts/build-appstore.sh` (App Store). In App Store Connect, add a new macOS version, pick
+   the processed build, and submit it for review. The App Privacy answer is "Data Not Collected"
+   and the privacy policy is https://whispermax.app/privacy.
+
+Apps from version 1.0.4 and earlier check `maxkolysh.com/downloads/whispermax/version.json`
+instead, which stays in place and points here.
 
 ## Benchmarks (M1 Max, Whisper Large v3 Turbo 626MB, Neural Engine)
 
