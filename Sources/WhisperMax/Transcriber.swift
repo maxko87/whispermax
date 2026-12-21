@@ -12,6 +12,23 @@ final class Transcriber: ObservableObject {
         case loading(id: String)
         case ready(id: String)
         case failed(String)
+
+        /// The same state with a retired model's id shown as the listed model that replaced it.
+        var listed: State {
+            switch self {
+            case .downloading(let id, let p): return .downloading(id: ModelOption.listedID(for: id), progress: p)
+            case .loading(let id): return .loading(id: ModelOption.listedID(for: id))
+            case .ready(let id): return .ready(id: ModelOption.listedID(for: id))
+            default: return self
+            }
+        }
+    }
+
+    /// A model being prepared in the background to replace the one in use (see `switchInBackground`).
+    struct PendingSwitch: Equatable {
+        let id: String
+        /// Download progress, or nil once it is optimizing for this Mac.
+        let progress: Double?
     }
 
     @Published private(set) var state: State = .noModel {
@@ -25,11 +42,13 @@ final class Transcriber: ObservableObject {
         }
     }
     @Published private(set) var downloadedIDs: Set<String> = []
+    @Published private(set) var pendingSwitch: PendingSwitch?
 
     private var kit: WhisperKit?
     private var parakeet: ParakeetEngine?
     private var loadedID: String?
     private var loadTask: Task<Void, Never>?
+    private var switchTask: Task<Void, Never>?
 
     nonisolated static let baseFolder: URL = {
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -136,6 +155,8 @@ final class Transcriber: ObservableObject {
 
     /// Downloads (if needed) and loads `id`. The previous model keeps working until the new one is ready.
     func use(_ id: String) {
+        switchTask?.cancel()
+        pendingSwitch = nil
         guard !id.isEmpty else { state = .noModel; return }
         if loadedID == id, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: id); return }
         loadTask?.cancel()
@@ -143,57 +164,19 @@ final class Transcriber: ObservableObject {
             useApple(id)
             return
         }
-        if let variant = ParakeetEngine.Variant(rawValue: id) {
-            useParakeet(variant)
-            return
-        }
         loadTask = Task(priority: .userInitiated) { [weak self] in
             guard let self else { return }
-            // Keep macOS from throttling the one-time model optimization, which can take minutes.
-            let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Preparing the speech model")
-            defer { ProcessInfo.processInfo.endActivity(activity) }
+            state = Self.isDownloaded(id) ? .loading(id: id) : .downloading(id: id, progress: 0)
             do {
-                let folder: URL
-                if Self.isDownloaded(id) {
-                    folder = Self.modelFolder(id)
-                } else {
-                    state = .downloading(id: id, progress: 0)
-                    folder = try await WhisperKit.download(variant: id, downloadBase: Self.baseFolder) { progress in
-                        let fraction = progress.fractionCompleted
-                        Task { @MainActor [weak self] in
-                            guard let self, case .downloading(let current, _) = self.state, current == id else { return }
-                            self.state = .downloading(id: id, progress: fraction)
-                        }
-                    }
-                    try Task.checkCancellation()
-                    FileManager.default.createFile(atPath: folder.appendingPathComponent(Self.completeMarker).path, contents: Data())
-                    refreshDownloaded()
+                let model = try await load(id) { [weak self] fraction in
+                    guard let self, case .downloading(let current, _) = self.state, current == id else { return }
+                    self.state = fraction >= 1 ? .loading(id: id) : .downloading(id: id, progress: fraction)
                 }
-                state = .loading(id: id)
-                let config = WhisperKitConfig(
-                    model: id,
-                    downloadBase: Self.baseFolder,
-                    modelFolder: folder.path,
-                    tokenizerFolder: Self.baseFolder,
-                    verbose: false,
-                    logLevel: .error,
-                    prewarm: false,
-                    load: true,
-                    download: false
-                )
-                let newKit = try await WhisperKit(config)
                 try Task.checkCancellation()
-                // First inference is slow; do it now instead of on the user's first dictation.
-                _ = try? await newKit.transcribe(audioArray: Self.warmupAudio(), decodeOptions: Self.options(language: "en", englishOnly: false, prompt: nil))
-                try Task.checkCancellation()
-                kit = newKit
-                parakeet = nil
-                loadedID = id
-                appleLocale = nil
-                state = .ready(id: id)
-            } catch is CancellationError {
-                // A newer request replaced this one.
+                install(model, id: id)
             } catch {
+                // Cancelled: a newer request replaced this one.
+                guard !(error is CancellationError), !Task.isCancelled else { return }
                 NSLog("WhisperMax: model \(id) failed: \(error)")
                 state = .failed("Couldn't load the model: \(error.localizedDescription)")
                 if let loadedID, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: loadedID) }
@@ -201,36 +184,114 @@ final class Transcriber: ObservableObject {
         }
     }
 
-    private func useParakeet(_ variant: ParakeetEngine.Variant) {
-        let id = variant.rawValue
-        loadTask = Task(priority: .userInitiated) { [weak self] in
+    /// Moves from `oldID`, the model the user is on, to `newID` without interrupting dictation:
+    /// `oldID` keeps working while `newID` downloads and loads, then `newID` takes over. If that
+    /// fails, the user stays on `oldID` and the next launch tries again. `stillWanted` is asked
+    /// right before the switch, in case the user changed a setting that rules it out meanwhile.
+    func switchInBackground(from oldID: String, to newID: String,
+                            stillWanted: @escaping () -> Bool, switched: @escaping () -> Void) {
+        let alreadyDownloaded = Self.isDownloaded(newID)
+        if alreadyDownloaded {
+            // It only needs loading, so go straight to it instead of also preparing the old model,
+            // which can take minutes the first time after an update.
+            loadTask?.cancel()
+            state = .loading(id: newID)
+        } else {
+            use(oldID)
+            pendingSwitch = PendingSwitch(id: newID, progress: 0)
+        }
+        switchTask = Task(priority: alreadyDownloaded ? .userInitiated : .utility) { [weak self] in
             guard let self else { return }
-            let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Preparing the speech model")
-            defer { ProcessInfo.processInfo.endActivity(activity) }
-            state = Self.isDownloaded(id) ? .loading(id: id) : .downloading(id: id, progress: 0)
             do {
-                let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder) { fraction in
-                    Task { @MainActor [weak self] in
-                        guard let self, case .downloading(let current, _) = self.state, current == id else { return }
-                        self.state = fraction >= 1 ? .loading(id: id) : .downloading(id: id, progress: fraction)
-                    }
+                let model = try await load(newID) { [weak self] fraction in
+                    guard let self, !alreadyDownloaded, self.pendingSwitch?.id == newID else { return }
+                    self.pendingSwitch = PendingSwitch(id: newID, progress: fraction >= 1 ? nil : fraction)
                 }
                 try Task.checkCancellation()
-                parakeet = engine
-                kit = nil
-                appleLocale = nil
-                loadedID = id
-                refreshDownloaded()
-                state = .ready(id: id)
-            } catch is CancellationError {
-                // A newer request replaced this one.
+                pendingSwitch = nil
+                guard stillWanted() else {
+                    if alreadyDownloaded { use(oldID) }
+                    return
+                }
+                loadTask?.cancel()  // the old model may still be loading; it isn't needed now
+                install(model, id: newID)
+                switched()
             } catch {
-                NSLog("WhisperMax: model \(id) failed: \(error)")
-                state = .failed("Couldn't load the model: \(error.localizedDescription)")
-                if let loadedID, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: loadedID) }
+                guard !(error is CancellationError), !Task.isCancelled else { return }
+                NSLog("WhisperMax: background switch to \(newID) failed: \(error)")
+                pendingSwitch = nil
+                if alreadyDownloaded { use(oldID) }
             }
         }
     }
+
+    /// A loaded model, ready to transcribe.
+    private enum Loaded {
+        case whisper(WhisperKit)
+        case parakeet(ParakeetEngine)
+    }
+
+    /// Downloads `id` if needed and loads it, without touching the model in use. `progress` gets
+    /// the download fraction, then 1 when the download is done and loading starts.
+    private func load(_ id: String, progress: @escaping @MainActor (Double) -> Void) async throws -> Loaded {
+        // Keep macOS from throttling the one-time model optimization, which can take minutes.
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Preparing the speech model")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+        let report: @Sendable (Double) -> Void = { fraction in
+            Task { @MainActor in progress(fraction) }
+        }
+        if let variant = ParakeetEngine.Variant(rawValue: id) {
+            let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder, progress: report)
+            refreshDownloaded()
+            return .parakeet(engine)
+        }
+        let folder: URL
+        if Self.isDownloaded(id) {
+            folder = Self.modelFolder(id)
+        } else {
+            folder = try await WhisperKit.download(variant: id, downloadBase: Self.baseFolder) { p in
+                report(p.fractionCompleted)
+            }
+            try Task.checkCancellation()
+            FileManager.default.createFile(atPath: folder.appendingPathComponent(Self.completeMarker).path, contents: Data())
+            refreshDownloaded()
+            report(1)
+        }
+        let config = WhisperKitConfig(
+            model: id,
+            downloadBase: Self.baseFolder,
+            modelFolder: folder.path,
+            tokenizerFolder: Self.baseFolder,
+            verbose: false,
+            logLevel: .error,
+            prewarm: false,
+            load: true,
+            download: false
+        )
+        let newKit = try await WhisperKit(config)
+        try Task.checkCancellation()
+        // First inference is slow; do it now instead of on the user's first dictation.
+        _ = try? await newKit.transcribe(audioArray: Self.warmupAudio(), decodeOptions: Self.options(language: "en", englishOnly: false, prompt: nil))
+        return .whisper(newKit)
+    }
+
+    private func install(_ model: Loaded, id: String) {
+        switch model {
+        case .whisper(let newKit): kit = newKit; parakeet = nil
+        case .parakeet(let engine): parakeet = engine; kit = nil
+        }
+        appleLocale = nil
+        loadedID = id
+        state = .ready(id: id)
+    }
+
+#if DEBUG
+    /// For Settings screenshots: shows `id` as in use and, optionally, a background switch.
+    func previewSwitch(from id: String, to newID: String?, progress: Double?) {
+        state = .ready(id: id)
+        pendingSwitch = newID.map { PendingSwitch(id: $0, progress: progress) }
+    }
+#endif
 
     func delete(_ id: String) {
         guard id != loadedID, ModelOption.named(id)?.engine != .apple else { return }

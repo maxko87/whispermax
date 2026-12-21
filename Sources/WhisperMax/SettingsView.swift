@@ -85,6 +85,13 @@ struct SettingsView: View {
     }
 
     private var modelStatusText: String {
+        guard let pending = transcriber.pendingSwitch else { return currentModelStatus }
+        let name = ModelOption.named(pending.id)?.name ?? pending.id
+        let step = pending.progress.map { "downloading, \(Int($0 * 100))%" } ?? "optimizing it for this Mac"
+        return "\(currentModelStatus) Switching to \(name) in the background (\(step)). Dictation keeps working meanwhile."
+    }
+
+    private var currentModelStatus: String {
         switch transcriber.state {
         case .noModel: return "Choose one below. Models download once from Hugging Face, then work offline."
         case .downloading(let id, let p): return "Downloading \(ModelOption.named(id)?.name ?? id)… \(Int(p * 100))%"
@@ -102,9 +109,11 @@ struct SettingsView: View {
         Section {
             ForEach(ModelOption.all) { option in
                 ModelRow(option: option,
-                         selected: settings.modelID == option.id,
-                         recommended: option.id == ModelOption.recommendedID(language: settings.language),
-                         state: transcriber.state,
+                         selected: ModelOption.listedID(for: settings.modelID) == option.id,
+                         recommended: option.id != ModelOption.recommendedID(language: settings.language) ? nil
+                            : settings.language == "en" ? "Recommended for English" : "Recommended",
+                         state: transcriber.state.listed,
+                         pending: transcriber.pendingSwitch?.id == option.id ? transcriber.pendingSwitch : nil,
                          downloaded: transcriber.downloadedIDs.contains(option.id),
                          unsupportedReason: !option.isAvailableOnThisMac ? option.unavailableReason
                             : option.supports(language: settings.language) ? nil : option.languageReason(settings.language),
@@ -239,8 +248,11 @@ private struct SetupRow: View {
 private struct ModelRow: View {
     let option: ModelOption
     let selected: Bool
-    let recommended: Bool
+    /// Badge text when this is the recommended model.
+    let recommended: String?
     let state: Transcriber.State
+    /// Set while this model is being prepared in the background to replace the one in use.
+    let pending: Transcriber.PendingSwitch?
     let downloaded: Bool
     /// Why it can't be used here (an older chip, an older macOS, or the Language setting), if so.
     let unsupportedReason: String?
@@ -258,8 +270,8 @@ private struct ModelRow: View {
                 HStack(spacing: 6) {
                     Text(option.name).fontWeight(.medium)
                     Text(option.sizeLabel).font(.caption).foregroundStyle(.secondary)
-                    if recommended {
-                        Text("Recommended")
+                    if let recommended {
+                        Text(recommended)
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 6).padding(.vertical, 1)
                             .background(Capsule().fill(Color.accentColor.opacity(0.15)))
@@ -269,6 +281,11 @@ private struct ModelRow: View {
                 Text(unsupportedReason ?? option.summary)
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if !unsupported, let caveat = option.caveat {
+                    Text(caveat)
+                        .font(.caption.weight(.medium)).foregroundStyle(.primary.opacity(0.75))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !unsupported, let speed {
                     Text(speed)
                         .font(.caption).foregroundStyle(.secondary)
@@ -278,11 +295,11 @@ private struct ModelRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
-                if !unsupported && !selected {
+                if !unsupported && !selected && pending == nil {
                     Button(downloaded || option.engine == .apple ? "Use" : "Download", action: select)
                         .controlSize(.small)
                 }
-                if downloaded && !isActive && !selected && option.engine != .apple {
+                if downloaded && !isActive && !selected && pending == nil && option.engine != .apple {
                     Button("Delete", role: .destructive, action: delete).buttonStyle(.link).font(.caption)
                 }
             }
@@ -300,6 +317,10 @@ private struct ModelRow: View {
     }
 
     private var status: String? {
+        if let pending {
+            return pending.progress.map { "Switching to this in the background: downloading… \(Int($0 * 100))%" }
+                ?? "Switching to this in the background: optimizing for this Mac…"
+        }
         switch state {
         case .downloading(let id, let p) where id == option.id: return "Downloading… \(Int(p * 100))%"
         case .loading(let id) where id == option.id: return "Optimizing for this Mac. The first time takes a few minutes…"

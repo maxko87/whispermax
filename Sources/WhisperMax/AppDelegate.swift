@@ -24,9 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 #if DEBUG
-        // Debug builds only: WhisperMax --render-settings /tmp/settings.png [language code]
+        // Debug builds only: WhisperMax --render-settings /tmp/settings.png [language code] [switching]
+        // "switching" shows a user on the old Whisper build while Parakeet v2 downloads.
         if let i = CommandLine.arguments.firstIndex(of: "--render-settings"), i + 1 < CommandLine.arguments.count {
-            renderSettings(to: CommandLine.arguments[i + 1], language: i + 2 < CommandLine.arguments.count ? CommandLine.arguments[i + 2] : "en")
+            let a = CommandLine.arguments
+            renderSettings(to: a[i + 1], language: i + 2 < a.count ? a[i + 2] : "en", switching: a.contains("switching"))
             NSApp.terminate(nil)
             return
         }
@@ -45,7 +47,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         controller.applyHotkeySetting()
         startMonitor()
 
-        if !settings.modelID.isEmpty { transcriber.use(settings.modelID) }
+        startModel()
 
         transcriber.$state.sink { [weak self] _ in
             DispatchQueue.main.async { self?.updateIcon() }
@@ -81,6 +83,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showSettings()
         return true
+    }
+
+    /// Loads the chosen model. A new install starts downloading the recommended one right away, and
+    /// a user on a model we no longer list moves to its replacement once that is ready.
+    private func startModel() {
+        if settings.modelID.isEmpty {
+            settings.modelID = ModelOption.recommendedID(language: settings.language)
+        }
+        let current = settings.modelID
+        guard let target = ModelOption.replacement(for: current, language: settings.language, vocabulary: settings.vocabulary) else {
+            transcriber.use(current)
+            // Free the disk space of a retired model the user has moved off.
+            for retired in ModelOption.retired.map(\.id) where retired != current && Transcriber.isDownloaded(retired) {
+                transcriber.delete(retired)
+            }
+            return
+        }
+        guard Transcriber.isDownloaded(current) else {
+            // Nothing to keep working meanwhile, so don't download the old model again.
+            settings.modelID = target
+            transcriber.use(target)
+            return
+        }
+        NSLog("WhisperMax: moving from \(current) to \(target) in the background")
+        transcriber.switchInBackground(
+            from: current, to: target,
+            stillWanted: { [settings] in
+                settings.modelID == current
+                    && ModelOption.replacement(for: current, language: settings.language, vocabulary: settings.vocabulary) == target
+            },
+            switched: { [weak self] in
+                guard let self else { return }
+                settings.modelID = target
+                // Nothing lists the old model anymore, so free its disk space.
+                transcriber.delete(current)
+            })
     }
 
     private var setupComplete: Bool {
@@ -219,10 +257,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 #if DEBUG
     /// Draws the Settings window (model and preference sections only) into a PNG.
-    private func renderSettings(to path: String, language: String) {
-        let previous = settings.language
+    private func renderSettings(to path: String, language: String, switching: Bool) {
+        let previous = (settings.language, settings.modelID)
         settings.language = language
-        defer { settings.language = previous }
+        defer { (settings.language, settings.modelID) = previous }
+        if switching {
+            settings.modelID = ModelOption.retiredWhisperTurboID
+            transcriber.previewSwitch(from: ModelOption.retiredWhisperTurboID, to: ModelOption.parakeetEnglishID, progress: 0.42)
+        } else if let id = settings.modelID.isEmpty ? nil : settings.modelID, transcriber.downloadedIDs.contains(id) {
+            transcriber.previewSwitch(from: id, to: nil, progress: nil)
+        }
         let size = NSSize(width: 580, height: 1080)
         let host = NSHostingView(rootView: SettingsView(transcriber: transcriber, history: history, updater: updater, screenshot: true)
             .frame(width: size.width, height: size.height))

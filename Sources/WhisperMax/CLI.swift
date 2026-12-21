@@ -39,6 +39,13 @@ enum CLI {
     }
 
     private static func main() async throws {
+#if DEBUG
+        if let i = CommandLine.arguments.firstIndex(of: "--simulate-switch"), i + 3 < CommandLine.arguments.count {
+            let a = CommandLine.arguments
+            try await simulateSwitch(from: a[i + 1], to: a[i + 2], audio: URL(fileURLWithPath: a[i + 3]))
+            return
+        }
+#endif
         if CommandLine.arguments.contains("--apple") {
             if #available(macOS 26.0, *) { try await appleMain() } else { print("needs macOS 26") }
             return
@@ -221,4 +228,34 @@ enum CLI {
             print("  → \(TextCleanup.clean(raw))")
         }
     }
+
+#if DEBUG
+    /// Runs the background model switch existing users get after an update, on the models on disk,
+    /// without reading or writing the app's settings and without deleting anything. Prints each
+    /// change of state, transcribes `audio` whenever a model is ready, and stops once switched.
+    @MainActor
+    private static func simulateSwitch(from oldID: String, to newID: String, audio: URL) async throws {
+        let samples = try AudioRecorder.loadFile(audio)
+        let start = Date()
+        func log(_ text: String) { print(String(format: "%6.1fs  %@", Date().timeIntervalSince(start), text)) }
+        let transcriber = Transcriber()
+        var switched = false
+        transcriber.switchInBackground(from: oldID, to: newID, stillWanted: { true }, switched: { switched = true })
+        var last = ""
+        var transcribedWith: Set<String> = []
+        while Date().timeIntervalSince(start) < 1800 {
+            let line = "state \(transcriber.state), pending \(transcriber.pendingSwitch.map { "\($0.id) \($0.progress.map { String(format: "%.0f%%", $0 * 100) } ?? "optimizing")" } ?? "none")"
+            if line != last { log(line); last = line }
+            if let id = transcriber.readyModelID, !transcribedWith.contains(id) {
+                transcribedWith.insert(id)
+                let t = Date()
+                let text = try await transcriber.transcribe(samples, language: "en", vocabulary: "")
+                log(String(format: "dictation works with %@ (%.2fs): %@", id, Date().timeIntervalSince(t), text))
+            }
+            if switched, transcribedWith.contains(newID) { log("switched"); return }
+            try await Task.sleep(nanoseconds: 250_000_000)
+        }
+        log("gave up after 30 minutes")
+    }
+#endif
 }

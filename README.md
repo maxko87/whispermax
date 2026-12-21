@@ -87,8 +87,8 @@ Word errors are counted after normalizing case, punctuation and number spellings
 | --- | --- | --- | --- |
 | Parakeet v2 (`parakeet-tdt-0.6b-v2`) | 0.07 to 0.11 s | 0.7 s | 0.8% |
 | Parakeet v3 (`parakeet-tdt-0.6b-v3`) | 0.06 to 0.13 s | 1.0 s | 1.6% |
-| Whisper Large v3 Turbo (`openai_whisper-large-v3-v20240930_626MB`) | 1.1 to 1.8 s | 5.4 s | 0.4% |
-| Same Whisper model, `..._turbo_632MB` build | 0.7 to 1.3 s | 4.1 s | 0.4% (identical text) |
+| Whisper Large v3 Turbo (`openai_whisper-large-v3-v20240930_turbo_632MB`) | 0.7 to 1.3 s | 4.1 s | 0.4% |
+| Same model, `..._626MB` build (the default through 1.0.5) | 1.1 to 1.8 s | 5.4 s | 0.4% (identical text) |
 | Whisper Small, English (`openai_whisper-small.en_217MB`) | 0.4 to 1.2 s | 3.7 s | 0.8% |
 
 In the app, Parakeet's text appears about 0.2 to 0.3 s after you let go: the app keeps recording
@@ -99,8 +99,10 @@ are split at pauses after 20 seconds and transcribed while you keep talking. Spl
 pause would bring Whisper down to about 0.6 to 1.2 s but breaks capitals and punctuation at the cuts.
 
 Apple Speech returned final text 0.1 to 0.2 s after the audio ended, with more errors on names and
-numbers. The Whisper encoder takes about 0.9 s on an M1 regardless of clip length (0.5 s in the
-`_turbo_632MB` build), and running it on the GPU was no faster.
+numbers. The Whisper encoder takes about 0.5 s on an M1 regardless of clip length (0.9 s in the
+older `_626MB` build), and running it on the GPU was no faster. Users on the `_626MB` build move to
+Parakeet v2 (English, no vocabulary list) or to the `_turbo_632MB` build after updating; the old
+model keeps working while the new one downloads.
 
 ## fn key and Apple Dictation
 

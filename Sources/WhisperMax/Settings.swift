@@ -39,7 +39,12 @@ struct ModelOption: Identifiable, Hashable {
 
     static let parakeetEnglishID = "parakeet-tdt-0.6b-v2"
     static let parakeetMultilingualID = "parakeet-tdt-0.6b-v3"
-    static let whisperTurboID = "openai_whisper-large-v3-v20240930_626MB"
+    /// Argmax's "turbo" build of Whisper Large v3 Turbo: word-for-word the same text as the 626MB
+    /// build it replaced, with an encoder that runs in about half the time.
+    static let whisperTurboID = "openai_whisper-large-v3-v20240930_turbo_632MB"
+    /// The default Whisper build through 1.0.5. No longer listed; users on it are moved over by
+    /// `replacement(for:language:vocabulary:)`.
+    static let retiredWhisperTurboID = "openai_whisper-large-v3-v20240930_626MB"
     static let appleID = "apple-speech"
 
     /// Parakeet v2 for English: about ten times faster than Whisper and nearly as accurate.
@@ -52,17 +57,17 @@ struct ModelOption: Identifiable, Hashable {
         ModelOption(id: parakeetEnglishID,
                     name: "Parakeet v2",
                     sizeLabel: "450 MB",
-                    summary: "Text appears a fraction of a second after you let go, nearly as accurate as Whisper. English only, and doesn't use the vocabulary list.",
+                    summary: "The fastest accurate model. Text appears a fraction of a second after you let go, and it's nearly as accurate as Whisper.",
                     engine: .parakeet, requiresM2: false, englishOnly: true),
         ModelOption(id: whisperTurboID,
                     name: "Whisper Large v3 Turbo",
-                    sizeLabel: "627 MB",
+                    sizeLabel: "632 MB",
                     summary: "The most accurate, including names, numbers and punctuation. Many languages, and uses the vocabulary list.",
                     engine: .whisper, requiresM2: false, englishOnly: false),
         ModelOption(id: parakeetMultilingualID,
                     name: "Parakeet v3",
                     sizeLabel: "470 MB",
-                    summary: "As fast as Parakeet v2, for English and 24 other European languages. A little less accurate on English than v2. Doesn't use the vocabulary list.",
+                    summary: "As fast as Parakeet v2, for English and 24 other European languages. A little less accurate on English than v2.",
                     engine: .parakeet, requiresM2: false, englishOnly: false),
         ModelOption(id: appleID,
                     name: "Apple Speech",
@@ -81,7 +86,36 @@ struct ModelOption: Identifiable, Hashable {
                     engine: .whisper, requiresM2: false, englishOnly: false),
     ]
 
-    static func named(_ id: String) -> ModelOption? { all.first { $0.id == id } }
+    /// Models no longer offered, still known so their names show while users move off them.
+    static let retired: [ModelOption] = [
+        ModelOption(id: retiredWhisperTurboID,
+                    name: "Whisper Large v3 Turbo (older build)",
+                    sizeLabel: "627 MB",
+                    summary: "Replaced by a faster build of the same model.",
+                    engine: .whisper, requiresM2: false, englishOnly: false),
+    ]
+
+    static func named(_ id: String) -> ModelOption? { (all + retired).first { $0.id == id } }
+
+    /// The listed model a retired one shows as in the picker.
+    static func listedID(for id: String) -> String {
+        id == retiredWhisperTurboID ? whisperTurboID : id
+    }
+
+    /// Where a user on a retired model moves to, or nil to stay. The old default Whisper build
+    /// moves to Parakeet v2 for English dictation without a vocabulary list (Parakeet ignores it),
+    /// otherwise to the faster build of the same Whisper model.
+    static func replacement(for id: String, language: String, vocabulary: String) -> String? {
+        guard id == retiredWhisperTurboID else { return nil }
+        let usesVocabulary = !vocabulary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return language == "en" && !usesVocabulary ? parakeetEnglishID : whisperTurboID
+    }
+
+    /// A limit worth stating plainly next to the model's name.
+    var caveat: String? {
+        guard engine == .parakeet else { return nil }
+        return englishOnly ? "English only. Ignores the vocabulary list." : "Ignores the vocabulary list."
+    }
 
     /// Languages Parakeet v3 knows, among the ones in the Language picker ("" is auto-detect,
     /// which v3 does among its own 25 languages).
@@ -111,8 +145,8 @@ struct ModelOption: Identifiable, Hashable {
         switch id {
         case Self.whisperTurboID:
             return AppInfo.isM1
-                ? "On your \(chip): text appears about 1.2 to 1.6 seconds after you let go."
-                : "On your \(chip): should be faster than the 1.2 to 1.6 seconds measured on an M1. Your real speed shows here after a few dictations."
+                ? "On your \(chip): text appears about 0.8 to 1.2 seconds after you let go."
+                : "On your \(chip): should be faster than the 0.8 to 1.2 seconds measured on an M1. Your real speed shows here after a few dictations."
         case Self.appleID:
             return nil
         case _ where engine == .parakeet:
@@ -168,7 +202,7 @@ final class AppSettings: ObservableObject {
     private let d = UserDefaults.standard
 
     @Published var hotkey: HotkeyChoice { didSet { d.set(hotkey.rawValue, forKey: "hotkey") } }
-    /// Empty until the user picks a model in onboarding.
+    /// Empty until the first launch picks the recommended model.
     @Published var modelID: String { didSet { d.set(modelID, forKey: "modelID") } }
     @Published var language: String { didSet { d.set(language, forKey: "language") } }
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "vocabulary") } }
