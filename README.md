@@ -1,7 +1,12 @@
 # WhisperMax
 
-Free, open-source dictation for macOS that runs entirely on your Mac. Download it at
-**[whispermax.app](https://whispermax.app)**.
+Free, open-source dictation for macOS that runs entirely on your Mac.
+
+<p align="center">
+  <a href="https://github.com/maxko87/whispermax/releases/latest/download/WhisperMax.zip"><img src=".github/download-for-mac.svg" alt="Download WhisperMax for Mac" width="300"></a>
+  <br>
+  <sub>Free · Apple silicon (M1 or newer), macOS 14+ · More at <a href="https://whispermax.app">whispermax.app</a></sub>
+</p>
 
 - Hold fn: push to talk. Let go and the text is pasted at the cursor.
 - Double-tap fn (or fn + Space): hands-free until the next fn press.
