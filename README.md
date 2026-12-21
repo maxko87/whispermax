@@ -28,23 +28,31 @@ MIT licensed, see [LICENSE](LICENSE).
 ## How it compares
 
 <!-- benchmark:start (written by bench/tools/publish.py, do not edit by hand) -->
-Timed against five other free, open-source dictation apps for Mac, on the same recordings and the
+Measured against five other free, open-source dictation apps for Mac, on the same recordings and the
 same Mac.
 
-| App | 10&nbsp;s&nbsp;wait | 20&nbsp;s&nbsp;wait | 1&nbsp;min&nbsp;wait | Overall | Download | On&nbsp;disk | Model |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **WhisperMax**&nbsp;1.0.8<br><sub>Parakeet v2</sub> | **103&nbsp;ms** | **139&nbsp;ms** | **367&nbsp;ms** | **116x** | **3.5&nbsp;MB** | **6.7&nbsp;MB** | **464&nbsp;MB** |
-| FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub> | 114&nbsp;ms | 206&nbsp;ms | 570&nbsp;ms | 97x | 83&nbsp;MB | 219&nbsp;MB | 483&nbsp;MB |
-| OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub> | 125&nbsp;ms | 226&nbsp;ms | 619&nbsp;ms | 89x | 374&nbsp;MB | 943&nbsp;MB | 636&nbsp;MB |
-| MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub> | 126&nbsp;ms | 205&nbsp;ms | 385&nbsp;ms | 113x | 181&nbsp;MB | 442&nbsp;MB | 483&nbsp;MB |
-| Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub> | 142&nbsp;ms | 253&nbsp;ms | 662&nbsp;ms | 83x | 15&nbsp;MB | 34&nbsp;MB | 731&nbsp;MB |
-| Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub> | 168&nbsp;ms | 292&nbsp;ms | 766&nbsp;ms | 71x | 50&nbsp;MB | 123&nbsp;MB | 802&nbsp;MB |
+<table>
+<thead>
+<tr><th rowspan="2" align="left">App</th><th colspan="4">Latency after dictation</th><th colspan="2">Accuracy (words wrong)</th><th colspan="1">Size</th></tr>
+<tr><th align="right">10&nbsp;s</th><th align="right">20&nbsp;s</th><th align="right">1&nbsp;min</th><th align="right">Average</th><th align="right">All&nbsp;recordings</th><th align="right">Dictated&nbsp;messages</th><th align="right">Download</th></tr>
+</thead>
+<tbody>
+<tr><td><b>WhisperMax</b>&nbsp;1.0.8<br><sub>Parakeet v2</sub></td><td align="right"><b>103&nbsp;ms</b></td><td align="right"><b>139&nbsp;ms</b></td><td align="right"><b>367&nbsp;ms</b></td><td align="right"><b>209&nbsp;ms</b></td><td align="right">7.5%</td><td align="right">6.1%</td><td align="right"><b>3.5&nbsp;MB</b></td></tr>
+<tr><td>FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub></td><td align="right">114&nbsp;ms</td><td align="right">206&nbsp;ms</td><td align="right">570&nbsp;ms</td><td align="right">250&nbsp;ms</td><td align="right">7.9%</td><td align="right">7.0%</td><td align="right">83&nbsp;MB</td></tr>
+<tr><td>OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub></td><td align="right">125&nbsp;ms</td><td align="right">226&nbsp;ms</td><td align="right">619&nbsp;ms</td><td align="right">272&nbsp;ms</td><td align="right">12.8%*</td><td align="right">6.0%</td><td align="right">374&nbsp;MB</td></tr>
+<tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">7.4%</td><td align="right">6.7%</td><td align="right">181&nbsp;MB</td></tr>
+<tr><td>Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub></td><td align="right">142&nbsp;ms</td><td align="right">253&nbsp;ms</td><td align="right">662&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right"><b>6.8%</b></td><td align="right"><b>5.0%</b></td><td align="right">15&nbsp;MB</td></tr>
+<tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">8.0%</td><td align="right">6.7%</td><td align="right">50&nbsp;MB</td></tr>
+</tbody>
+</table>
 
-*Speed: the wait for your text after you stop talking, for dictations of 10 seconds, 20 seconds and 1 minute, and overall how many times faster than speech each app works across all fifteen test recordings. Size: the installer, the installed app and the speech model fetched on first run. Best in each column in bold. Each app with its default speech model, on a MacBook Pro, Apple M1 Max, 32 GB, December 21, 2026.*
+*Latency after dictation: how long you wait for your text after you stop talking, for dictations of 10 seconds, 20 seconds and 1 minute, and on average over all fifteen test recordings (5 seconds to 1 minute long). Accuracy: the share of words each app got wrong on 110 English recordings, and on the 30 dictated messages among them. Size: the installer you download. Lower is better in every column; the best is in bold. Each app with its default speech model, on a MacBook Pro, Apple M1 Max, 32 GB, December 21, 2026.*
+
+\* OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the 100 it did transcribe it gets 7.7% wrong, the same as WhisperMax (7.7%).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="bench/charts/wait-20s-dark.svg">
-  <img alt="Bar chart: time until the text is ready after a 20-second dictation, for six free Mac dictation apps" src="bench/charts/wait-20s-light.svg" width="760">
+  <img alt="Bar chart: latency after a 20-second dictation (time until the text is ready), for six free Mac dictation apps" src="bench/charts/wait-20s-light.svg" width="760">
 </picture>
 
 Every number, the method, the raw results and where other apps do better are in

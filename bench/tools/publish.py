@@ -43,11 +43,11 @@ GROUP_SHORT = {"5": "5 s", "10": "10 s", "20": "20 s", "30": "30 s", "60": "1 mi
 GROUP_HYPHEN = {"5": "5-second", "10": "10-second", "20": "20-second", "30": "30-second", "60": "1-minute"}
 
 # The summary table shows three dictation lengths and the charts two. Every length that was timed
-# is in the full table further down the page, and "Overall" in the summary covers all of them.
+# is in the full table further down the page, and "Average" in the summary covers all of them.
 HEADLINE = ["10", "20", "60"]
 CHARTS = ["20", "60"]
 
-VERDICTS = {"better": "more accurate", "worse": "less accurate", "no clear difference": "no real difference"}
+WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
 
 
 def read_json(*parts):
@@ -168,7 +168,7 @@ def sentences(data):
     minute = sorted(apps, key=lambda app: best(app, "60"))
     # Say plainly at which lengths WhisperMax is not the fastest.
     ordinals = {2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "last"}
-    words = {2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
+    words = WORDS
     lost = []
     for group in data["config"]["groups"]:
         ranked = sorted(apps, key=lambda app: best(app, group))
@@ -210,67 +210,140 @@ def sentences(data):
     return found
 
 
+LATENCY = "Latency after dictation"
+ACCURACY = "Accuracy (words wrong)"
+
+
+def starred(app):
+    """OpenWhispr's overall accuracy figure carries a note: it returned nothing for very quiet recordings."""
+    return app["name"] == "OpenWhispr"
+
+
 def scorecard(data):
     """The summary: one row per app, the few numbers that matter, and which app is best at each.
 
     Returns (columns, rows). columns: [(group, title lines, plain title)]. rows: [(app, [(text, is best)])],
     WhisperMax first and the others in the order of the first column."""
     apps = data["apps"]
+
+    def percent(value):
+        return f"{value:.1f}%"
+
+    def star(app):
+        return "*" if starred(app) else ""
+
+    def plain(app):
+        return ""
+
     measures = []
     for group in HEADLINE:
-        measures.append(("Speed", [GROUP_SHORT[group], "dictation"], f"{GROUP_SHORT[group]} wait",
-                         lambda app, group=group: app["timing"]["groups"][group]["median"], wait, min))
-    measures.append(("Speed", ["Overall"], "Overall",
-                     lambda app: app["timing"]["times_real_time"], lambda value: f"{value:.0f}x", max))
-    measures.append(("Size", ["Download"], "Download", lambda app: app["download_mb"], megabytes, min))
-    measures.append(("Size", ["App", "on disk"], "On disk", lambda app: app["installed_mb"], megabytes, min))
-    measures.append(("Size", ["Speech", "model"], "Model", lambda app: app["model_mb"], megabytes, min))
+        measures.append((LATENCY, [GROUP_SHORT[group]], f"{GROUP_SHORT[group]} latency",
+                         lambda app, group=group: app["timing"]["groups"][group]["median"], wait, plain))
+    measures.append((LATENCY, ["Average"], "Average latency", lambda app: app["timing"]["average"], wait, plain))
+    measures.append((ACCURACY, ["All", "recordings"], "Words wrong",
+                     lambda app: app["words_wrong"]["wer"], percent, star))
+    measures.append((ACCURACY, ["Dictated", "messages"], "Words wrong, dictation",
+                     lambda app: app["words_wrong"]["by_source"]["dictation"], percent, plain))
+    measures.append(("Size", ["Download"], "Download", lambda app: app["download_mb"], megabytes, plain))
     first = measures[0][3]
     ordered = sorted(apps, key=lambda app: (not app.get("ours", False), first(app)))
-    # Best is judged on the number as printed, so that two apps showing the same figure share it.
-    winners = [show(pick(read(app) for app in apps)) for _, _, _, read, show, pick in measures]
-    rows = [(app, [(show(read(app)), show(read(app)) == winner)
-                   for (_, _, _, read, show, _), winner in zip(measures, winners)]) for app in ordered]
-    return [(group, lines, plain) for group, lines, plain, _, _, _ in measures], rows
+    # Lower is better in every column. Best is judged on the number as printed, so that two apps
+    # showing the same figure share it.
+    winners = [show(min(read(app) for app in apps)) for _, _, _, read, show, _ in measures]
+    rows = [(app, [(show(read(app)) + mark(app), show(read(app)) == winner)
+                   for (_, _, _, read, show, mark), winner in zip(measures, winners)]) for app in ordered]
+    return [(group, lines, title) for group, lines, title, _, _, _ in measures], rows
 
 
 def score_note(data, best="highlighted"):
     """What the summary table's columns mean, in one paragraph."""
     lengths = [GROUP_NAMES[group] for group in HEADLINE]
-    return ("Speed: the wait for your text after you stop talking, for dictations of "
-            f"{', '.join(lengths[:-1])} and {lengths[-1]}, and overall how many times faster than speech each app works "
-            "across all fifteen test recordings. Size: the installer, the installed app and the speech model fetched on "
-            f"first run. Best in each column {best}. Each app with its default speech model, on a "
-            f"{data['facts']['machine']}, {long_date(data['facts']['measured_on'])}.")
+    every = list(data["config"]["groups"])
+    accuracy = data["accuracy"]
+    return (f"{LATENCY}: how long you wait for your text after you stop talking, for dictations of "
+            f"{', '.join(lengths[:-1])} and {lengths[-1]}, and on average over all fifteen test recordings "
+            f"({GROUP_NAMES[every[0]]} to {GROUP_NAMES[every[-1]]} long). Accuracy: the share of words each app got wrong "
+            f"on {accuracy['clips']} English recordings, and on the {accuracy['clips_per_source']['dictation']} dictated "
+            f"messages among them. Size: the installer you download. Lower is better in every column; the best is {best}. "
+            f"Each app with its default speech model, on a {data['facts']['machine']}, "
+            f"{long_date(data['facts']['measured_on'])}.")
 
 
-def score_markdown(data):
+def star_note(data, short=False):
+    """Why OpenWhispr's overall accuracy figure carries a star. Without the leading star."""
+    heard = data["accuracy_heard"]
+    theirs = heard["engines"]["openwhispr-ribbon-1"]["wer"]
+    ours = heard["engines"]["whispermax-parakeet-v2"]["wer"]
+    same = f"{theirs:.1f}" == f"{ours:.1f}"
+    if short:
+        level = f"the same as WhisperMax ({ours:.1f}%)" if same else f"against {ours:.1f}% for WhisperMax"
+        return (f"OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the "
+                f"{heard['clips']} it did transcribe it gets {theirs:.1f}% wrong, {level}.")
+    level = (f"the same as WhisperMax on those recordings ({ours:.1f}%)" if same
+             else f"against {ours:.1f}% for WhisperMax on those recordings")
+    return (f"OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the "
+            f"{heard['clips']} recordings it did transcribe it gets {theirs:.1f}% wrong, {level}.")
+
+
+def accuracy_note(data):
+    """Which gaps to WhisperMax are larger than chance, from the paired comparison in the summary file."""
+    others = [app for app in data["apps"] if not app.get("ours")]
+
+    def listed(verdict):
+        names = [app["name"] for app in others if app["words_wrong"].get("verdict") == verdict]
+        return names, (names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]) if names else ""
+
+    better, better_text = listed("better")
+    worse, worse_text = listed("worse")
+    rest = len(others) - len(better) - len(worse)
+    more = (f"only {better_text} {'is' if len(better) == 1 else 'are'} clearly more accurate" if better
+            else "no app is clearly more accurate")
+    less = f"only {worse_text} clearly less" if worse else "none is clearly less accurate"
+    tail = f"; for the other {WORDS.get(rest, rest)} the gap is within chance" if rest else ""
+    return f"Compared with WhisperMax on the same recordings, {more} and {less}{tail}."
+
+
+def group_spans(columns):
+    """[[group title, how many columns it covers]] in column order."""
+    spans = []
+    for group, _, _ in columns:
+        if spans and spans[-1][0] == group:
+            spans[-1][1] += 1
+        else:
+            spans.append([group, 1])
+    return spans
+
+
+def score_github(data):
+    """The summary table for GitHub. An HTML table, because Markdown tables cannot group columns under
+    one heading; GitHub shows it without our styles, so the best numbers are in bold. It has no blank
+    lines, which would end the HTML block."""
     columns, rows = scorecard(data)
 
     def whole(text):
         """Keeps a number and its unit on one line in GitHub's narrow tables."""
-        return text.replace(" ", "&nbsp;")
+        return html.escape(text).replace(" ", "&nbsp;")
 
-    lines = ["| App | " + " | ".join(whole(plain) for _, _, plain in columns) + " |",
-             "| --- | " + " | ".join("---:" for _ in columns) + " |"]
+    lines = ["<table>", "<thead>",
+             '<tr><th rowspan="2" align="left">App</th>'
+             + "".join(f'<th colspan="{count}">{html.escape(group)}</th>' for group, count in group_spans(columns)) + "</tr>",
+             "<tr>" + "".join(f'<th align="right">{whole(" ".join(lines))}</th>' for _, lines, _ in columns) + "</tr>",
+             "</thead>", "<tbody>"]
     for app, cells in rows:
-        name = f"**{app['name']}**" if app.get("ours") else app["name"]
-        values = " | ".join(f"**{whole(text)}**" if best else whole(text) for text, best in cells)
-        lines.append(f"| {name}&nbsp;{app['version']}<br><sub>{app['model']}</sub> | {values} |")
+        name = f"<b>{html.escape(app['name'])}</b>" if app.get("ours") else html.escape(app["name"])
+        values = "".join(f'<td align="right">{"<b>" + whole(text) + "</b>" if best else whole(text)}</td>'
+                         for text, best in cells)
+        lines.append(f"<tr><td>{name}&nbsp;{html.escape(app['version'])}<br><sub>{html.escape(app['model'])}</sub></td>{values}</tr>")
+    lines += ["</tbody>", "</table>"]
     return "\n".join(lines)
 
 
 def accuracy_rows(data):
-    """[(app name, model, words wrong %, dictation %, verdict text, note)] with the six apps first, best first."""
+    """[(app name, model, words wrong %, dictation %, carries the star)], most accurate first."""
     rows = []
     for app in sorted(data["apps"], key=lambda app: app["words_wrong"]["wer"]):
         score = app["words_wrong"]
-        if app.get("ours"):
-            verdict = "(the comparison point)"
-        else:
-            verdict = VERDICTS[score["verdict"]]
-        rows.append((app["name"], app["model"], score["wer"], score["by_source"]["dictation"], verdict,
-                     app["name"] == "OpenWhispr"))
+        rows.append((app["name"], app["model"], score["wer"], score["by_source"]["dictation"], starred(app)))
     return rows
 
 
@@ -332,7 +405,8 @@ def method_points(data):
                      f"({data['accuracy']['reference_words']:,} words) from five public sets: dictated messages, read "
                      "books, read sentences, earnings calls and accented conversation. Text is normalized in the style of "
                      "OpenAI's Whisper evaluation, so punctuation and capital letters do not count. "
-                     "\"No real difference\" means a paired bootstrap over the recordings could not tell the app from WhisperMax."),
+                     "Whether an app's gap to WhisperMax is larger than chance was checked with a paired bootstrap "
+                     "over the recordings."),
     ]
 
 
@@ -390,6 +464,8 @@ CSS = """/* Written by bench/tools/publish.py. Styles of the benchmark page and 
 .bm-table td.bm-num, .bm-table th.bm-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bm-table tr.bm-ours td { font-weight: 600; }
 .bm-table td small { display: block; color: var(--wm-muted); font-weight: 400; }
+.bm-narrow { width: auto; }
+.bm-narrow th, .bm-narrow td { padding-right: 36px; }
 .bm-score { min-width: 660px; }
 .bm-score th, .bm-score td { padding: 10px 14px 10px 0; vertical-align: middle; }
 .bm-score thead th { vertical-align: bottom; line-height: 1.3; }
@@ -400,7 +476,7 @@ CSS = """/* Written by bench/tools/publish.py. Styles of the benchmark page and 
 .bm-score tbody tr:last-child td { border-bottom: 0; }
 .bm-score th:last-child, .bm-score td:last-child { padding-right: 8px; }
 .bm-score thead tr:first-child th:first-child { border-bottom: 0; }
-.bm-best { display: inline-block; margin: -3px -7px; padding: 3px 7px; border-radius: 6px; background: rgba(75, 60, 224, 0.12); color: var(--wm-accent-dark); font-weight: 700; }
+.bm-best { display: inline-block; margin: -3px -5px; padding: 3px 5px; border-radius: 6px; background: rgba(75, 60, 224, 0.12); color: var(--wm-accent-dark); font-weight: 700; }
 .bm-more a { font-weight: 600; }
 .bm-list { padding-left: 20px; display: grid; gap: 8px; font-size: 15px; }
 .bm-method { display: grid; gap: 12px; font-size: 15px; margin: 0; }
@@ -486,7 +562,7 @@ def figure(title, note, label, rows):
 
 
 def wait_figure(data, group):
-    """The bar chart of the wait after a dictation of one length, fastest app first."""
+    """The bar chart of the latency after a dictation of one length, fastest app first."""
     low, high = data["lengths"][group]
     rows = []
     for app in sorted(data["apps"], key=lambda app: app["timing"]["groups"][group]["median"]):
@@ -494,8 +570,8 @@ def wait_figure(data, group):
         tip = (f"{app['version']}, {app['model']}. Middle of {app['timing']['rounds']} rounds; the fastest round took "
                f"{wait(timing['best'])}. Average of three recordings of {low:.1f} to {high:.1f} seconds.")
         rows.append((app["name"], timing["median"], wait(timing["median"]), app.get("ours", False), tip))
-    return figure(f"Wait after a {GROUP_HYPHEN[group]} dictation", "Until the text is ready. Lower is better.",
-                  f"Wait after a dictation of about {GROUP_NAMES[group]}, by app", rows)
+    return figure(f"Latency after a {GROUP_HYPHEN[group]} dictation", "Until the text is ready. Lower is better.",
+                  f"Latency after a dictation of about {GROUP_NAMES[group]}, by app", rows)
 
 
 def size_figure(data, titled=True):
@@ -510,14 +586,11 @@ def size_figure(data, titled=True):
 def score_table(data):
     """The summary table as HTML: apps down the side, the numbers across, the best of each column marked."""
     columns, rows = scorecard(data)
-    spans, split = [], set()
-    for index, (group, _, _) in enumerate(columns):
-        if spans and spans[-1][0] == group:
-            spans[-1][1] += 1
-        else:
-            spans.append([group, 1])
-            if index:
-                split.add(index)
+    spans = group_spans(columns)
+    split, at = set(), 0
+    for _, count in spans[:-1]:
+        at += count
+        split.add(at)
 
     def mark(index):
         return " bm-split" if index in split else ""
@@ -543,9 +616,10 @@ def home_section(data):
     """The part of the home page between the two "benchmark:" comments."""
     return f"""    <section class="wm-section" id="compare">
       <h2>How it compares</h2>
-      <p>We timed WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac.</p>
+      <p>We measured WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac.</p>
       {score_table(data)}
       <p class="bm-caption">{e(score_note(data))}</p>
+      <p class="bm-caption">* {e(star_note(data, short=True))}</p>
       <div class="bm-charts">
 {wait_figure(data, CHARTS[0])}
 {size_figure(data)}
@@ -568,21 +642,18 @@ def page(data):
         for app in sorted(apps, key=lambda app: app["download_mb"]))
 
     accuracy_table = ""
-    for name, model, wrong, dictation, verdict, starred in accuracy_rows(data):
+    for name, model, wrong, dictation, star in accuracy_rows(data):
         ours = name == "WhisperMax"
         accuracy_table += (f'<tr{row_class(ours)}><td>{e(name)} <small>{e(model)}</small></td>'
-                           f'<td class="bm-num">{wrong:.1f}%{"*" if starred else ""}</td>'
-                           f'<td class="bm-num">{dictation:.1f}%</td><td>{e(verdict)}</td></tr>')
-    heard = data["accuracy_heard"]
-    heard_note = (f'* OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the '
-                  f'{heard["clips"]} recordings it did transcribe it gets {heard["engines"]["openwhispr-ribbon-1"]["wer"]:.1f}% '
-                  f'wrong, the same as WhisperMax on those recordings ({heard["engines"]["whispermax-parakeet-v2"]["wer"]:.1f}%).')
+                           f'<td class="bm-num">{wrong:.1f}%{"*" if star else ""}</td>'
+                           f'<td class="bm-num">{dictation:.1f}%</td></tr>')
+    heard_note = "* " + star_note(data)
 
     def speed_row(name, detail, timing, ours, note=""):
         cells = "".join(f'<td class="bm-num">{wait(timing["groups"][group]["median"])}</td>' for group in groups)
         factor = "n/a" if timing["streamed"] else f'{timing["times_real_time"]:.0f}x'
         return (f'<tr{row_class(ours)}><td>{e(name)} <small>{e(detail)}{e(note)}</small></td>{cells}'
-                f'<td class="bm-num">{factor}</td></tr>')
+                f'<td class="bm-num">{wait(timing["average"])}</td><td class="bm-num">{factor}</td></tr>')
 
     speed_table = "".join(speed_row(app["name"], app["model"], app["timing"], app.get("ours", False))
                           for app in sorted(apps, key=lambda app: app["timing"]["groups"]["10"]["median"]))
@@ -592,7 +663,8 @@ def page(data):
         if timing["streamed"]:
             note = ", fed at speaking speed, one round"
         other_table += speed_row(name, model, timing, False, note)
-    head = "".join(f'<th class="bm-num">{GROUP_SHORT[group]}</th>' for group in groups)
+    head = ("".join(f'<th class="bm-num">{GROUP_SHORT[group]}</th>' for group in groups)
+            + '<th class="bm-num">Average</th><th class="bm-num">Faster<br>than speech</th>')
 
     method = "".join(f"<div><dt>{e(title)}</dt><dd>{e(text)}</dd></div>" for title, text in method_points(data))
     limit_items = "".join(f"<li>{e(text)}</li>" for text in limits())
@@ -606,14 +678,14 @@ def page(data):
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dictation speed benchmark: six free Mac apps | WhisperMax</title>
+  <title>Dictation latency benchmark: six free Mac apps | WhisperMax</title>
   <meta name="description" content="{e(description)}">
   <link rel="canonical" href="{SITE}">
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/icon.png">
   <meta property="og:type" content="article">
   <meta property="og:url" content="{SITE}">
-  <meta property="og:title" content="Dictation speed benchmark: six free Mac apps">
+  <meta property="og:title" content="Dictation latency benchmark: six free Mac apps">
   <meta property="og:description" content="{e(description)}">
   <meta property="og:image" content="https://whispermax.app/icon.png">
   <meta name="twitter:card" content="summary">
@@ -633,10 +705,11 @@ def page(data):
 
     {score_table(data)}
     <p class="bm-caption">{e(score_note(data))}</p>
+    <p class="bm-caption">* {e(star_note(data, short=True))}</p>
     <p class="bm-own-note">We make WhisperMax, one of the six apps. So that you do not have to take our word for it, the recordings are public, the scripts are in the repository, and every number on this page can be traced to a raw result.</p>
 
     <section class="wm-section">
-      <h2>Speed</h2>
+      <h2>Latency after dictation</h2>
       <p class="bm-sub">From the end of a finished recording to its text, speech model already loaded, each app with its default model.</p>
       <div class="bm-charts">
 {wait_figures}
@@ -655,12 +728,12 @@ def page(data):
     </section>
 
     <section class="wm-section">
-      <h2>All speed numbers</h2>
-      <p class="bm-sub">Wait by dictation length, for every length that was timed, and how many times faster than speech each app works over all fifteen recordings.</p>
+      <h2>All latency numbers</h2>
+      <p class="bm-sub">Latency by dictation length, for every length that was timed, then the average over all fifteen recordings and how many times faster than speech that is.</p>
       <div class="bm-table-wrap"><table class="bm-table">
-        <thead><tr><th>App, as it comes</th>{head}<th class="bm-num">Overall</th></tr></thead>
+        <thead><tr><th>App, as it comes</th>{head}</tr></thead>
         <tbody>{speed_table}</tbody>
-        <thead><tr><th>Other speech models</th>{head}<th class="bm-num">Overall</th></tr></thead>
+        <thead><tr><th>Other speech models</th>{head}</tr></thead>
         <tbody>{other_table}</tbody>
       </table></div>
       <p class="bm-caption">{e(other_models_note(data))}</p>
@@ -676,9 +749,9 @@ def page(data):
 
     <section class="wm-section">
       <h2>Accuracy</h2>
-      <p>How many words each app gets wrong, on {data["accuracy"]["clips"]} English recordings. This depends on the speech model far more than on the app: two apps with the same model score almost the same. Lower is better.</p>
-      <div class="bm-table-wrap"><table class="bm-table">
-        <thead><tr><th>App</th><th class="bm-num">Words wrong, all recordings</th><th class="bm-num">Dictated messages only</th><th>Against WhisperMax</th></tr></thead>
+      <p>How many words each app gets wrong, on {data["accuracy"]["clips"]} English recordings. This depends on the speech model far more than on the app: two apps with the same model score almost the same. Lower is better. {e(accuracy_note(data))}</p>
+      <div class="bm-table-wrap"><table class="bm-table bm-narrow">
+        <thead><tr><th>App</th><th class="bm-num">Words wrong, all recordings</th><th class="bm-num">Dictated messages only</th></tr></thead>
         <tbody>{accuracy_table}</tbody>
       </table></div>
       <p class="bm-caption">{e(heard_note)}</p>
@@ -727,14 +800,16 @@ def picture(name, alt, folder="charts"):
 def readme_section(data):
     """The part of the top-level README between the two "benchmark:" comments."""
     group = CHARTS[0]
-    return f"""Timed against five other free, open-source dictation apps for Mac, on the same recordings and the
+    return f"""Measured against five other free, open-source dictation apps for Mac, on the same recordings and the
 same Mac.
 
-{score_markdown(data)}
+{score_github(data)}
 
 *{score_note(data, best="in bold")}*
 
-{picture(WAIT_CHART, f"Bar chart: time until the text is ready after a {GROUP_HYPHEN[group]} dictation, for six free Mac dictation apps", "bench/charts")}
+\\* {star_note(data, short=True)}
+
+{picture(WAIT_CHART, f"Bar chart: latency after a {GROUP_HYPHEN[group]} dictation (time until the text is ready), for six free Mac dictation apps", "bench/charts")}
 
 Every number, the method, the raw results and where other apps do better are in
 [bench/RESULTS.md](bench/RESULTS.md) and at [whispermax.app/benchmark]({SITE}).
@@ -751,10 +826,11 @@ def results(data):
         mark = "**" if bold else ""
         cells = " | ".join(wait(timing["groups"][group]["median"]) for group in groups)
         factor = "n/a" if timing["streamed"] else f"{timing['times_real_time']:.0f}x"
-        return f"| {mark}{name}{mark} | {model} | {cells} | {factor} |"
+        return f"| {mark}{name}{mark} | {model} | {cells} | {wait(timing['average'])} | {factor} |"
 
-    header = ("| App | Speech model | " + " | ".join(GROUP_SHORT[group] for group in groups) + " | Overall |\n"
-              "| --- | --- | " + " | ".join("---:" for _ in groups) + " | ---: |")
+    header = ("| App | Speech model | " + " | ".join(GROUP_SHORT[group] for group in groups)
+              + " | Average | Faster than speech |\n"
+              "| --- | --- | " + " | ".join("---:" for _ in groups) + " | ---: | ---: |")
     speed_lines = "\n".join(speed_line(f"{app['name']} {app['version']}", app["model"], app["timing"], app.get("ours", False))
                             for app in by_wait)
     other_lines = "\n".join(speed_line(name, model + (" (fed at speaking speed, one round)" if timing["streamed"] else ""), timing, False)
@@ -768,9 +844,8 @@ def results(data):
         for app in sorted(apps, key=lambda app: app["download_mb"]))
     accuracy_lines = "\n".join(
         f"| {'**' if name == 'WhisperMax' else ''}{name}{'**' if name == 'WhisperMax' else ''} | {model} | "
-        f"{wrong:.1f}%{'*' if starred else ''} | {dictation:.1f}% | {verdict} |"
-        for name, model, wrong, dictation, verdict, starred in accuracy_rows(data))
-    heard = data["accuracy_heard"]
+        f"{wrong:.1f}%{'*' if star else ''} | {dictation:.1f}% |"
+        for name, model, wrong, dictation, star in accuracy_rows(data))
     method = "\n".join(f"- **{title}.** {text}" for title, text in method_points(data))
     limit_lines = "\n".join(f"- {text}" for text in limits())
     load = [value for app in apps for value in (app["timing"]["load"] or [])]
@@ -781,18 +856,20 @@ def results(data):
 How long six free, open-source dictation apps for Mac take to turn speech into text, measured on the
 same recordings on the same Mac. The same results as a web page are at <{SITE}>.
 
-{score_markdown(data)}
+{score_github(data)}
 
 *{score_note(data, best="in bold")}*
+
+\\* {star_note(data, short=True)}
 
 We make WhisperMax, one of the six. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`.
 
 {facts["machine"]} · {facts["system"]} · {long_date(facts["measured_on"])} · median of {rounds} rounds
 
-## Speed
+## Latency after dictation
 
-{picture(WAIT_CHART, f"Bar chart: time until the text is ready after a {GROUP_HYPHEN[group]} dictation, for six apps")}
+{picture(WAIT_CHART, f"Bar chart: latency after a {GROUP_HYPHEN[group]} dictation (time until the text is ready), for six apps")}
 
 *Time from the end of a finished {GROUP_HYPHEN[group]} recording to its text, speech model already loaded, each app
 with its default model. Lower is better.*
@@ -801,8 +878,8 @@ with its default model. Lower is better.*
 
 {found["close"]}
 
-Wait by dictation length, for every length that was timed. "Overall" is how many times faster than
-speech the app works over all fifteen recordings.
+Latency by dictation length, for every length that was timed. "Average" is over all fifteen
+recordings, and "Faster than speech" is how many times faster than speech that works out to.
 
 {header}
 {speed_lines}
@@ -831,14 +908,13 @@ Other speech models in the same apps:
 How many words each app gets wrong on {data["accuracy"]["clips"]} English recordings
 ({data["accuracy"]["reference_words"]:,} words). This depends on the speech model far more than on the
 app: two apps with the same model score almost the same. Lower is better.
+{accuracy_note(data)}
 
-| App | Speech model | Words wrong, all recordings | Dictated messages only | Against WhisperMax |
-| --- | --- | ---: | ---: | --- |
+| App | Speech model | Words wrong, all recordings | Dictated messages only |
+| --- | --- | ---: | ---: |
 {accuracy_lines}
 
-\\* OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the
-{heard["clips"]} recordings it did transcribe it gets {heard["engines"]["openwhispr-ribbon-1"]["wer"]:.1f}% wrong, the same as
-WhisperMax on those recordings ({heard["engines"]["whispermax-parakeet-v2"]["wer"]:.1f}%).
+\\* {star_note(data)}
 
 All 23 engine settings that were scored, with confidence ranges and the score per recording set, are in
 [`results/summary/accuracy-en.json`](results/summary/accuracy-en.json); Russian is in
@@ -924,7 +1000,7 @@ def main():
     columns, rows = scorecard(data)
     for app, cells in rows:
         print(f"{app['name']:12s} " + "  ".join(f"{text + ('*' if best else ''):>9s}" for text, best in cells))
-    print("Columns: " + ", ".join(plain for _, _, plain in columns) + " (* = best)")
+    print("Columns: " + ", ".join(plain for _, _, plain in columns) + " (a star after a number = best)")
     print("Wrote docs/benchmark.html, .css and .js, the summary in docs/index.html and README.md, RESULTS.md, "
           "charts/ and results/summary/speed.json")
 

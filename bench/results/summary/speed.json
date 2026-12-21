@@ -290,6 +290,7 @@
     "median": 0.367
    }
   },
+  "average": 0.20856666666666665,
   "times_real_time": 116.41361674924086,
   "loading": {
    "parakeet-tdt-0.6b-v2": 0.5
@@ -590,6 +591,7 @@
     "median": 0.4655
    }
   },
+  "average": 0.21733333333333332,
   "times_real_time": 111.71779141104294,
   "loading": {
    "parakeet-tdt-0.6b-v3": 0.7
@@ -815,6 +817,7 @@
     "median": 3.2416666666666667
    }
   },
+  "average": 1.5509333333333333,
   "times_real_time": 15.655089408528198,
   "loading": {
    "openai_whisper-large-v3-v20240930_turbo_632MB": 2.4
@@ -980,6 +983,7 @@
     "median": 0.33333333333333337
    }
   },
+  "average": 0.20133333333333334,
   "times_real_time": 120.59602649006622,
   "loading": {},
   "load": [
@@ -1278,6 +1282,7 @@
     "median": 0.6618333333333334
    }
   },
+  "average": 0.2915333333333333,
   "times_real_time": 83.27921335467641,
   "loading": {
    "parakeet-unified-en-0.6b-Q8_0.gguf": 0.275
@@ -1578,6 +1583,7 @@
     "median": 0.7663333333333333
    }
   },
+  "average": 0.3401666666666667,
   "times_real_time": 71.37285644292014,
   "loading": {
    "parakeet_unified_en": 0.72,
@@ -1804,6 +1810,7 @@
     "median": 1.996
    }
   },
+  "average": 1.0232,
   "times_real_time": 23.728173051863436,
   "loading": {
    "whisper_large_v3_turbo": 0.96,
@@ -2105,6 +2112,7 @@
     "median": 0.385
    }
   },
+  "average": 0.21416666666666667,
   "times_real_time": 113.36342412451363,
   "loading": {
    "parakeet v3": 0.4
@@ -2405,6 +2413,7 @@
     "median": 0.5698333333333333
    }
   },
+  "average": 0.25006666666666666,
   "times_real_time": 97.08877632631298,
   "loading": {},
   "load": [
@@ -2703,6 +2712,7 @@
     "median": 0.6191666666666666
    }
   },
+  "average": 0.2724333333333333,
   "times_real_time": 89.11782699131287,
   "loading": {},
   "load": [

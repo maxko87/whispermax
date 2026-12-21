@@ -31,7 +31,8 @@ def summarize(rows, config):
 
     Returns {name: {"app", "model", "rounds", "groups": {group: {"audio_seconds", "best",
     "median"}}, "clips": {clip: {"audio_seconds", "best", "median", "times"}},
-    "times_real_time", "loading": {what: median seconds}, "load": [lowest, highest]}}.
+    "average" (the mean wait over every timed recording), "times_real_time",
+    "loading": {what: median seconds}, "load": [lowest, highest]}}.
     """
     groups = config["groups"]
     wanted = [clip for clips in groups.values() for clip in clips]
@@ -62,6 +63,7 @@ def summarize(rows, config):
                 "audio_seconds": statistics.mean(clips[clip]["audio_seconds"] for clip in members),
                 "best": statistics.mean(clips[clip]["best"] for clip in members),
                 "median": statistics.mean(clips[clip]["median"] for clip in members)}
+        entry["average"] = statistics.mean(clips[clip]["median"] for clip in wanted)
         entry["times_real_time"] = (sum(clips[clip]["audio_seconds"] for clip in wanted)
                                     / sum(clips[clip]["median"] for clip in wanted))
         entry["loading"] = {what: statistics.median(seconds) for what, seconds in loading.items()}
