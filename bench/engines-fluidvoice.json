@@ -1,0 +1,11 @@
+{
+  "fluidvoice-parakeet-v3": {
+    "note": "FluidVoice 1.6.15 (free, open source, github.com/altic-dev/FluidVoice) as it comes: its default speech model on Apple silicon, Parakeet v3, with its optional AI clean-up off, which is the default. FluidVoice has no command for files, so the app has to be running with its local interface switched on (see tools/fluidvoice_api.py); the script sends the app each recording's path and the app transcribes it with the model and dictionary it uses for dictation. The app reports no time, so the time is the script's wait for the answer: reading the file and recognizing it, with the model already loaded. The live path (microphone, streaming preview, typing into the front app) is not exercised. Run with: python3 run_engine.py fluidvoice-parakeet-v3 --engines engines-fluidvoice.json --batch 50",
+    "command": "python3 -I tools/fluidvoice_api.py {audio}",
+    "batch_command": "python3 -I tools/fluidvoice_api.py {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  }
+}
