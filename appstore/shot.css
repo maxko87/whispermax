@@ -1,0 +1,26 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1440px; height: 900px; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  background: radial-gradient(1200px 700px at 50% 0%, #4338ca 0%, #312e81 45%, #1e1b4b 100%);
+  color: #fff; display: flex; flex-direction: column; align-items: center; padding-top: 84px;
+}
+h1 { font-size: 64px; font-weight: 700; letter-spacing: -1.2px; text-align: center; }
+p.sub { font-size: 26px; color: rgba(255,255,255,.78); margin-top: 18px; text-align: center; max-width: 980px; line-height: 1.35; }
+.stage { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.pill { width: 536px; }
+.pill.big { width: 670px; }
+.doc {
+  width: 860px; background: #fff; color: #1d1d1f; border-radius: 18px; padding: 0 0 34px;
+  box-shadow: 0 30px 80px rgba(0,0,0,.45); overflow: hidden;
+}
+.doc .bar { height: 44px; background: #ececee; display: flex; align-items: center; gap: 8px; padding-left: 18px; }
+.doc .bar i { width: 13px; height: 13px; border-radius: 50%; display: block; }
+.doc .bar i:nth-child(1) { background: #ff5f57; } .doc .bar i:nth-child(2) { background: #febc2e; } .doc .bar i:nth-child(3) { background: #28c840; }
+.doc .body { padding: 30px 40px 0; font-size: 24px; line-height: 1.5; }
+.doc .body .muted { color: #86868b; font-size: 18px; margin-bottom: 14px; }
+.caret { display: inline-block; width: 2px; height: 28px; background: #0071e3; vertical-align: -5px; margin-left: 2px; }
+.win { width: 760px; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.5); background: #fff; }
+.win img { width: 100%; display: block; }
+.row { display: flex; gap: 40px; align-items: center; }
+.label { font-size: 20px; color: rgba(255,255,255,.7); text-align: center; margin-top: -46px; }

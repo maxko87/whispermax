@@ -1,0 +1,356 @@
+import AppKit
+import AVFoundation
+import WhisperMaxCore
+
+/// Ties the hotkey, microphone, model and paste together.
+@MainActor
+final class DictationController {
+    private let settings = AppSettings.shared
+    private let transcriber: Transcriber
+    private let history: History
+    private let overlay: OverlayController
+    private let recorder = AudioRecorder()
+    let monitor = HotkeyMonitor()
+
+    private var machine = DictationStateMachine()
+    private(set) var isRecording = false
+    private(set) var pendingTranscriptions = 0
+    private var chain: Task<Void, Never>?
+    private var cueWork: DispatchWorkItem?
+    private var cueShown = false
+    private var session: Session?
+    private var chunkTimer: Timer?
+    /// Held while recording or transcribing so macOS gives dictation full speed.
+    private var activity: NSObjectProtocol?
+
+    var onStateChange: (() -> Void)?
+
+    /// One recording, plus the text of any pieces already transcribed while it was still going.
+    private final class Session {
+        var committed = 0
+        var partialTexts: [String] = []
+        var cancelled = false
+        let started = Date()
+        /// Apple Speech streams while recording: the live session and how many samples it has been fed.
+        var live: AnyObject?
+        var liveStarting: Task<AnyObject?, Never>?
+        var fed = 0
+    }
+
+    init(transcriber: Transcriber, history: History, overlay: OverlayController) {
+        self.transcriber = transcriber
+        self.history = history
+        self.overlay = overlay
+
+        recorder.onLevel = { [weak overlay] level in overlay?.model.push(level: level) }
+        overlay.model.onStop = { [weak self] in
+            guard let self, self.isRecording else { return }
+            self.machine.reset()
+            self.finishRecording()
+        }
+        overlay.model.onCancel = { [weak self] in
+            guard let self, self.isRecording else { return }
+            self.machine.reset()
+            self.cancelRecording()
+        }
+
+        monitor.onHotkeyDown = { [weak self] in
+            MainActor.assumeIsolated { self?.hotkeyDown() }
+        }
+        monitor.onHotkeyUp = { [weak self] in
+            MainActor.assumeIsolated { self?.hotkeyUp() }
+        }
+        monitor.onOtherKeyDown = { [weak self] keyCode, flags in
+            MainActor.assumeIsolated { self?.otherKey(keyCode, flags) ?? false }
+        }
+        monitor.onEscape = { [weak self] in
+            MainActor.assumeIsolated { self?.escape() ?? false }
+        }
+    }
+
+    // MARK: - Hotkey events
+
+    private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    private func hotkeyDown() { apply(machine.hotkeyDown(at: now)) }
+    private func hotkeyUp() { apply(machine.hotkeyUp(at: now)) }
+
+    private func otherKey(_ keyCode: Int64, _ flags: CGEventFlags) -> Bool {
+        // ⌃⌘V pastes the last transcript again.
+        if settings.pasteLastShortcut, !Distribution.isAppStore, keyCode == 9, machine.mode == .idle,
+           flags.contains(.maskControl), flags.contains(.maskCommand),
+           !flags.contains(.maskShift), !flags.contains(.maskAlternate) {
+            DispatchQueue.main.async { self.pasteLast() }
+            return true
+        }
+        let result = machine.otherKeyDown(isSpace: keyCode == 49 && !Distribution.isAppStore, at: now)
+        if result.actions.contains(.cancelRecording) {
+            NSLog("WhisperMax: key code \(keyCode) pressed with the hotkey, so the recording was cancelled")
+        }
+        apply(result.actions)
+        return result.swallow
+    }
+
+    private func escape() -> Bool {
+        let result = machine.escape()
+        apply(result.actions)
+        return result.swallow
+    }
+
+    private func updateActivity() {
+        let busy = isRecording || pendingTranscriptions > 0
+        if busy, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Dictation")
+        } else if !busy, let current = activity {
+            ProcessInfo.processInfo.endActivity(current)
+            activity = nil
+        }
+    }
+
+    private func apply(_ actions: [DictationAction]) {
+        for action in actions {
+            switch action {
+            case .startRecording:
+                startRecording()
+            case .finishRecording:
+                finishRecording()
+            case .cancelRecording:
+                cancelRecording()
+            case .enterHandsFree:
+                showCue(handsFree: true)
+            case .scheduleTapTimeout(let delay):
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay + 0.02) { [weak self] in
+                    guard let self else { return }
+                    self.apply(self.machine.tapTimeout(at: self.now))
+                }
+            }
+        }
+        updateActivity()
+        onStateChange?()
+    }
+
+    // MARK: - Recording
+
+    private func startRecording() {
+        guard transcriber.isReady else {
+            machine.reset()
+            let message: String
+            switch transcriber.state {
+            case .downloading(_, let p): message = "Downloading speech model… \(Int(p * 100))%"
+            case .loading: message = "Preparing speech model…"
+            default: message = "Pick a speech model in WhisperMax settings"
+            }
+            overlay.show(.message(message))
+            return
+        }
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+            machine.reset()
+            overlay.show(.message("WhisperMax needs microphone access"))
+            Permissions.shared.requestMicrophone()
+            return
+        }
+
+        isRecording = true
+        cueShown = false
+        let session = Session()
+        self.session = session
+        let device = AudioDevices.deviceToUse(preferredUID: settings.inputDeviceUID)
+        recorder.start(deviceID: device) { [weak self] error in
+            guard let self, let error, self.session === session else { return }
+            NSLog("WhisperMax: microphone failed: \(error)")
+            self.machine.reset()
+            self.cancelRecording()
+            self.overlay.show(.message("Couldn't start the microphone"))
+        }
+
+        // Wait a beat before showing anything, so fn + arrow and other combos don't flash the pill.
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.isRecording, !self.cueShown else { return }
+            self.showCue(handsFree: self.machine.mode == .handsFree)
+        }
+        cueWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+
+        if transcriber.engine == .apple {
+            let vocabulary = settings.vocabulary
+            session.liveStarting = Task { await self.transcriber.makeLiveSession(vocabulary: vocabulary) }
+            Task {
+                session.live = await session.liveStarting?.value
+            }
+            chunkTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.feedLiveSession(session) }
+            }
+        } else {
+            chunkTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.transcribeFinishedPieces() }
+            }
+        }
+    }
+
+    /// Streams new microphone audio into Apple Speech as it arrives.
+    private func feedLiveSession(_ session: Session, samples: [Float]? = nil) {
+        guard #available(macOS 26.0, *), let live = session.live as? AppleSpeechSession else { return }
+        let new: [Float]
+        if let samples {
+            new = session.fed < samples.count ? Array(samples[session.fed...]) : []
+        } else {
+            new = recorder.samples(from: session.fed)
+        }
+        session.fed += new.count
+        live.append(new)
+    }
+
+    private func showCue(handsFree: Bool) {
+        cueWork?.cancel()
+        if !cueShown { Sounds.start() }
+        cueShown = true
+        overlay.show(.listening(handsFree: handsFree))
+    }
+
+    private func finishRecording() {
+        guard isRecording, let session else { return }
+        stopTimers()
+        isRecording = false
+        self.session = nil
+        if cueShown { Sounds.stop() }
+        pendingTranscriptions += 1
+        overlay.show(.transcribing)
+        let releasedAt = Date()
+
+        recorder.stop(tail: 0.15) { [weak self] samples in
+            guard let self else { return }
+            let summary = AudioAnalysis.summarize(samples)
+            let remainder = session.committed < samples.count ? Array(samples[session.committed...]) : []
+            let language = self.settings.languageCode
+            let vocabulary = self.settings.vocabulary
+            self.enqueue {
+                defer { self.transcriptionDone() }
+                if let starting = session.liveStarting {
+                    // Apple Speech: hand over the last bit of audio and collect the text.
+                    session.live = await starting.value
+                    self.feedLiveSession(session, samples: samples)
+                    guard #available(macOS 26.0, *), let live = session.live as? AppleSpeechSession else {
+                        self.overlay.show(.message("Apple Speech isn't available"))
+                        return
+                    }
+                    guard AudioAnalysis.hasSpeech(summary) else { await live.cancel(); return }
+                    let raw = (try? await live.finish()) ?? ""
+                    self.deliver(TextCleanup.clean(raw), summary: summary, releasedAt: releasedAt)
+                    return
+                }
+                guard AudioAnalysis.hasSpeech(summary) else { return }
+                var parts = session.partialTexts
+                if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(remainder)) {
+                    do {
+                        parts.append(try await self.transcriber.transcribe(remainder, language: language, vocabulary: vocabulary))
+                    } catch {
+                        NSLog("WhisperMax: transcription failed: \(error)")
+                        self.overlay.show(.message("Transcription failed"))
+                        return
+                    }
+                }
+                self.deliver(TextCleanup.clean(TextCleanup.join(parts)), summary: summary, releasedAt: releasedAt)
+            }
+        }
+    }
+
+    private func deliver(_ text: String, summary: AudioAnalysis.Summary, releasedAt: Date) {
+        guard !TextCleanup.isLikelyHallucination(text, speechSeconds: summary.speechSeconds) else { return }
+        let output = settings.addTrailingSpace ? text + " " : text
+        let outcome = TextInserter.insert(output)
+        let latency = Date().timeIntervalSince(releasedAt)
+        let model: String? = if case .ready(let id) = transcriber.state { id } else { nil }
+        history.add(text, audioSeconds: summary.duration, latency: latency, model: model)
+        NSLog("WhisperMax: \(String(format: "%.1f", summary.duration))s of audio, pasted \(String(format: "%.2f", latency))s after release")
+        if outcome == .copiedOnly {
+            overlay.show(.message("Copied. Press ⌘V to paste"))
+        }
+    }
+
+    private func cancelRecording() {
+        guard isRecording else { return }
+        stopTimers()
+        isRecording = false
+        session?.cancelled = true
+        if let starting = session?.liveStarting {
+            Task {
+                if #available(macOS 26.0, *), let live = await starting.value as? AppleSpeechSession { await live.cancel() }
+            }
+        }
+        session = nil
+        recorder.cancel()
+        if pendingTranscriptions > 0 { overlay.show(.transcribing) } else { overlay.hide() }
+        onStateChange?()
+    }
+
+    private func stopTimers() {
+        cueWork?.cancel()
+        chunkTimer?.invalidate()
+        chunkTimer = nil
+    }
+
+    private func transcriptionDone() {
+        pendingTranscriptions -= 1
+        defer { updateActivity() }
+        if isRecording {
+            // A new recording started while this one was finishing; leave its pill up.
+        } else if pendingTranscriptions == 0, case .transcribing = overlay.model.mode {
+            overlay.hide()
+        }
+        onStateChange?()
+    }
+
+    /// During long recordings, transcribe finished stretches in the background (cut at pauses),
+    /// so letting go only waits for the last few seconds.
+    private func transcribeFinishedPieces() {
+        guard isRecording, let session else { return }
+        let rate = AudioAnalysis.sampleRate
+        let total = recorder.sampleCount
+        if total > 30 * 60 * rate {
+            // Hard stop after 30 minutes.
+            machine.reset()
+            finishRecording()
+            return
+        }
+        guard total - session.committed >= 20 * rate else { return }
+        let pending = recorder.samples(from: session.committed, to: total)
+        let seconds = Double(pending.count) / Double(rate)
+        var cut = AudioAnalysis.quietCutPoint(pending, searchSeconds: seconds - 8)
+        if cut == nil, seconds >= 28 { cut = pending.count }
+        guard let cut, cut > rate else { return }
+        let piece = Array(pending[0..<cut])
+        session.committed += cut
+        let language = settings.languageCode
+        let vocabulary = settings.vocabulary
+        enqueue {
+            guard !session.cancelled, AudioAnalysis.hasSpeech(AudioAnalysis.summarize(piece)) else { return }
+            if let text = try? await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary) {
+                session.partialTexts.append(text)
+            }
+        }
+    }
+
+    /// Runs transcriptions one at a time, in the order they were recorded.
+    private func enqueue(_ work: @escaping @MainActor () async -> Void) {
+        let previous = chain
+        chain = Task(priority: .userInitiated) { @MainActor in
+            await previous?.value
+            await work()
+        }
+    }
+
+    // MARK: - Menu actions
+
+    func pasteLast() {
+        guard let last = history.last else { return }
+        TextInserter.insert(settings.addTrailingSpace ? last.text + " " : last.text)
+    }
+
+    func applyHotkeySetting() {
+        monitor.hotkey = settings.hotkey
+        machine.reset()
+#if !APPSTORE
+        if settings.hotkey == .fn { AppleDictationShortcut.pauseIfItUsesFn() } else { AppleDictationShortcut.restore() }
+#endif
+    }
+}

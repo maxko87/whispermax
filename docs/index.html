@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WhisperMax: free, private dictation for Mac</title>
+  <meta name="description" content="Hold fn, talk, let go. Your words appear wherever you're typing. Free, open-source dictation for Mac that runs entirely on your computer.">
+  <link rel="canonical" href="https://whispermax.app/">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://whispermax.app/">
+  <meta property="og:title" content="WhisperMax: free, private dictation for Mac">
+  <meta property="og:description" content="Hold fn, talk, let go. Runs entirely on your Mac. Free and open source.">
+  <meta property="og:image" content="https://whispermax.app/icon.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="wm-page">
+    <header class="wm-hero">
+      <img class="wm-icon" src="/icon.png" alt="" width="96" height="96">
+      <h1>WhisperMax</h1>
+      <p class="wm-tagline">Hold fn, talk, let go. Your words appear wherever you're typing.</p>
+      <p class="wm-sub">Free, open-source dictation for Mac that runs entirely on your computer. No account, no subscription, nothing leaves your machine.</p>
+      <div class="wm-cta">
+        <div class="wm-buttons">
+          <a class="wm-download" href="https://github.com/maxko87/whispermax/releases/latest/download/WhisperMax.zip">Download for Mac</a>
+          <a class="wm-secondary" href="https://github.com/maxko87/whispermax">
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+            Source on GitHub
+          </a>
+        </div>
+        <span class="wm-meta"><span id="wm-version">Latest version</span> · Apple silicon (M1 or newer), macOS 14+</span>
+      </div>
+      <div class="wm-demo" aria-hidden="true">
+        <div class="wm-window">
+          <div class="wm-window-bar"><i></i><i></i><i></i></div>
+          <div class="wm-window-body">
+            <div class="wm-window-label">Message</div>
+            <p>Running about ten minutes late. Can we push the design review to 2:30pm?<span class="wm-caret"></span></p>
+          </div>
+        </div>
+        <img class="wm-pill" src="/pill.png" alt="" width="402" height="156">
+      </div>
+    </header>
+
+    <section class="wm-section">
+      <h2>How to use it</h2>
+      <div class="wm-keys">
+        <div class="wm-key-row"><kbd>hold fn</kbd><span>Talk while holding. Let go and the text is pasted where your cursor is.</span></div>
+        <div class="wm-key-row"><kbd>double-tap fn</kbd><span>Hands-free: keeps listening until you press fn again. Good for long thoughts.</span></div>
+        <div class="wm-key-row"><kbd>esc</kbd><span>Cancel the recording.</span></div>
+        <div class="wm-key-row"><kbd>⌃⌘V</kbd><span>Paste your last dictation again, if it landed in the wrong place.</span></div>
+      </div>
+      <p class="wm-note">It lives in the menu bar. You can switch the key to right Option or right Command, pick a microphone, and add names it should spell right.</p>
+    </section>
+
+    <section class="wm-section">
+      <h2>Install</h2>
+      <ol class="wm-steps">
+        <li><strong>Download and unzip</strong>, then drag WhisperMax into Applications.</li>
+        <li><strong>Open it.</strong> It's signed and notarized by Apple, so it opens like any other app.</li>
+        <li><strong>Allow Microphone and Accessibility</strong> when WhisperMax asks. Accessibility lets it notice the fn key and paste into other apps.</li>
+        <li><strong>Pick a speech model.</strong> It downloads once from Hugging Face. The first load optimizes it for your Mac's Neural Engine, which takes a few minutes, one time only.</li>
+      </ol>
+      <p class="wm-note">Or install from Terminal in one step:</p>
+      <div class="wm-command">
+        <code id="wm-install">curl -fsSL https://whispermax.app/install.sh | bash</code>
+        <button type="button" id="wm-copy">Copy</button>
+      </div>
+    </section>
+
+    <section class="wm-section">
+      <h2>Speech models</h2>
+      <p class="wm-note">Every option runs on your Mac. Switch anytime from the menu bar under Settings.</p>
+      <div class="wm-models">
+        <div class="wm-model">
+          <div class="wm-model-head"><span class="wm-model-name">Whisper Large v3 Turbo</span><span class="wm-badge">Recommended</span><span class="wm-model-size">627 MB</span></div>
+          <div class="wm-model-row"><span>Speed</span>1.2 to 1.6 seconds after you let go on an M1, faster on newer chips. The app shows your own Mac's speed.</div>
+          <div class="wm-model-row"><span>Accuracy</span>Best. Gets names, numbers and punctuation right.</div>
+        </div>
+        <div class="wm-model">
+          <div class="wm-model-head"><span class="wm-model-name">Apple Speech</span><span class="wm-model-size">Built into macOS 26</span></div>
+          <div class="wm-model-row"><span>Speed</span>Instant</div>
+          <div class="wm-model-row"><span>Accuracy</span>Good, with more mistakes on names, numbers and jargon.</div>
+        </div>
+        <div class="wm-model">
+          <div class="wm-model-head"><span class="wm-model-name">Whisper Large v3 Turbo, full precision</span><span class="wm-model-size">1.6 GB</span></div>
+          <div class="wm-model-row"><span>Speed</span>About the same as Turbo. Needs M2 or newer.</div>
+          <div class="wm-model-row"><span>Accuracy</span>A touch better on rare words.</div>
+        </div>
+        <div class="wm-model">
+          <div class="wm-model-head"><span class="wm-model-name">Whisper Large v3 (original)</span><span class="wm-model-size">948 MB</span></div>
+          <div class="wm-model-row"><span>Speed</span>Several times slower</div>
+          <div class="wm-model-row"><span>Accuracy</span>Sometimes better for languages other than English.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wm-section">
+      <h2>Good to know</h2>
+      <ul class="wm-faq">
+        <li><strong>Using another dictation app, like Wispr Flow?</strong> Quit it first. Both apps listen to fn, so you'd get everything typed twice.</li>
+        <li><strong>Double-tapping fn opens Apple's dictation?</strong> While WhisperMax runs it pauses macOS's own "press fn twice" Dictation shortcut, and turns it back on when you quit WhisperMax.</li>
+        <li><strong>fn opens the emoji picker?</strong> In System Settings, Keyboard, set "Press 🌐 key to" Do Nothing. WhisperMax has a button that does this for you.</li>
+        <li><strong>AirPods connected?</strong> WhisperMax records from your Mac's built-in mic by default, because using the AirPods mic drops your music to call quality.</li>
+        <li><strong>Updates:</strong> the menu shows when a new version is out.</li>
+      </ul>
+    </section>
+
+    <section class="wm-section">
+      <h2>Open source</h2>
+      <p>WhisperMax is MIT licensed. The code is on <a href="https://github.com/maxko87/whispermax">GitHub</a>, built on <a href="https://github.com/argmaxinc/WhisperKit">WhisperKit</a> and OpenAI's Whisper models. Bug reports and pull requests are welcome.</p>
+    </section>
+
+    <footer class="wm-footer">
+      <a href="/privacy">Privacy policy</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/maxko87/whispermax/issues">Report a problem</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://maxkolysh.com">Made by Max Kolysh</a>
+    </footer>
+  </main>
+
+  <script>
+    fetch('/version.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.version) return;
+        var mb = d.size ? ' · ' + (d.size / 1e6).toFixed(1) + ' MB' : '';
+        document.getElementById('wm-version').textContent = 'Version ' + d.version + mb;
+      })
+      .catch(function () {});
+    document.getElementById('wm-copy').addEventListener('click', function () {
+      var button = this;
+      navigator.clipboard.writeText(document.getElementById('wm-install').textContent).then(function () {
+        button.textContent = 'Copied';
+        setTimeout(function () { button.textContent = 'Copy'; }, 1500);
+      }).catch(function () {});
+    });
+  </script>
+</body>
+</html>

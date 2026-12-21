@@ -1,0 +1,92 @@
+import Foundation
+
+public enum TextCleanup {
+    /// Phrases Whisper is known to invent from silence or noise. Only dropped when the
+    /// audio had very little actual speech, so a real "Thank you." still goes through.
+    static let silenceHallucinations: Set<String> = [
+        "you", "thank you", "thanks", "thank you very much", "thanks for watching",
+        "thank you for watching", "thank you so much for watching", "bye", "bye bye",
+        "please subscribe", "subtitles by the amaraorg community", "okay", "so",
+        "the end", "music", "applause", "silence", "blank_audio", "inaudible",
+    ]
+
+    /// Turns raw model output into text ready to paste.
+    public static func clean(_ raw: String) -> String {
+        var text = raw
+        // Bracketed tags like [BLANK_AUDIO], (music), *coughs*.
+        text = text.replacingOccurrences(of: #"\[[^\]]*\]|\([^)]*\b(music|applause|laughs?|laughter|silence|inaudible|coughs?|sighs?)\b[^)]*\)|\*[^*]+\*"#,
+                                         with: " ", options: [.regularExpression, .caseInsensitive])
+        text = removeFillers(text)
+        // Collapse whitespace on each line and tidy space before punctuation.
+        text = text.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression)
+        text = text.replacingOccurrences(of: #" +([,.!?;:])"#, with: "$1", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"^[\s,.;:-]+"#, with: "", options: .regularExpression)
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Leading "..." that Whisper adds when a clip starts mid-word.
+        while text.hasPrefix("...") || text.hasPrefix("…") {
+            text = String(text.drop(while: { $0 == "." || $0 == "…" })).trimmingCharacters(in: .whitespaces)
+        }
+        return capitalizeFirst(text)
+    }
+
+    /// Removes standalone "um", "uh", "erm" and friends, keeping sentence capitalization intact.
+    static func removeFillers(_ text: String) -> String {
+        let filler = #"(?:u+m+|u+h+|e+r+m+|h+m+|m+h+m+|u+h+m+)"#
+        var out = text
+        // Filler at the start of a sentence: "Um, so I think" -> "So I think"
+        let sentenceStart = try! NSRegularExpression(pattern: #"(^|[.!?]\s+)"# + filler + #"\b[,.]?\s*([a-z])?"#, options: [.caseInsensitive])
+        out = replace(sentenceStart, in: out) { match, ns in
+            let prefix = ns.substring(with: match.range(at: 1))
+            let next = match.range(at: 2).location != NSNotFound ? ns.substring(with: match.range(at: 2)).uppercased() : ""
+            return prefix + next
+        }
+        // Filler mid-sentence: "I was, uh, thinking" -> "I was thinking"
+        let middle = try! NSRegularExpression(pattern: #",?\s+"# + filler + #"\b,?(?=\s|[.!?]|$)"#, options: [.caseInsensitive])
+        out = middle.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
+        return out
+    }
+
+    private static func replace(_ regex: NSRegularExpression, in text: String, with transform: (NSTextCheckingResult, NSString) -> String) -> String {
+        let ns = text as NSString
+        var result = ""
+        var last = 0
+        for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            result += ns.substring(with: NSRange(location: last, length: match.range.location - last))
+            result += transform(match, ns)
+            last = match.range.location + match.range.length
+        }
+        result += ns.substring(from: last)
+        return result
+    }
+
+    static func capitalizeFirst(_ text: String) -> String {
+        guard let first = text.first, first.isLowercase else { return text }
+        // Leave things like "iPhone" or "eBay" alone.
+        let firstWord = text.prefix(while: { !$0.isWhitespace })
+        if firstWord.dropFirst().contains(where: { $0.isUppercase }) { return text }
+        return first.uppercased() + text.dropFirst()
+    }
+
+    /// True when the transcript is a stock phrase Whisper tends to produce from near silence.
+    public static func isLikelyHallucination(_ text: String, speechSeconds: Double) -> Bool {
+        let key = text.lowercased().filter { $0.isLetter || $0.isWhitespace || $0 == "_" }
+            .trimmingCharacters(in: .whitespaces)
+        if key.isEmpty { return true }
+        return speechSeconds < 0.6 && silenceHallucinations.contains(key)
+    }
+
+    /// Joins chunk transcripts, avoiding double spaces.
+    /// When audio was split mid-sentence, Whisper ends the first piece with a period and starts the
+    /// next in lowercase ("engineers. one for mobile"); drop that period.
+    public static func join(_ parts: [String]) -> String {
+        var out = ""
+        for part in parts.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !part.isEmpty {
+            if out.isEmpty { out = part; continue }
+            if out.hasSuffix("."), !out.hasSuffix("..."), part.first?.isLowercase == true {
+                out.removeLast()
+            }
+            out += " " + part
+        }
+        return out
+    }
+}

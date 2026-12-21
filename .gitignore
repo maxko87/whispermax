@@ -1,0 +1,5 @@
+.build/
+dist/
+WhisperMax.xcodeproj/
+.DS_Store
+.swiftpm/

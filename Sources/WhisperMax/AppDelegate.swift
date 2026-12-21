@@ -1,0 +1,279 @@
+import AppKit
+import Combine
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let settings = AppSettings.shared
+    private let permissions = Permissions.shared
+    private let transcriber = Transcriber()
+    private let history = History()
+    private let updater = Updater()
+    private let overlay = OverlayController()
+    private lazy var controller = DictationController(transcriber: transcriber, history: history, overlay: overlay)
+
+    private var statusItem: NSStatusItem!
+    private var settingsWindow: NSWindow?
+    private var monitorRetry: Timer?
+    private var bag = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        if let i = CommandLine.arguments.firstIndex(of: "--render-overlays"), i + 1 < CommandLine.arguments.count {
+            renderOverlays(to: CommandLine.arguments[i + 1])
+            NSApp.terminate(nil)
+            return
+        }
+        if let i = CommandLine.arguments.firstIndex(of: "--preview-overlay"), i + 1 < CommandLine.arguments.count {
+            previewOverlay(CommandLine.arguments[i + 1])
+            return
+        }
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+        updateIcon()
+
+        controller.onStateChange = { [weak self] in self?.updateIcon() }
+        controller.applyHotkeySetting()
+        startMonitor()
+
+        if !settings.modelID.isEmpty { transcriber.use(settings.modelID) }
+
+        transcriber.$state.sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateIcon() }
+        }.store(in: &bag)
+        settings.$hotkey.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.controller.applyHotkeySetting() }
+        }.store(in: &bag)
+        permissions.accessibilityGranted.sink { [weak self] in self?.startMonitor() }.store(in: &bag)
+        permissions.$microphone.combineLatest(permissions.$accessibility).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.updateIcon() }
+        }.store(in: &bag)
+
+        let firstLaunch = !UserDefaults.standard.bool(forKey: "hasLaunched")
+        if firstLaunch {
+            UserDefaults.standard.set(true, forKey: "hasLaunched")
+            LoginItem.set(settings.launchAtLogin)
+        }
+        if firstLaunch || !setupComplete {
+            showSettings()
+        }
+        if !Distribution.isAppStore {
+            offerMoveToApplications()
+            updater.start()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+#if !APPSTORE
+        AppleDictationShortcut.restore()
+#endif
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return true
+    }
+
+    private var setupComplete: Bool {
+        permissions.microphoneOK && permissions.accessibility && !settings.modelID.isEmpty
+    }
+
+    /// The event tap can only be created once Accessibility is granted, so keep trying until it is.
+    private func startMonitor() {
+        if controller.monitor.start() {
+            monitorRetry?.invalidate()
+            monitorRetry = nil
+            updateIcon()
+            return
+        }
+        guard monitorRetry == nil else { return }
+        monitorRetry = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.controller.monitor.start() else { return }
+                self.monitorRetry?.invalidate()
+                self.monitorRetry = nil
+                self.updateIcon()
+            }
+        }
+    }
+
+    // MARK: Menu bar
+
+    private func updateIcon() {
+        guard let button = statusItem?.button else { return }
+        let symbol: String
+        if controller.isRecording {
+            symbol = "waveform.circle.fill"
+        } else if controller.pendingTranscriptions > 0 {
+            symbol = "ellipsis.circle"
+        } else if !setupComplete || !controller.monitor.isRunning {
+            symbol = "exclamationmark.triangle"
+        } else if case .ready = transcriber.state {
+            symbol = "waveform"
+        } else {
+            symbol = "arrow.down.circle"
+        }
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "WhisperMax")
+        image?.isTemplate = true
+        button.image = image
+        button.toolTip = statusLine
+    }
+
+    private var statusLine: String {
+        if !permissions.microphoneOK || !permissions.accessibility { return "WhisperMax needs permissions" }
+        switch transcriber.state {
+        case .noModel: return "Choose a speech model"
+        case .downloading(_, let p): return "Downloading model… \(Int(p * 100))%"
+        case .loading: return "Preparing model…"
+        case .failed(let message): return message
+        case .ready: return controller.monitor.isRunning ? "Ready. Hold \(settings.hotkey.shortName) to dictate" : (Distribution.isAppStore ? "Waiting for Input Monitoring access" : "Waiting for Accessibility access")
+        }
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let header = NSMenuItem(title: statusLine, action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        let hint = NSMenuItem(title: "Double-tap \(settings.hotkey.shortName) for hands-free", action: nil, keyEquivalent: "")
+        hint.isEnabled = false
+        menu.addItem(hint)
+        menu.addItem(.separator())
+
+        let pasteLast = NSMenuItem(title: Distribution.isAppStore ? "Copy Last Dictation" : "Paste Last Dictation",
+                                   action: #selector(pasteLastAction), keyEquivalent: "")
+        pasteLast.target = self
+        pasteLast.isEnabled = history.last != nil
+        if settings.pasteLastShortcut, !Distribution.isAppStore { pasteLast.title = "Paste Last Dictation  ⌃⌘V" }
+        menu.addItem(pasteLast)
+
+        let recent = NSMenuItem(title: "Copy Recent", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        for entry in history.entries.prefix(10) {
+            let title = entry.text.count > 60 ? String(entry.text.prefix(60)) + "…" : entry.text
+            let item = NSMenuItem(title: title, action: #selector(copyEntry(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = entry.text
+            submenu.addItem(item)
+        }
+        recent.submenu = submenu
+        recent.isEnabled = !history.entries.isEmpty
+        menu.addItem(recent)
+        menu.addItem(.separator())
+
+        if let available = updater.available {
+            let update = NSMenuItem(title: "Get WhisperMax \(available.version)…", action: #selector(openWebsite), keyEquivalent: "")
+            update.target = self
+            menu.addItem(update)
+        }
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettingsAction), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+        let quit = NSMenuItem(title: "Quit WhisperMax", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(quit)
+    }
+
+    @objc private func pasteLastAction() {
+        // Let the menu close and focus return to the previous app first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.controller.pasteLast() }
+    }
+
+    @objc private func copyEntry(_ sender: NSMenuItem) {
+        if let text = sender.representedObject as? String { TextInserter.copy(text) }
+    }
+
+    @objc private func openWebsite() { NSWorkspace.shared.open(AppInfo.website) }
+    @objc private func showSettingsAction() { showSettings() }
+
+    /// Writes a PNG of each pill state, for checking the design without a live recording.
+    private func renderOverlays(to folder: String) {
+        let model = OverlayModel()
+        model.levels = [0.1, 0.25, 0.5, 0.8, 0.6, 0.9, 1.0, 0.7, 0.85, 0.55, 0.4, 0.6, 0.3, 0.15]
+        let states: [(String, OverlayModel.Mode)] = [
+            ("listening", .listening(handsFree: false)),
+            ("handsfree", .listening(handsFree: true)),
+            ("transcribing", .transcribing),
+            ("message", .message("Copied. Press ⌘V to paste")),
+        ]
+        for (name, mode) in states {
+            model.mode = mode
+            // Transparent background, so the pills can be placed on App Store screenshots.
+            let view = OverlayView(model: model).padding(24)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 3
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("overlay-\(name).png"))
+            }
+        }
+    }
+
+    /// Shows the recording pill in one state with a fake waveform, for screenshots.
+    private func previewOverlay(_ state: String) {
+        switch state {
+        case "handsfree": overlay.show(.listening(handsFree: true))
+        case "transcribing": overlay.show(.transcribing)
+        case "message": overlay.show(.message("Copied. Press ⌘V to paste"))
+        default: overlay.show(.listening(handsFree: false))
+        }
+        var t = 0.0
+        Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            t += 0.05
+            let level = Float(0.35 + 0.3 * sin(t * 7) + 0.25 * sin(t * 13.3))
+            MainActor.assumeIsolated { self?.overlay.model.push(level: max(0.05, level)) }
+        }
+    }
+
+    // MARK: Windows
+
+    func showSettings() {
+        if settingsWindow == nil {
+            let view = SettingsView(transcriber: transcriber, history: history, updater: updater)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "WhisperMax"
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setContentSize(NSSize(width: 580, height: 760))
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Permissions and "Open at login" only stick when the app lives in /Applications.
+    private func offerMoveToApplications() {
+        let path = Bundle.main.bundlePath
+        guard path.hasSuffix(".app"), !path.hasPrefix("/Applications/") else { return }
+        let alert = NSAlert()
+        alert.messageText = "Move WhisperMax to Applications?"
+        if path.contains("/AppTranslocation/") {
+            alert.informativeText = "macOS is running WhisperMax from a temporary location. Quit it, drag WhisperMax.app into your Applications folder, and open it from there."
+            alert.addButton(withTitle: "OK")
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+            return
+        }
+        alert.informativeText = "WhisperMax works best from your Applications folder: permissions and Open at Login stay put there."
+        alert.addButton(withTitle: "Move and Relaunch")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let destination = "/Applications/WhisperMax.app"
+        do {
+            if FileManager.default.fileExists(atPath: destination) {
+                try FileManager.default.trashItem(at: URL(fileURLWithPath: destination), resultingItemURL: nil)
+            }
+            try FileManager.default.moveItem(atPath: path, toPath: destination)
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/bin/sh")
+            task.arguments = ["-c", "sleep 1; open \"\(destination)\""]
+            try task.run()
+            NSApp.terminate(nil)
+        } catch {
+            let failed = NSAlert(error: error)
+            failed.runModal()
+        }
+    }
+}

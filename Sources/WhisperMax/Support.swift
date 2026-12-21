@@ -1,0 +1,266 @@
+import AppKit
+import AVFoundation
+import ApplicationServices
+import Combine
+import WhisperMaxCore
+
+/// The App Store build is sandboxed: it hears the hotkey through Input Monitoring (listen only)
+/// and leaves text on the clipboard instead of pasting, because App Review rejects synthetic keystrokes.
+enum Distribution {
+#if APPSTORE
+    static let isAppStore = true
+#else
+    static let isAppStore = false
+#endif
+}
+
+enum AppInfo {
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+    }
+    static let website = URL(string: "https://whispermax.app")!
+    static let versionURL = URL(string: "https://whispermax.app/version.json")!
+
+    /// The chip this Mac runs on, like "M1 Max" or "M4 Pro", from the CPU name ("Apple M1 Max").
+    static let chipName: String = {
+        var size = 0
+        sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
+        var chars = [CChar](repeating: 0, count: max(size, 1))
+        sysctlbyname("machdep.cpu.brand_string", &chars, &size, nil, 0)
+        let brand = String(cString: chars)
+        return brand.hasPrefix("Apple ") ? String(brand.dropFirst(6)) : (brand.isEmpty ? "Mac" : brand)
+    }()
+
+    /// Apple M1 chips can't run the full-precision Large v3 Turbo model.
+    static let isM1: Bool = chipName.hasPrefix("M1")
+}
+
+/// Live view of the three things WhisperMax needs from macOS.
+final class Permissions: ObservableObject {
+    static let shared = Permissions()
+
+    @Published private(set) var microphone: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+    /// Accessibility for the website build; Input Monitoring for the App Store build.
+    @Published private(set) var accessibility: Bool = Permissions.keyAccess()
+    @Published private(set) var globeKeyDoesNothing: Bool = Permissions.readGlobeKey()
+    /// Wispr Flow also listens to fn; running both would dictate twice.
+    @Published private(set) var wisprFlowRunning: Bool = Permissions.isWisprRunning()
+
+    /// Fires once when Accessibility flips from off to on.
+    let accessibilityGranted = PassthroughSubject<Void, Never>()
+    private var timer: Timer?
+
+    private init() {
+        timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = 0.5
+    }
+
+    var microphoneOK: Bool { microphone == .authorized }
+
+    func refresh() {
+        let mic = AVCaptureDevice.authorizationStatus(for: .audio)
+        if mic != microphone { microphone = mic }
+        let ax = Self.keyAccess()
+        if ax != accessibility {
+            accessibility = ax
+            if ax { accessibilityGranted.send() }
+        }
+        let globe = Self.readGlobeKey()
+        if globe != globeKeyDoesNothing { globeKeyDoesNothing = globe }
+        let wispr = Self.isWisprRunning()
+        if wispr != wisprFlowRunning { wisprFlowRunning = wispr }
+    }
+
+    static func keyAccess() -> Bool {
+        Distribution.isAppStore ? CGPreflightListenEventAccess() : AXIsProcessTrusted()
+    }
+
+    static let wisprBundleID = "com.electron.wispr-flow"
+
+    private static func isWisprRunning() -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: wisprBundleID).isEmpty
+    }
+
+    func quitWisprFlow() {
+        NSRunningApplication.runningApplications(withBundleIdentifier: Self.wisprBundleID).forEach { $0.terminate() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.refresh() }
+    }
+
+    func requestMicrophone() {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { _ in
+                DispatchQueue.main.async { self.refresh() }
+            }
+        default:
+            open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+        }
+    }
+
+    func requestAccessibility() {
+        if Distribution.isAppStore {
+            if !CGRequestListenEventAccess() {
+                open("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.refresh() }
+            return
+        }
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        if !AXIsProcessTrustedWithOptions(options) {
+            open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        }
+    }
+
+    /// The Globe key normally opens the emoji picker or switches input source, which fights with dictation.
+    func setGlobeKeyToDoNothing() {
+        CFPreferencesSetAppValue("AppleFnUsageType" as CFString, 0 as CFNumber, "com.apple.HIToolbox" as CFString)
+        CFPreferencesAppSynchronize("com.apple.HIToolbox" as CFString)
+        refresh()
+        open("x-apple.systempreferences:com.apple.Keyboard-Settings.extension")
+    }
+
+    private static func readGlobeKey() -> Bool {
+        let value = CFPreferencesCopyAppValue("AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString)
+        return (value as? NSNumber)?.intValue == 0
+    }
+
+    private func open(_ string: String) {
+        if let url = URL(string: string) { NSWorkspace.shared.open(url) }
+    }
+}
+
+/// Recent transcripts, kept on this Mac only so a paste that landed in the wrong place can be recovered.
+final class History: ObservableObject {
+    struct Entry: Codable, Identifiable, Hashable {
+        var id = UUID()
+        let text: String
+        let date: Date
+        let audioSeconds: Double
+        let latency: Double
+        /// Which speech model produced it. Missing in entries from before 1.0.2.
+        var model: String? = nil
+    }
+
+    @Published private(set) var entries: [Entry] = []
+    private let url = Transcriber.baseFolder.appendingPathComponent("history.json")
+
+    init() {
+        if let data = try? Data(contentsOf: url), let decoded = try? JSONDecoder().decode([Entry].self, from: data) {
+            entries = decoded
+        }
+    }
+
+    var last: Entry? { entries.first }
+
+    /// Typical time from letting go of the key to the text being ready, over the last 20
+    /// dictations with this model, once there are at least 3.
+    func typicalLatency(model: String) -> (seconds: Double, count: Int)? {
+        let recent = entries.lazy.filter { $0.model == model }.prefix(20).map(\.latency).sorted()
+        guard recent.count >= 3 else { return nil }
+        return (recent[recent.count / 2], recent.count)
+    }
+
+    func add(_ text: String, audioSeconds: Double, latency: Double, model: String?) {
+        entries.insert(Entry(text: text, date: Date(), audioSeconds: audioSeconds, latency: latency, model: model), at: 0)
+        if entries.count > 100 { entries.removeLast(entries.count - 100) }
+        save()
+    }
+
+    func clear() {
+        entries = []
+        save()
+    }
+
+    private func save() {
+        if let data = try? JSONEncoder().encode(entries) { try? data.write(to: url, options: .atomic) }
+    }
+}
+
+/// Checks whispermax.app for a newer build once a day.
+final class Updater: ObservableObject {
+    struct Release: Decodable { let version: String; let url: String? }
+
+    @Published private(set) var available: Release?
+    @Published private(set) var lastChecked: Date?
+    private var timer: Timer?
+
+    func start() {
+        check()
+        timer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in self?.check() }
+    }
+
+    func check(completion: ((Bool) -> Void)? = nil) {
+        var request = URLRequest(url: AppInfo.versionURL)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        URLSession.shared.dataTask(with: request) { data, _, _ in
+            let release = data.flatMap { try? JSONDecoder().decode(Release.self, from: $0) }
+            DispatchQueue.main.async {
+                self.lastChecked = Date()
+                if let release, VersionCompare.isNewer(release.version, than: AppInfo.version) {
+                    self.available = release
+                    completion?(true)
+                } else {
+                    self.available = nil
+                    completion?(false)
+                }
+            }
+        }.resume()
+    }
+}
+
+enum Sounds {
+    static func start() { play("Tink", volume: 0.22) }
+    static func stop() { play("Pop", volume: 0.18) }
+
+    private static func play(_ name: String, volume: Float) {
+        guard AppSettings.shared.playSounds, let sound = NSSound(named: NSSound.Name(name))?.copy() as? NSSound else { return }
+        sound.volume = volume
+        sound.play()
+    }
+}
+
+#if !APPSTORE
+/// macOS's own Dictation can be set to start when fn is pressed twice ("Press 🌐 Twice"), which
+/// fires on top of WhisperMax's double tap. That shortcut is handled by the window server before
+/// any app sees the key, so while WhisperMax listens to fn it switches that one shortcut off, and
+/// switches it back on when WhisperMax quits or the hotkey changes. Only the live state changes:
+/// the saved setting is untouched, so a crash leaves it off at most until the next login.
+/// Uses the private window-server call AltTab uses for ⌘Tab, so it is left out of the App Store build.
+enum AppleDictationShortcut {
+    /// Symbolic hotkey 164 is Dictation's "press a modifier twice" shortcut.
+    private static let hotKeyID: Int32 = 164
+    private static let fnFlag: UInt64 = 0x800000 // NSEvent.ModifierFlags.function
+    private(set) static var pausedByWhisperMax = false
+
+    /// True when the saved Dictation shortcut is "Press 🌐 Twice".
+    static var usesFn: Bool {
+        guard let all = CFPreferencesCopyValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString,
+                                               kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String: Any],
+              let entry = all[String(hotKeyID)] as? [String: Any],
+              let value = entry["value"] as? [String: Any],
+              value["type"] as? String == "modifier",
+              let first = (value["parameters"] as? [NSNumber])?.first else { return false }
+        return first.uint64Value & fnFlag != 0
+    }
+
+    static func pauseIfItUsesFn() {
+        guard !pausedByWhisperMax, usesFn, CGSIsSymbolicHotKeyEnabled(hotKeyID) else { return }
+        if CGSSetSymbolicHotKeyEnabled(hotKeyID, false) == .success {
+            pausedByWhisperMax = true
+            NSLog("WhisperMax: paused Apple Dictation's press-fn-twice shortcut")
+        }
+    }
+
+    static func restore() {
+        guard pausedByWhisperMax else { return }
+        CGSSetSymbolicHotKeyEnabled(hotKeyID, true)
+        pausedByWhisperMax = false
+        NSLog("WhisperMax: restored Apple Dictation's press-fn-twice shortcut")
+    }
+}
+
+@_silgen_name("CGSSetSymbolicHotKeyEnabled") @discardableResult
+private func CGSSetSymbolicHotKeyEnabled(_ hotKey: Int32, _ enabled: Bool) -> CGError
+@_silgen_name("CGSIsSymbolicHotKeyEnabled")
+private func CGSIsSymbolicHotKeyEnabled(_ hotKey: Int32) -> Bool
+#endif
