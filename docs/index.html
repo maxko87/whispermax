@@ -15,9 +15,14 @@
   <meta property="og:image" content="https://whispermax.app/icon.png">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/benchmark.css">
 </head>
 <body>
   <main class="wm-page">
+    <nav class="wm-nav" aria-label="Site">
+      <a href="/benchmark">Benchmark</a>
+      <a href="https://github.com/maxko87/whispermax" target="_blank" rel="noopener">GitHub</a>
+    </nav>
     <header class="wm-hero">
       <img class="wm-icon" src="/icon.png" alt="" width="96" height="96">
       <h1>WhisperMax</h1>
@@ -55,6 +60,39 @@
       </div>
       <p class="wm-note">It lives in the menu bar. You can switch the key to right Option or right Command, pick a microphone, and add names it should spell right.</p>
     </section>
+
+    <!-- benchmark:start (written by bench/tools/publish.py, do not edit by hand) -->
+    <section class="wm-section" id="compare">
+      <h2>How it compares</h2>
+      <p>We timed WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac.</p>
+      <div class="bm-table-wrap"><table class="bm-table bm-score">
+        <thead><tr><th></th><th colspan="4" class="bm-span">Speed</th><th colspan="3" class="bm-span bm-split">Size</th></tr><tr><th>App</th><th class="bm-num">10 s<br>dictation</th><th class="bm-num">20 s<br>dictation</th><th class="bm-num">1 min<br>dictation</th><th class="bm-num">Overall</th><th class="bm-num bm-split">Download</th><th class="bm-num">App<br>on disk</th><th class="bm-num">Speech<br>model</th></tr></thead>
+        <tbody><tr class="bm-ours"><td>WhisperMax <small>1.0.8 · Parakeet v2</small></td><td class="bm-num"><strong class="bm-best">103 ms</strong></td><td class="bm-num"><strong class="bm-best">139 ms</strong></td><td class="bm-num"><strong class="bm-best">367 ms</strong></td><td class="bm-num"><strong class="bm-best">116x</strong></td><td class="bm-num bm-split"><strong class="bm-best">3.5 MB</strong></td><td class="bm-num"><strong class="bm-best">6.7 MB</strong></td><td class="bm-num"><strong class="bm-best">464 MB</strong></td></tr><tr><td>FluidVoice <small>1.6.15 · Parakeet v3</small></td><td class="bm-num">114 ms</td><td class="bm-num">206 ms</td><td class="bm-num">570 ms</td><td class="bm-num">97x</td><td class="bm-num bm-split">83 MB</td><td class="bm-num">219 MB</td><td class="bm-num">483 MB</td></tr><tr><td>OpenWhispr <small>1.12.7 · Ribbon 1</small></td><td class="bm-num">125 ms</td><td class="bm-num">226 ms</td><td class="bm-num">619 ms</td><td class="bm-num">89x</td><td class="bm-num bm-split">374 MB</td><td class="bm-num">943 MB</td><td class="bm-num">636 MB</td></tr><tr><td>MacParakeet <small>0.8.10 · Parakeet v3</small></td><td class="bm-num">126 ms</td><td class="bm-num">205 ms</td><td class="bm-num">385 ms</td><td class="bm-num">113x</td><td class="bm-num bm-split">181 MB</td><td class="bm-num">442 MB</td><td class="bm-num">483 MB</td></tr><tr><td>Handy <small>0.10.3 · Parakeet Unified</small></td><td class="bm-num">142 ms</td><td class="bm-num">253 ms</td><td class="bm-num">662 ms</td><td class="bm-num">83x</td><td class="bm-num bm-split">15 MB</td><td class="bm-num">34 MB</td><td class="bm-num">731 MB</td></tr><tr><td>Hex <small>3.9.1 · Parakeet Unified + clean-up</small></td><td class="bm-num">168 ms</td><td class="bm-num">292 ms</td><td class="bm-num">766 ms</td><td class="bm-num">71x</td><td class="bm-num bm-split">50 MB</td><td class="bm-num">123 MB</td><td class="bm-num">802 MB</td></tr></tbody>
+      </table></div>
+      <p class="bm-caption">Speed: the wait for your text after you stop talking, for dictations of 10 seconds, 20 seconds and 1 minute, and overall how many times faster than speech each app works across all fifteen test recordings. Size: the installer, the installed app and the speech model fetched on first run. Best in each column highlighted. Each app with its default speech model, on a MacBook Pro, Apple M1 Max, 32 GB, December 21, 2026.</p>
+      <div class="bm-charts">
+<figure class="bm-fig"><figcaption><strong>Wait after a 20-second dictation</strong><span>Until the text is ready. Lower is better.</span></figcaption>
+<div class="bm-chart" role="group" aria-label="Wait after a dictation of about 20 seconds, by app">
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 139 ms" data-tip="1.0.8, Parakeet v2. Middle of 10 rounds; the fastest round took 133 ms. Average of three recordings of 20.8 to 23.4 seconds."><div class="bm-name">WhisperMax</div><div class="bm-track"><div class="bm-bar" style="width:34.34%"></div><span class="bm-value">139 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 205 ms" data-tip="0.8.10, Parakeet v3. Middle of 10 rounds; the fastest round took 198 ms. Average of three recordings of 20.8 to 23.4 seconds."><div class="bm-name">MacParakeet</div><div class="bm-track"><div class="bm-bar" style="width:50.60%"></div><span class="bm-value">205 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 206 ms" data-tip="1.6.15, Parakeet v3. Middle of 10 rounds; the fastest round took 202 ms. Average of three recordings of 20.8 to 23.4 seconds."><div class="bm-name">FluidVoice</div><div class="bm-track"><div class="bm-bar" style="width:50.81%"></div><span class="bm-value">206 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 226 ms" data-tip="1.12.7, Ribbon 1. Middle of 10 rounds; the fastest round took 219 ms. Average of three recordings of 20.8 to 23.4 seconds."><div class="bm-name">OpenWhispr</div><div class="bm-track"><div class="bm-bar" style="width:55.69%"></div><span class="bm-value">226 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 253 ms" data-tip="0.10.3, Parakeet Unified. Middle of 10 rounds; the fastest round took 234 ms. Average of three recordings of 20.8 to 23.4 seconds."><div class="bm-name">Handy</div><div class="bm-track"><div class="bm-bar" style="width:62.31%"></div><span class="bm-value">253 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 292 ms" data-tip="3.9.1, Parakeet Unified + clean-up. Middle of 10 rounds; the fastest round took 284 ms. Average of three recordings of 20.8 to 23.4 seconds."><div class="bm-name">Hex</div><div class="bm-track"><div class="bm-bar" style="width:72.00%"></div><span class="bm-value">292 ms</span></div></div>
+</div></figure>
+<figure class="bm-fig"><figcaption><strong>Download size</strong><span>The installer. Lower is better.</span></figcaption>
+<div class="bm-chart" role="group" aria-label="Installer download size by app">
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 3.5 MB" data-tip="1.0.8. Installer download. On disk the app takes 6.7 MB and its speech model (Parakeet v2) 464 MB."><div class="bm-name">WhisperMax</div><div class="bm-track"><div class="bm-bar" style="width:0.67%"></div><span class="bm-value">3.5 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 15 MB" data-tip="0.10.3. Installer download. On disk the app takes 34 MB and its speech model (Parakeet Unified) 731 MB."><div class="bm-name">Handy</div><div class="bm-track"><div class="bm-bar" style="width:2.96%"></div><span class="bm-value">15 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 50 MB" data-tip="3.9.1. Installer download. On disk the app takes 123 MB and its speech model (Parakeet Unified + clean-up) 802 MB."><div class="bm-name">Hex</div><div class="bm-track"><div class="bm-bar" style="width:9.59%"></div><span class="bm-value">50 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 83 MB" data-tip="1.6.15. Installer download. On disk the app takes 219 MB and its speech model (Parakeet v3) 483 MB."><div class="bm-name">FluidVoice</div><div class="bm-track"><div class="bm-bar" style="width:15.90%"></div><span class="bm-value">83 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 181 MB" data-tip="0.8.10. Installer download. On disk the app takes 442 MB and its speech model (Parakeet v3) 483 MB."><div class="bm-name">MacParakeet</div><div class="bm-track"><div class="bm-bar" style="width:34.88%"></div><span class="bm-value">181 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 374 MB" data-tip="1.12.7. Installer download. On disk the app takes 943 MB and its speech model (Ribbon 1) 636 MB."><div class="bm-name">OpenWhispr</div><div class="bm-track"><div class="bm-bar" style="width:72.00%"></div><span class="bm-value">374 MB</span></div></div>
+</div></figure>
+      </div>
+      <p class="bm-more"><a href="/benchmark">See the full benchmark</a>: every number, how it was measured, and where other apps do better.</p>
+    </section>
+<!-- benchmark:end -->
 
     <section class="wm-section">
       <h2>Install</h2>
@@ -99,11 +137,6 @@
     </section>
 
     <section class="wm-section">
-      <h2>How it compares</h2>
-      <p>We timed WhisperMax against five other free dictation apps for Mac, on the same recordings and the same Mac. It was the quickest to have the text ready after a 10-second dictation, and it is by far the smallest download. <a href="/benchmark">See the benchmark</a>, including where other apps do better.</p>
-    </section>
-
-    <section class="wm-section">
       <h2>Good to know</h2>
       <ul class="wm-faq">
         <li><strong>Using another dictation app, like Wispr Flow?</strong> Quit it first. Both apps listen to fn, so you'd get everything typed twice.</li>
@@ -130,6 +163,7 @@
     </footer>
   </main>
 
+  <script src="/benchmark.js" defer></script>
   <script>
     fetch('/version.json', { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })

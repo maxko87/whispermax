@@ -27,17 +27,29 @@ MIT licensed, see [LICENSE](LICENSE).
 
 ## How it compares
 
+<!-- benchmark:start (written by bench/tools/publish.py, do not edit by hand) -->
+Timed against five other free, open-source dictation apps for Mac, on the same recordings and the
+same Mac.
+
+| App | Wait, 10 s dictation | Wait, 20 s dictation | Wait, 1 min dictation | Overall speed | Download | App on disk | Speech model |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **WhisperMax** 1.0.8<br><sub>Parakeet v2</sub> | **103 ms** | **139 ms** | **367 ms** | **116x** | **3.5 MB** | **6.7 MB** | **464 MB** |
+| FluidVoice 1.6.15<br><sub>Parakeet v3</sub> | 114 ms | 206 ms | 570 ms | 97x | 83 MB | 219 MB | 483 MB |
+| OpenWhispr 1.12.7<br><sub>Ribbon 1</sub> | 125 ms | 226 ms | 619 ms | 89x | 374 MB | 943 MB | 636 MB |
+| MacParakeet 0.8.10<br><sub>Parakeet v3</sub> | 126 ms | 205 ms | 385 ms | 113x | 181 MB | 442 MB | 483 MB |
+| Handy 0.10.3<br><sub>Parakeet Unified</sub> | 142 ms | 253 ms | 662 ms | 83x | 15 MB | 34 MB | 731 MB |
+| Hex 3.9.1<br><sub>Parakeet Unified + clean-up</sub> | 168 ms | 292 ms | 766 ms | 71x | 50 MB | 123 MB | 802 MB |
+
+*Speed: the wait for your text after you stop talking, for dictations of 10 seconds, 20 seconds and 1 minute, and overall how many times faster than speech each app works across all fifteen test recordings. Size: the installer, the installed app and the speech model fetched on first run. Best in each column in bold. Each app with its default speech model, on a MacBook Pro, Apple M1 Max, 32 GB, December 21, 2026.*
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="bench/charts/wait-10s-dark.svg">
-  <img alt="Bar chart: time until the text is ready after a 10-second dictation, for six free Mac dictation apps" src="bench/charts/wait-10s-light.svg" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="bench/charts/wait-20s-dark.svg">
+  <img alt="Bar chart: time until the text is ready after a 20-second dictation, for six free Mac dictation apps" src="bench/charts/wait-20s-light.svg" width="760">
 </picture>
 
-*Time until the text is ready after a 10-second dictation, on the same recordings and the same Mac,
-each app with its default speech model. Lower is better.*
-
-WhisperMax is also the smallest download of the six. Speed by dictation length, sizes, accuracy
-(where one of the others does better), the method and the raw numbers are in
+Every number, the method, the raw results and where other apps do better are in
 [bench/RESULTS.md](bench/RESULTS.md) and at [whispermax.app/benchmark](https://whispermax.app/benchmark).
+<!-- benchmark:end -->
 
 ## Building from source
 

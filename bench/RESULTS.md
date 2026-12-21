@@ -1,32 +1,42 @@
 # Results: six free dictation apps for Mac
 
 How long six free, open-source dictation apps for Mac take to turn speech into text, measured on the
-same recordings on the same Mac. The same results, with charts you can switch between dictation
-lengths, are at <https://whispermax.app/benchmark>.
+same recordings on the same Mac. The same results as a web page are at <https://whispermax.app/benchmark>.
+
+| App | Wait, 10 s dictation | Wait, 20 s dictation | Wait, 1 min dictation | Overall speed | Download | App on disk | Speech model |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **WhisperMax** 1.0.8<br><sub>Parakeet v2</sub> | **103 ms** | **139 ms** | **367 ms** | **116x** | **3.5 MB** | **6.7 MB** | **464 MB** |
+| FluidVoice 1.6.15<br><sub>Parakeet v3</sub> | 114 ms | 206 ms | 570 ms | 97x | 83 MB | 219 MB | 483 MB |
+| OpenWhispr 1.12.7<br><sub>Ribbon 1</sub> | 125 ms | 226 ms | 619 ms | 89x | 374 MB | 943 MB | 636 MB |
+| MacParakeet 0.8.10<br><sub>Parakeet v3</sub> | 126 ms | 205 ms | 385 ms | 113x | 181 MB | 442 MB | 483 MB |
+| Handy 0.10.3<br><sub>Parakeet Unified</sub> | 142 ms | 253 ms | 662 ms | 83x | 15 MB | 34 MB | 731 MB |
+| Hex 3.9.1<br><sub>Parakeet Unified + clean-up</sub> | 168 ms | 292 ms | 766 ms | 71x | 50 MB | 123 MB | 802 MB |
+
+*Speed: the wait for your text after you stop talking, for dictations of 10 seconds, 20 seconds and 1 minute, and overall how many times faster than speech each app works across all fifteen test recordings. Size: the installer, the installed app and the speech model fetched on first run. Best in each column in bold. Each app with its default speech model, on a MacBook Pro, Apple M1 Max, 32 GB, December 21, 2026.*
 
 We make WhisperMax, one of the six. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`.
 
 MacBook Pro, Apple M1 Max, 32 GB · macOS 26.7.3 · December 21, 2026 · median of 10 rounds
 
-## Wait after you stop talking
+## Speed
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="charts/wait-10s-dark.svg">
-  <img alt="Bar chart: time until the text is ready after a 10-second dictation, for six apps" src="charts/wait-10s-light.svg" width="760">
+  <source media="(prefers-color-scheme: dark)" srcset="charts/wait-20s-dark.svg">
+  <img alt="Bar chart: time until the text is ready after a 20-second dictation, for six apps" src="charts/wait-20s-light.svg" width="760">
 </picture>
 
-*Time from the end of a finished 10-second recording to its text, speech model already loaded, each app
+*Time from the end of a finished 20-second recording to its text, speech model already loaded, each app
 with its default model. Lower is better.*
 
-After a 10-second dictation, all six apps have the text ready in 103 ms to 168 ms. WhisperMax is the fastest at 103 ms; the gap between first and last is 64 ms, less than a blink.
+After a 20-second dictation, WhisperMax has the text ready in 139 ms; the other five take 205 ms to 292 ms. The apps spread out on long dictations. After a minute of speech the wait runs from 367 ms (WhisperMax) to 766 ms (Hex). WhisperMax is not the fastest at every length: at 30 seconds it is fifth of six (348 ms, against 261 ms for MacParakeet).
 
-The apps spread out on long dictations. After a minute of speech the wait runs from 367 ms (WhisperMax) to 766 ms (Hex). WhisperMax is not the fastest at every length: at 30 seconds it is fifth of six (348 ms, against 261 ms for MacParakeet).
+Short dictations are close: after 10 seconds all six apps have the text ready in 103 ms to 168 ms, a gap of 64 ms, less than a blink.
 
-Wait by dictation length. "Speed" is how many times faster than speech the app works over all fifteen
-recordings.
+Wait by dictation length, for every length that was timed. "Overall" is how many times faster than
+speech the app works over all fifteen recordings.
 
-| App | Speech model | 5 s | 10 s | 20 s | 30 s | 1 min | Speed |
+| App | Speech model | 5 s | 10 s | 20 s | 30 s | 1 min | Overall |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **WhisperMax 1.0.8** | Parakeet v2 | 85 ms | 103 ms | 139 ms | 348 ms | 367 ms | 116x |
 | FluidVoice 1.6.15 | Parakeet v3 | 97 ms | 114 ms | 206 ms | 263 ms | 570 ms | 97x |
@@ -37,7 +47,7 @@ recordings.
 
 Other speech models in the same apps:
 
-| App | Speech model | 5 s | 10 s | 20 s | 30 s | 1 min | Speed |
+| App | Speech model | 5 s | 10 s | 20 s | 30 s | 1 min | Overall |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | WhisperMax | Parakeet v3 | 84 ms | 108 ms | 188 ms | 241 ms | 466 ms | 112x |
 | WhisperMax | Apple Speech (fed at speaking speed, one round) | 120 ms | 150 ms | 130 ms | 273 ms | 333 ms | n/a |
@@ -138,7 +148,7 @@ Python 3.9 or newer and nothing else. From this folder:
 python3 tools/build_clips.py --fetch   # downloads the public recordings, about 800 MB
 python3 tools/speed.py                 # the timed run; FluidVoice and OpenWhispr must be open
 python3 tools/speed_report.py          # the table
-python3 tools/publish.py               # this file, the charts and the web page
+python3 tools/publish.py               # this file, the charts, the web page and the summary on the home page and README
 ```
 
 How each app has to be installed and set up is in the notes of the `engines-*.json` files and at the

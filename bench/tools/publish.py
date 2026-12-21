@@ -13,6 +13,9 @@ It measures nothing. It reads
 and writes
 
     ../docs/benchmark.html                     the page at https://whispermax.app/benchmark
+    ../docs/benchmark.css, ../docs/benchmark.js  its styles and bar tooltips, shared with the home page
+    ../docs/index.html                         only the part between the two "benchmark:" comments
+    ../README.md                               only the part between the two "benchmark:" comments
     RESULTS.md                                 the same results as text and tables
     charts/*.svg                               the bar charts in RESULTS.md and the README,
                                                one for light and one for dark backgrounds
@@ -37,6 +40,12 @@ REPO = "https://github.com/maxko87/whispermax"
 SITE = "https://whispermax.app/benchmark"
 GROUP_NAMES = {"5": "5 seconds", "10": "10 seconds", "20": "20 seconds", "30": "30 seconds", "60": "1 minute"}
 GROUP_SHORT = {"5": "5 s", "10": "10 s", "20": "20 s", "30": "30 s", "60": "1 min"}
+GROUP_HYPHEN = {"5": "5-second", "10": "10-second", "20": "20-second", "30": "30-second", "60": "1-minute"}
+
+# The summary table shows three dictation lengths and the charts two. Every length that was timed
+# is in the full table further down the page, and "Overall" in the summary covers all of them.
+HEADLINE = ["10", "20", "60"]
+CHARTS = ["20", "60"]
 
 VERDICTS = {"better": "more accurate", "worse": "less accurate", "no clear difference": "no real difference"}
 
@@ -116,20 +125,29 @@ def svg_bars(rows, theme):
     return "\n".join(out) + "\n"
 
 
+WAIT_CHART = f"wait-{CHARTS[0]}s"
+
+
 def write_charts(data):
     """The two pictures RESULTS.md and the README show, each for light and dark backgrounds."""
     folder = os.path.join(BENCH, "charts")
     os.makedirs(folder, exist_ok=True)
-    waits = sorted(data["apps"], key=lambda app: app["timing"]["groups"]["10"]["median"])
-    wait_rows = [(app["name"], f"{app['version']} · {app['model']}", app["timing"]["groups"]["10"]["median"],
-                  wait(app["timing"]["groups"]["10"]["median"]), app.get("ours", False)) for app in waits]
+    group = CHARTS[0]
+    waits = sorted(data["apps"], key=lambda app: app["timing"]["groups"][group]["median"])
+    wait_rows = [(app["name"], f"{app['version']} · {app['model']}", app["timing"]["groups"][group]["median"],
+                  wait(app["timing"]["groups"][group]["median"]), app.get("ours", False)) for app in waits]
     sizes = sorted(data["apps"], key=lambda app: app["download_mb"])
     size_rows = [(app["name"], app["version"], app["download_mb"], megabytes(app["download_mb"]), app.get("ours", False))
                  for app in sizes]
+    wanted = set()
     for theme in THEMES:
-        for name, rows in (("wait-10s", wait_rows), ("download", size_rows)):
+        for name, rows in ((WAIT_CHART, wait_rows), ("download", size_rows)):
+            wanted.add(f"{name}-{theme}.svg")
             with open(os.path.join(folder, f"{name}-{theme}.svg"), "w", encoding="utf-8") as handle:
                 handle.write(svg_bars(rows, theme))
+    for old in os.listdir(folder):
+        if old.endswith(".svg") and old not in wanted:
+            os.remove(os.path.join(folder, old))
 
 
 # ---------------------------------------------------------------- shared sentences
@@ -162,7 +180,21 @@ def sentences(data):
     else:
         behind = "WhisperMax is the fastest at every length tested."
     smallest_other = min(others, key=lambda app: app["download_mb"])
+
+    def lead(group):
+        ranked = sorted(apps, key=lambda app: best(app, group))
+        if ranked[0] is ours:
+            return (f"After a {GROUP_HYPHEN[group]} dictation, WhisperMax has the text ready in {wait(best(ours, group))}; "
+                    f"the other {words.get(len(others), len(others))} take {wait(best(ranked[1], group))} to "
+                    f"{wait(best(ranked[-1], group))}.")
+        return (f"After a {GROUP_HYPHEN[group]} dictation, the apps have the text ready in {wait(best(ranked[0], group))} "
+                f"to {wait(best(ranked[-1], group))}; WhisperMax takes {wait(best(ours, group))}.")
+
     found = {
+        "lead": lead(CHARTS[0]),
+        "close": (f"Short dictations are close: after 10 seconds all six apps have the text ready in "
+                  f"{wait(best(ten[0], '10'))} to {wait(best(slowest_ten, '10'))}, a gap of "
+                  f"{(best(slowest_ten, '10') - best(ten[0], '10')) * 1000:.0f} ms, less than a blink."),
         "ten": (f"After a 10-second dictation, all six apps have the text ready in {wait(best(ten[0], '10'))} to "
                 f"{wait(best(slowest_ten, '10'))}. WhisperMax is {places} at {wait(best(ours, '10'))}; "
                 f"the gap between first and last is {(best(slowest_ten, '10') - best(ten[0], '10')) * 1000:.0f} ms, "
@@ -176,6 +208,51 @@ def sentences(data):
                  f"{min(app['model_mb'] for app in apps):,.0f} to {max(app['model_mb'] for app in apps):,.0f} MB on first run."),
     }
     return found
+
+
+def scorecard(data):
+    """The summary: one row per app, the few numbers that matter, and which app is best at each.
+
+    Returns (columns, rows). columns: [(group, title lines, plain title)]. rows: [(app, [(text, is best)])],
+    WhisperMax first and the others in the order of the first column."""
+    apps = data["apps"]
+    measures = []
+    for group in HEADLINE:
+        measures.append(("Speed", [GROUP_SHORT[group], "dictation"], f"Wait, {GROUP_SHORT[group]} dictation",
+                         lambda app, group=group: app["timing"]["groups"][group]["median"], wait, min))
+    measures.append(("Speed", ["Overall"], "Overall speed",
+                     lambda app: app["timing"]["times_real_time"], lambda value: f"{value:.0f}x", max))
+    measures.append(("Size", ["Download"], "Download", lambda app: app["download_mb"], megabytes, min))
+    measures.append(("Size", ["App", "on disk"], "App on disk", lambda app: app["installed_mb"], megabytes, min))
+    measures.append(("Size", ["Speech", "model"], "Speech model", lambda app: app["model_mb"], megabytes, min))
+    first = measures[0][3]
+    ordered = sorted(apps, key=lambda app: (not app.get("ours", False), first(app)))
+    # Best is judged on the number as printed, so that two apps showing the same figure share it.
+    winners = [show(pick(read(app) for app in apps)) for _, _, _, read, show, pick in measures]
+    rows = [(app, [(show(read(app)), show(read(app)) == winner)
+                   for (_, _, _, read, show, _), winner in zip(measures, winners)]) for app in ordered]
+    return [(group, lines, plain) for group, lines, plain, _, _, _ in measures], rows
+
+
+def score_note(data, best="highlighted"):
+    """What the summary table's columns mean, in one paragraph."""
+    lengths = [GROUP_NAMES[group] for group in HEADLINE]
+    return ("Speed: the wait for your text after you stop talking, for dictations of "
+            f"{', '.join(lengths[:-1])} and {lengths[-1]}, and overall how many times faster than speech each app works "
+            "across all fifteen test recordings. Size: the installer, the installed app and the speech model fetched on "
+            f"first run. Best in each column {best}. Each app with its default speech model, on a "
+            f"{data['facts']['machine']}, {long_date(data['facts']['measured_on'])}.")
+
+
+def score_markdown(data):
+    columns, rows = scorecard(data)
+    lines = ["| App | " + " | ".join(plain for _, _, plain in columns) + " |",
+             "| --- | " + " | ".join("---:" for _ in columns) + " |"]
+    for app, cells in rows:
+        name = f"**{app['name']}**" if app.get("ours") else app["name"]
+        values = " | ".join(f"**{text}**" if best else text for text, best in cells)
+        lines.append(f"| {name} {app['version']}<br><sub>{app['model']}</sub> | {values} |")
+    return "\n".join(lines)
 
 
 def accuracy_rows(data):
@@ -273,31 +350,31 @@ def limits():
 
 # ---------------------------------------------------------------- the page
 
-CSS = """
+CSS = """/* Written by bench/tools/publish.py. Styles of the benchmark page and of the benchmark part of the home page. */
 .bm-top { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
 .bm-top a { display: inline-flex; align-items: center; gap: 10px; color: var(--wm-ink); text-decoration: none; font-weight: 650; font-size: 17px; }
 .bm-top img { width: 32px; height: 32px; }
 .bm-top .bm-get { margin-left: auto; font-size: 14px; font-weight: 600; color: #fff; background: var(--wm-accent); padding: 7px 14px; border-radius: 9px; }
 .bm-page h1 { font-size: 38px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 12px; }
 .bm-lede { font-size: 19px; margin: 0 0 14px; }
-.bm-meta { font-size: 13px; color: var(--wm-muted); margin: 0 0 18px; }
-.bm-own-note { font-size: 14px; color: var(--wm-muted); border-left: 3px solid var(--wm-line); padding: 2px 0 2px 14px; margin: 0 0 8px; }
+.bm-meta { font-size: 13px; color: var(--wm-muted); margin: 0 0 22px; }
+.bm-own-note { font-size: 14px; color: var(--wm-muted); border-left: 3px solid var(--wm-line); padding: 2px 0 2px 14px; margin: 18px 0 8px; }
 .bm-page .wm-section { padding-top: 40px; }
 .bm-sub { color: var(--wm-muted); font-size: 15px; margin: -8px 0 16px; }
-.bm-tabs { display: inline-flex; gap: 2px; padding: 3px; background: #f4f3fa; border-radius: 10px; margin: 0 0 18px; }
-.bm-tabs button { font: inherit; font-size: 13px; font-weight: 600; color: var(--wm-muted); background: none; border: 0; border-radius: 8px; padding: 5px 12px; cursor: pointer; }
-.bm-tabs button[aria-pressed="true"] { background: #fff; color: var(--wm-ink); box-shadow: 0 1px 2px rgba(22, 21, 43, 0.14); }
-.bm-chart { display: grid; gap: 14px; margin: 0 0 14px; }
-.bm-chart[hidden] { display: none; }
-.bm-row { display: grid; grid-template-columns: 216px 1fr; gap: 14px; align-items: center; border-radius: 8px; outline-offset: 4px; }
-.bm-name { text-align: right; line-height: 1.25; }
-.bm-name strong { display: block; font-size: 15px; font-weight: 600; }
-.bm-name span { display: block; font-size: 12px; color: var(--wm-muted); }
-.bm-track { display: flex; align-items: center; gap: 9px; border-left: 1px solid var(--wm-line); padding: 6px 0; min-width: 0; }
+.bm-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 36px; margin: 6px 0 18px; }
+.bm-charts.bm-one { grid-template-columns: 1fr; }
+.bm-fig { margin: 0; min-width: 0; }
+.bm-fig figcaption { margin: 0 0 10px; line-height: 1.3; }
+.bm-fig figcaption strong { display: block; font-size: 15px; font-weight: 650; }
+.bm-fig figcaption span { font-size: 12.5px; color: var(--wm-muted); }
+.bm-chart { display: grid; gap: 7px; margin: 0; }
+.bm-row { display: grid; grid-template-columns: 98px 1fr; gap: 10px; align-items: center; border-radius: 8px; outline-offset: 4px; }
+.bm-name { text-align: right; line-height: 1.25; font-size: 14px; font-weight: 600; }
+.bm-track { display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--wm-line); padding: 5px 0; min-width: 0; }
 .bm-bar { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: #b4b2c5; flex: none; }
-.bm-value { font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bm-value { font-size: 13.5px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bm-ours .bm-bar { background: var(--wm-accent); }
-.bm-ours .bm-name strong, .bm-ours .bm-value { font-weight: 700; }
+.bm-ours .bm-name, .bm-ours .bm-value { font-weight: 700; }
 .bm-row:hover .bm-bar, .bm-row:focus-visible .bm-bar { filter: brightness(0.9); }
 .bm-caption { color: var(--wm-muted); font-size: 13.5px; margin: 0 0 14px; }
 .bm-table-wrap { overflow-x: auto; margin: 0 0 12px; background: linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) left center, linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) right center, radial-gradient(farthest-side at 0 50%, rgba(22,21,43,0.16), rgba(22,21,43,0)) left center, radial-gradient(farthest-side at 100% 50%, rgba(22,21,43,0.16), rgba(22,21,43,0)) right center; background-repeat: no-repeat; background-size: 36px 100%, 36px 100%, 12px 100%, 12px 100%; background-attachment: local, local, scroll, scroll; }
@@ -308,6 +385,18 @@ CSS = """
 .bm-table td.bm-num, .bm-table th.bm-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bm-table tr.bm-ours td { font-weight: 600; }
 .bm-table td small { display: block; color: var(--wm-muted); font-weight: 400; }
+.bm-score { min-width: 660px; }
+.bm-score th, .bm-score td { padding: 10px 14px 10px 0; vertical-align: middle; }
+.bm-score thead th { vertical-align: bottom; line-height: 1.3; }
+.bm-score th.bm-span { text-align: center; color: var(--wm-ink); font-size: 13px; padding-bottom: 6px; }
+.bm-score th.bm-split, .bm-score td.bm-split { padding-left: 14px; border-left: 1px solid var(--wm-line); }
+.bm-score tr.bm-ours td { font-weight: 400; }
+.bm-score tr.bm-ours td:first-child { font-weight: 700; }
+.bm-score tbody tr:last-child td { border-bottom: 0; }
+.bm-score th:last-child, .bm-score td:last-child { padding-right: 8px; }
+.bm-score thead tr:first-child th:first-child { border-bottom: 0; }
+.bm-best { display: inline-block; margin: -3px -7px; padding: 3px 7px; border-radius: 6px; background: rgba(75, 60, 224, 0.12); color: var(--wm-accent-dark); font-weight: 700; }
+.bm-more a { font-weight: 600; }
 .bm-list { padding-left: 20px; display: grid; gap: 8px; font-size: 15px; }
 .bm-method { display: grid; gap: 12px; font-size: 15px; margin: 0; }
 .bm-method div { display: grid; grid-template-columns: 150px 1fr; gap: 16px; }
@@ -318,10 +407,7 @@ CSS = """
 .bm-tip b { display: block; font-size: 14px; }
 @media (max-width: 600px) {
   .bm-page h1 { font-size: 30px; }
-  .bm-row { grid-template-columns: 1fr; gap: 2px; }
-  .bm-name { text-align: left; }
-  .bm-name strong, .bm-name span { display: inline; }
-  .bm-name span { margin-left: 6px; }
+  .bm-charts { grid-template-columns: 1fr; gap: 24px; }
   .bm-method div { grid-template-columns: 1fr; gap: 2px; }
   .bm-table { font-size: 12.5px; }
   .bm-table th, .bm-table td { padding-right: 8px; }
@@ -329,20 +415,15 @@ CSS = """
   .bm-table th, .bm-table th.bm-num { white-space: normal; vertical-align: bottom; }
   .bm-table td small { white-space: normal; }
   .bm-table th:first-child, .bm-table td:first-child { position: sticky; left: 0; background: #fff; }
+  .bm-score { min-width: 600px; }
+  .bm-score th, .bm-score td { padding-right: 12px; }
 }
 """
 
-SCRIPT = """
+SCRIPT = """// Written by bench/tools/publish.py. Shows the details of a bar when it is pointed at or focused.
 (function () {
-  var tabs = document.querySelectorAll('.bm-tabs button');
-  tabs.forEach(function (tab) {
-    tab.addEventListener('click', function () {
-      tabs.forEach(function (other) { other.setAttribute('aria-pressed', other === tab ? 'true' : 'false'); });
-      document.querySelectorAll('[data-length]').forEach(function (panel) {
-        panel.hidden = panel.getAttribute('data-length') !== tab.getAttribute('data-show');
-      });
-    });
-  });
+  var rows = document.querySelectorAll('.bm-row');
+  if (!rows.length) return;
   var tip = document.createElement('div');
   tip.className = 'bm-tip';
   tip.hidden = true;
@@ -358,12 +439,12 @@ SCRIPT = """
     tip.style.left = Math.max(8, Math.min(x + 14, window.innerWidth - box.width - 8)) + 'px';
     tip.style.top = Math.max(8, Math.min(y + 16, window.innerHeight - box.height - 8)) + 'px';
   }
-  document.querySelectorAll('.bm-row').forEach(function (row) {
+  rows.forEach(function (row) {
     row.addEventListener('pointermove', function (event) { show(row, event.clientX, event.clientY); });
     row.addEventListener('pointerleave', function () { tip.hidden = true; });
     row.addEventListener('focus', function () {
       var box = row.getBoundingClientRect();
-      show(row, box.left + 190, box.top + 10);
+      show(row, box.left + 110, box.top + 10);
     });
     row.addEventListener('blur', function () { tip.hidden = true; });
   });
@@ -380,44 +461,99 @@ def row_class(ours):
 
 
 def bar_rows(rows):
-    """rows: [(name, detail, value, label, ours, tooltip)] in drawing order; the longest bar takes 78% of the track."""
-    longest = max(row[2] for row in rows)
+    """rows: [(name, value, label, ours, tooltip)] in drawing order; the longest bar takes 72% of the track."""
+    longest = max(row[1] for row in rows)
     out = []
-    for name, detail, value, label, ours, tip in rows:
+    for name, value, label, ours, tip in rows:
         out.append(
             f'<div class="bm-row{" bm-ours" if ours else ""}" tabindex="0" data-value="{e(name)}: {e(label)}" data-tip="{e(tip)}">'
-            f'<div class="bm-name"><strong>{e(name)}</strong><span>{e(detail)}</span></div>'
-            f'<div class="bm-track"><div class="bm-bar" style="width:{78 * value / longest:.2f}%"></div>'
+            f'<div class="bm-name">{e(name)}</div>'
+            f'<div class="bm-track"><div class="bm-bar" style="width:{72 * value / longest:.2f}%"></div>'
             f'<span class="bm-value">{e(label)}</span></div></div>')
     return "\n".join(out)
+
+
+def figure(title, note, label, rows):
+    """A bar chart with its title above it; title None leaves the title to the heading it sits under."""
+    caption = f"<figcaption><strong>{e(title)}</strong><span>{e(note)}</span></figcaption>\n" if title else ""
+    return (f'<figure class="bm-fig">{caption}'
+            f'<div class="bm-chart" role="group" aria-label="{e(label)}">\n{bar_rows(rows)}\n</div></figure>')
+
+
+def wait_figure(data, group):
+    """The bar chart of the wait after a dictation of one length, fastest app first."""
+    low, high = data["lengths"][group]
+    rows = []
+    for app in sorted(data["apps"], key=lambda app: app["timing"]["groups"][group]["median"]):
+        timing = app["timing"]["groups"][group]
+        tip = (f"{app['version']}, {app['model']}. Middle of {app['timing']['rounds']} rounds; the fastest round took "
+               f"{wait(timing['best'])}. Average of three recordings of {low:.1f} to {high:.1f} seconds.")
+        rows.append((app["name"], timing["median"], wait(timing["median"]), app.get("ours", False), tip))
+    return figure(f"Wait after a {GROUP_HYPHEN[group]} dictation", "Until the text is ready. Lower is better.",
+                  f"Wait after a dictation of about {GROUP_NAMES[group]}, by app", rows)
+
+
+def size_figure(data, titled=True):
+    rows = [(app["name"], app["download_mb"], megabytes(app["download_mb"]), app.get("ours", False),
+             f"{app['version']}. Installer download. On disk the app takes {megabytes(app['installed_mb'])} and its "
+             f"speech model ({app['model']}) {megabytes(app['model_mb'])}.")
+            for app in sorted(data["apps"], key=lambda app: app["download_mb"])]
+    return figure("Download size" if titled else None, "The installer. Lower is better.",
+                  "Installer download size by app", rows)
+
+
+def score_table(data):
+    """The summary table as HTML: apps down the side, the numbers across, the best of each column marked."""
+    columns, rows = scorecard(data)
+    spans, split = [], set()
+    for index, (group, _, _) in enumerate(columns):
+        if spans and spans[-1][0] == group:
+            spans[-1][1] += 1
+        else:
+            spans.append([group, 1])
+            if index:
+                split.add(index)
+
+    def mark(index):
+        return " bm-split" if index in split else ""
+
+    top, at = "<th></th>", 0
+    for group, count in spans:
+        top += f'<th colspan="{count}" class="bm-span{mark(at)}">{e(group)}</th>'
+        at += count
+    second = "<th>App</th>" + "".join(f'<th class="bm-num{mark(index)}">{"<br>".join(e(line) for line in lines)}</th>'
+                     for index, (_, lines, _) in enumerate(columns))
+    body = ""
+    for app, cells in rows:
+        body += f'<tr{row_class(app.get("ours"))}><td>{e(app["name"])} <small>{e(app["version"])} · {e(app["model"])}</small></td>'
+        for index, (text, best) in enumerate(cells):
+            shown = f'<strong class="bm-best">{e(text)}</strong>' if best else e(text)
+            body += f'<td class="bm-num{mark(index)}">{shown}</td>'
+        body += "</tr>"
+    return (f'<div class="bm-table-wrap"><table class="bm-table bm-score">\n'
+            f'        <thead><tr>{top}</tr><tr>{second}</tr></thead>\n        <tbody>{body}</tbody>\n      </table></div>')
+
+
+def home_section(data):
+    """The part of the home page between the two "benchmark:" comments."""
+    return f"""    <section class="wm-section" id="compare">
+      <h2>How it compares</h2>
+      <p>We timed WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac.</p>
+      {score_table(data)}
+      <p class="bm-caption">{e(score_note(data))}</p>
+      <div class="bm-charts">
+{wait_figure(data, CHARTS[0])}
+{size_figure(data)}
+      </div>
+      <p class="bm-more"><a href="/benchmark">See the full benchmark</a>: every number, how it was measured, and where other apps do better.</p>
+    </section>
+"""
 
 
 def page(data):
     facts, apps, rounds = data["facts"], data["apps"], data["rounds"]
     found = sentences(data)
     groups = list(data["config"]["groups"])
-
-    panels = []
-    for group in groups:
-        ordered = sorted(apps, key=lambda app: app["timing"]["groups"][group]["median"])
-        low, high = data["lengths"][group]
-        rows = []
-        for app in ordered:
-            timing = app["timing"]["groups"][group]
-            tip = (f"Middle of {app['timing']['rounds']} rounds; the fastest round took {wait(timing['best'])}. "
-                   f"Average of three recordings of {low:.1f} to {high:.1f} seconds. {app['model']}.")
-            rows.append((app["name"], f"{app['version']} · {app['model']}", timing["median"], wait(timing["median"]),
-                         app.get("ours", False), tip))
-        hidden = "" if group == "10" else " hidden"
-        panels.append(f'<div class="bm-chart" data-length="{group}" role="group" '
-                      f'aria-label="Wait after a dictation of about {GROUP_NAMES[group]}, by app"{hidden}>\n{bar_rows(rows)}\n</div>')
-    tabs = "".join(f'<button type="button" data-show="{group}" aria-pressed="{"true" if group == "10" else "false"}">'
-                   f'{GROUP_SHORT[group]}</button>' for group in groups)
-
-    size_rows = [(app["name"], app["version"], app["download_mb"], megabytes(app["download_mb"]), app.get("ours", False),
-                  f"Installer download. On disk the app takes {megabytes(app['installed_mb'])} and its speech model "
-                  f"({app['model']}) {megabytes(app['model_mb'])}.")
-                 for app in sorted(apps, key=lambda app: app["download_mb"])]
 
     size_table = "".join(
         f'<tr{row_class(app.get("ours"))}><td>{e(app["name"])} <small>{e(app["version"])}</small></td>'
@@ -458,6 +594,7 @@ def page(data):
     date = long_date(facts["measured_on"])
     description = ("How long six free, open-source dictation apps for Mac take to turn speech into text, "
                    "measured on the same recordings on the same Mac.")
+    wait_figures = "\n".join(wait_figure(data, group) for group in CHARTS)
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -476,7 +613,7 @@ def page(data):
   <meta property="og:image" content="https://whispermax.app/icon.png">
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="/style.css">
-  <style>{CSS}</style>
+  <link rel="stylesheet" href="/benchmark.css">
 </head>
 <body>
   <main class="wm-page bm-page">
@@ -488,25 +625,44 @@ def page(data):
     <h1>How fast is free Mac dictation?</h1>
     <p class="bm-lede">{e(description)}</p>
     <p class="bm-meta">{e(facts["machine"])} · {e(facts["system"])} · {e(date)} · median of {rounds} rounds · <a href="#method">method</a> · <a href="{REPO}/tree/main/bench" target="_blank" rel="noopener">scripts and raw numbers</a></p>
+
+    {score_table(data)}
+    <p class="bm-caption">{e(score_note(data))}</p>
     <p class="bm-own-note">We make WhisperMax, one of the six apps. So that you do not have to take our word for it, the recordings are public, the scripts are in the repository, and every number on this page can be traced to a raw result.</p>
 
     <section class="wm-section">
-      <h2>Wait after you stop talking</h2>
-      <p class="bm-sub">Time until the text is ready, in milliseconds. Lower is better.</p>
-      <div class="bm-tabs" role="group" aria-label="Length of the dictation">{tabs}</div>
-      {chr(10).join(panels)}
-      <p class="bm-caption">From the end of a finished recording to its text, speech model already loaded, each app with its default model. Pick a dictation length above. A thousand milliseconds is one second.</p>
-      <p>{e(found["ten"])}</p>
-      <p>{e(found["minute"])}</p>
+      <h2>Speed</h2>
+      <p class="bm-sub">From the end of a finished recording to its text, speech model already loaded, each app with its default model.</p>
+      <div class="bm-charts">
+{wait_figures}
+      </div>
+      <p>{e(found["lead"])} {e(found["minute"])}</p>
+      <p>{e(found["close"])}</p>
     </section>
 
     <section class="wm-section">
       <h2>Download size</h2>
       <p class="bm-sub">Size of the installer, in megabytes. Lower is better.</p>
-      <div class="bm-chart" role="group" aria-label="Installer download size by app">
-{bar_rows(size_rows)}
+      <div class="bm-charts bm-one">
+{size_figure(data, titled=False)}
       </div>
       <p>{e(found["size"])}</p>
+    </section>
+
+    <section class="wm-section">
+      <h2>All speed numbers</h2>
+      <p class="bm-sub">Wait by dictation length, for every length that was timed, and how many times faster than speech each app works over all fifteen recordings.</p>
+      <div class="bm-table-wrap"><table class="bm-table">
+        <thead><tr><th>App, as it comes</th>{head}<th class="bm-num">Overall</th></tr></thead>
+        <tbody>{speed_table}</tbody>
+        <thead><tr><th>Other speech models</th>{head}<th class="bm-num">Overall</th></tr></thead>
+        <tbody>{other_table}</tbody>
+      </table></div>
+      <p class="bm-caption">{e(other_models_note(data))}</p>
+    </section>
+
+    <section class="wm-section">
+      <h2>Sizes and licenses</h2>
       <div class="bm-table-wrap"><table class="bm-table">
         <thead><tr><th>App</th><th class="bm-num">Download</th><th class="bm-num">App on disk</th><th class="bm-num">Speech model on disk</th><th>License</th></tr></thead>
         <tbody>{size_table}</tbody>
@@ -521,18 +677,6 @@ def page(data):
         <tbody>{accuracy_table}</tbody>
       </table></div>
       <p class="bm-caption">{e(heard_note)}</p>
-    </section>
-
-    <section class="wm-section">
-      <h2>All speed numbers</h2>
-      <p class="bm-sub">Wait by dictation length, and how many times faster than speech each app works over all fifteen recordings.</p>
-      <div class="bm-table-wrap"><table class="bm-table">
-        <thead><tr><th>App, as it comes</th>{head}<th class="bm-num">Speed</th></tr></thead>
-        <tbody>{speed_table}</tbody>
-        <thead><tr><th>Other speech models</th>{head}<th class="bm-num">Speed</th></tr></thead>
-        <tbody>{other_table}</tbody>
-      </table></div>
-      <p class="bm-caption">{e(other_models_note(data))}</p>
     </section>
 
     <section class="wm-section" id="method">
@@ -562,7 +706,7 @@ python3 tools/speed_report.py</pre>
       <a href="{REPO}/issues" target="_blank" rel="noopener">Report a problem</a>
     </footer>
   </main>
-  <script>{SCRIPT}</script>
+  <script src="/benchmark.js" defer></script>
 </body>
 </html>
 """
@@ -570,9 +714,26 @@ python3 tools/speed_report.py</pre>
 
 # ---------------------------------------------------------------- the write-up for GitHub
 
-def picture(name, alt):
-    return (f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="charts/{name}-dark.svg">\n'
-            f'  <img alt="{html.escape(alt, quote=True)}" src="charts/{name}-light.svg" width="760">\n</picture>')
+def picture(name, alt, folder="charts"):
+    return (f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="{folder}/{name}-dark.svg">\n'
+            f'  <img alt="{html.escape(alt, quote=True)}" src="{folder}/{name}-light.svg" width="760">\n</picture>')
+
+
+def readme_section(data):
+    """The part of the top-level README between the two "benchmark:" comments."""
+    group = CHARTS[0]
+    return f"""Timed against five other free, open-source dictation apps for Mac, on the same recordings and the
+same Mac.
+
+{score_markdown(data)}
+
+*{score_note(data, best="in bold")}*
+
+{picture(WAIT_CHART, f"Bar chart: time until the text is ready after a {GROUP_HYPHEN[group]} dictation, for six free Mac dictation apps", "bench/charts")}
+
+Every number, the method, the raw results and where other apps do better are in
+[bench/RESULTS.md](bench/RESULTS.md) and at [whispermax.app/benchmark]({SITE}).
+"""
 
 
 def results(data):
@@ -587,7 +748,7 @@ def results(data):
         factor = "n/a" if timing["streamed"] else f"{timing['times_real_time']:.0f}x"
         return f"| {mark}{name}{mark} | {model} | {cells} | {factor} |"
 
-    header = ("| App | Speech model | " + " | ".join(GROUP_SHORT[group] for group in groups) + " | Speed |\n"
+    header = ("| App | Speech model | " + " | ".join(GROUP_SHORT[group] for group in groups) + " | Overall |\n"
               "| --- | --- | " + " | ".join("---:" for _ in groups) + " | ---: |")
     speed_lines = "\n".join(speed_line(f"{app['name']} {app['version']}", app["model"], app["timing"], app.get("ours", False))
                             for app in by_wait)
@@ -608,31 +769,35 @@ def results(data):
     method = "\n".join(f"- **{title}.** {text}" for title, text in method_points(data))
     limit_lines = "\n".join(f"- {text}" for text in limits())
     load = [value for app in apps for value in (app["timing"]["load"] or [])]
+    group = CHARTS[0]
 
     return f"""# Results: six free dictation apps for Mac
 
 How long six free, open-source dictation apps for Mac take to turn speech into text, measured on the
-same recordings on the same Mac. The same results, with charts you can switch between dictation
-lengths, are at <{SITE}>.
+same recordings on the same Mac. The same results as a web page are at <{SITE}>.
+
+{score_markdown(data)}
+
+*{score_note(data, best="in bold")}*
 
 We make WhisperMax, one of the six. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`.
 
 {facts["machine"]} · {facts["system"]} · {long_date(facts["measured_on"])} · median of {rounds} rounds
 
-## Wait after you stop talking
+## Speed
 
-{picture("wait-10s", "Bar chart: time until the text is ready after a 10-second dictation, for six apps")}
+{picture(WAIT_CHART, f"Bar chart: time until the text is ready after a {GROUP_HYPHEN[group]} dictation, for six apps")}
 
-*Time from the end of a finished 10-second recording to its text, speech model already loaded, each app
+*Time from the end of a finished {GROUP_HYPHEN[group]} recording to its text, speech model already loaded, each app
 with its default model. Lower is better.*
 
-{found["ten"]}
+{found["lead"]} {found["minute"]}
 
-{found["minute"]}
+{found["close"]}
 
-Wait by dictation length. "Speed" is how many times faster than speech the app works over all fifteen
-recordings.
+Wait by dictation length, for every length that was timed. "Overall" is how many times faster than
+speech the app works over all fifteen recordings.
 
 {header}
 {speed_lines}
@@ -706,7 +871,7 @@ Python 3.9 or newer and nothing else. From this folder:
 python3 tools/build_clips.py --fetch   # downloads the public recordings, about 800 MB
 python3 tools/speed.py                 # the timed run; FluidVoice and OpenWhispr must be open
 python3 tools/speed_report.py          # the table
-python3 tools/publish.py               # this file, the charts and the web page
+python3 tools/publish.py               # this file, the charts, the web page and the summary on the home page and README
 ```
 
 How each app has to be installed and set up is in the notes of the `engines-*.json` files and at the
@@ -715,22 +880,48 @@ top of the scripts in `tools/`. Found a mistake, or think an app was measured un
 """
 
 
+START = "<!-- benchmark:start (written by bench/tools/publish.py, do not edit by hand) -->"
+END = "<!-- benchmark:end -->"
+
+
+def replace_between(path, new):
+    """Swaps the text between the two "benchmark:" comments of a hand-written file for new."""
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    if text.count(START) != 1 or text.count(END) != 1:
+        sys.exit(f"{path} needs exactly one '{START}' and one '{END}'.")
+    before, rest = text.split(START)
+    _, after = rest.split(END)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(before + START + "\n" + new + END + after)
+
+
+def write(path, text):
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+
+
 def main():
     data = gather()
     write_charts(data)
+    root = os.path.dirname(BENCH)
     summary = os.path.join(BENCH, "results", "summary")
     os.makedirs(summary, exist_ok=True)
     with open(os.path.join(summary, "speed.json"), "w", encoding="utf-8") as handle:
         json.dump(data["speed"], handle, indent=1)
         handle.write("\n")
-    with open(os.path.join(BENCH, "RESULTS.md"), "w", encoding="utf-8") as handle:
-        handle.write(results(data))
-    with open(os.path.join(os.path.dirname(BENCH), "docs", "benchmark.html"), "w", encoding="utf-8") as handle:
-        handle.write(page(data))
-    for app in sorted(data["apps"], key=lambda app: app["timing"]["groups"]["10"]["median"]):
-        print(f"{app['name']:12s} 10 s: {wait(app['timing']['groups']['10']['median']):>8s}   "
-              f"1 min: {wait(app['timing']['groups']['60']['median']):>8s}   rounds {app['timing']['rounds']}")
-    print("Wrote docs/benchmark.html, RESULTS.md, charts/ and results/summary/speed.json")
+    write(os.path.join(BENCH, "RESULTS.md"), results(data))
+    write(os.path.join(root, "docs", "benchmark.html"), page(data))
+    write(os.path.join(root, "docs", "benchmark.css"), CSS)
+    write(os.path.join(root, "docs", "benchmark.js"), SCRIPT)
+    replace_between(os.path.join(root, "docs", "index.html"), home_section(data))
+    replace_between(os.path.join(root, "README.md"), readme_section(data))
+    columns, rows = scorecard(data)
+    for app, cells in rows:
+        print(f"{app['name']:12s} " + "  ".join(f"{text + ('*' if best else ''):>9s}" for text, best in cells))
+    print("Columns: " + ", ".join(plain for _, _, plain in columns) + " (* = best)")
+    print("Wrote docs/benchmark.html, .css and .js, the summary in docs/index.html and README.md, RESULTS.md, "
+          "charts/ and results/summary/speed.json")
 
 
 if __name__ == "__main__":

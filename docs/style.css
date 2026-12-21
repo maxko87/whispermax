@@ -12,6 +12,22 @@
   line-height: 1.55;
 }
 
+.wm-nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 24px;
+  margin: -36px 0 20px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wm-nav a {
+  color: var(--wm-ink);
+  text-decoration: none;
+}
+
+.wm-nav a:hover { color: var(--wm-accent); }
+
 .wm-hero {
   text-align: center;
   padding-bottom: 40px;

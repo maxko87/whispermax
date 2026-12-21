@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 272" width="760" height="272" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<line x1="214" y1="2" x2="214" y2="266" stroke="#30363d" stroke-width="1"/>
+<text x="202" y="24.0" text-anchor="end" font-size="14" font-weight="700" fill="#e6edf3">WhisperMax</text>
+<text x="202" y="39.0" text-anchor="end" font-size="11" fill="#9198a1">1.0.8 · Parakeet v2</text>
+<path d="M214 17.0 h210.6 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-210.6 z" fill="#8f85f7"/>
+<text x="436.6" y="31.0" font-size="14" font-weight="700" fill="#e6edf3">139 ms</text>
+<text x="202" y="68.0" text-anchor="end" font-size="14" font-weight="600" fill="#e6edf3">MacParakeet</text>
+<text x="202" y="83.0" text-anchor="end" font-size="11" fill="#9198a1">0.8.10 · Parakeet v3</text>
+<path d="M214 61.0 h312.3 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-312.3 z" fill="#5d5b78"/>
+<text x="538.3" y="75.0" font-size="14" font-weight="600" fill="#e6edf3">205 ms</text>
+<text x="202" y="112.0" text-anchor="end" font-size="14" font-weight="600" fill="#e6edf3">FluidVoice</text>
+<text x="202" y="127.0" text-anchor="end" font-size="11" fill="#9198a1">1.6.15 · Parakeet v3</text>
+<path d="M214 105.0 h313.5 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-313.5 z" fill="#5d5b78"/>
+<text x="539.5" y="119.0" font-size="14" font-weight="600" fill="#e6edf3">206 ms</text>
+<text x="202" y="156.0" text-anchor="end" font-size="14" font-weight="600" fill="#e6edf3">OpenWhispr</text>
+<text x="202" y="171.0" text-anchor="end" font-size="11" fill="#9198a1">1.12.7 · Ribbon 1</text>
+<path d="M214 149.0 h344.1 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-344.1 z" fill="#5d5b78"/>
+<text x="570.1" y="163.0" font-size="14" font-weight="600" fill="#e6edf3">226 ms</text>
+<text x="202" y="200.0" text-anchor="end" font-size="14" font-weight="600" fill="#e6edf3">Handy</text>
+<text x="202" y="215.0" text-anchor="end" font-size="11" fill="#9198a1">0.10.3 · Parakeet Unified</text>
+<path d="M214 193.0 h385.4 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-385.4 z" fill="#5d5b78"/>
+<text x="611.4" y="207.0" font-size="14" font-weight="600" fill="#e6edf3">253 ms</text>
+<text x="202" y="244.0" text-anchor="end" font-size="14" font-weight="600" fill="#e6edf3">Hex</text>
+<text x="202" y="259.0" text-anchor="end" font-size="11" fill="#9198a1">3.9.1 · Parakeet Unified + clean-up</text>
+<path d="M214 237.0 h446.0 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-446.0 z" fill="#5d5b78"/>
+<text x="672.0" y="251.0" font-size="14" font-weight="600" fill="#e6edf3">292 ms</text>
+</svg>
