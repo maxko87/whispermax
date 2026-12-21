@@ -3,14 +3,14 @@
 How long six free, open-source dictation apps for Mac take to turn speech into text, measured on the
 same recordings on the same Mac. The same results as a web page are at <https://whispermax.app/benchmark>.
 
-| App | Wait, 10 s dictation | Wait, 20 s dictation | Wait, 1 min dictation | Overall speed | Download | App on disk | Speech model |
+| App | 10&nbsp;s&nbsp;wait | 20&nbsp;s&nbsp;wait | 1&nbsp;min&nbsp;wait | Overall | Download | On&nbsp;disk | Model |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **WhisperMax** 1.0.8<br><sub>Parakeet v2</sub> | **103 ms** | **139 ms** | **367 ms** | **116x** | **3.5 MB** | **6.7 MB** | **464 MB** |
-| FluidVoice 1.6.15<br><sub>Parakeet v3</sub> | 114 ms | 206 ms | 570 ms | 97x | 83 MB | 219 MB | 483 MB |
-| OpenWhispr 1.12.7<br><sub>Ribbon 1</sub> | 125 ms | 226 ms | 619 ms | 89x | 374 MB | 943 MB | 636 MB |
-| MacParakeet 0.8.10<br><sub>Parakeet v3</sub> | 126 ms | 205 ms | 385 ms | 113x | 181 MB | 442 MB | 483 MB |
-| Handy 0.10.3<br><sub>Parakeet Unified</sub> | 142 ms | 253 ms | 662 ms | 83x | 15 MB | 34 MB | 731 MB |
-| Hex 3.9.1<br><sub>Parakeet Unified + clean-up</sub> | 168 ms | 292 ms | 766 ms | 71x | 50 MB | 123 MB | 802 MB |
+| **WhisperMax**&nbsp;1.0.8<br><sub>Parakeet v2</sub> | **103&nbsp;ms** | **139&nbsp;ms** | **367&nbsp;ms** | **116x** | **3.5&nbsp;MB** | **6.7&nbsp;MB** | **464&nbsp;MB** |
+| FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub> | 114&nbsp;ms | 206&nbsp;ms | 570&nbsp;ms | 97x | 83&nbsp;MB | 219&nbsp;MB | 483&nbsp;MB |
+| OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub> | 125&nbsp;ms | 226&nbsp;ms | 619&nbsp;ms | 89x | 374&nbsp;MB | 943&nbsp;MB | 636&nbsp;MB |
+| MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub> | 126&nbsp;ms | 205&nbsp;ms | 385&nbsp;ms | 113x | 181&nbsp;MB | 442&nbsp;MB | 483&nbsp;MB |
+| Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub> | 142&nbsp;ms | 253&nbsp;ms | 662&nbsp;ms | 83x | 15&nbsp;MB | 34&nbsp;MB | 731&nbsp;MB |
+| Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub> | 168&nbsp;ms | 292&nbsp;ms | 766&nbsp;ms | 71x | 50&nbsp;MB | 123&nbsp;MB | 802&nbsp;MB |
 
 *Speed: the wait for your text after you stop talking, for dictations of 10 seconds, 20 seconds and 1 minute, and overall how many times faster than speech each app works across all fifteen test recordings. Size: the installer, the installed app and the speech model fetched on first run. Best in each column in bold. Each app with its default speech model, on a MacBook Pro, Apple M1 Max, 32 GB, December 21, 2026.*
 

@@ -218,13 +218,13 @@ def scorecard(data):
     apps = data["apps"]
     measures = []
     for group in HEADLINE:
-        measures.append(("Speed", [GROUP_SHORT[group], "dictation"], f"Wait, {GROUP_SHORT[group]} dictation",
+        measures.append(("Speed", [GROUP_SHORT[group], "dictation"], f"{GROUP_SHORT[group]} wait",
                          lambda app, group=group: app["timing"]["groups"][group]["median"], wait, min))
-    measures.append(("Speed", ["Overall"], "Overall speed",
+    measures.append(("Speed", ["Overall"], "Overall",
                      lambda app: app["timing"]["times_real_time"], lambda value: f"{value:.0f}x", max))
     measures.append(("Size", ["Download"], "Download", lambda app: app["download_mb"], megabytes, min))
-    measures.append(("Size", ["App", "on disk"], "App on disk", lambda app: app["installed_mb"], megabytes, min))
-    measures.append(("Size", ["Speech", "model"], "Speech model", lambda app: app["model_mb"], megabytes, min))
+    measures.append(("Size", ["App", "on disk"], "On disk", lambda app: app["installed_mb"], megabytes, min))
+    measures.append(("Size", ["Speech", "model"], "Model", lambda app: app["model_mb"], megabytes, min))
     first = measures[0][3]
     ordered = sorted(apps, key=lambda app: (not app.get("ours", False), first(app)))
     # Best is judged on the number as printed, so that two apps showing the same figure share it.
@@ -246,12 +246,17 @@ def score_note(data, best="highlighted"):
 
 def score_markdown(data):
     columns, rows = scorecard(data)
-    lines = ["| App | " + " | ".join(plain for _, _, plain in columns) + " |",
+
+    def whole(text):
+        """Keeps a number and its unit on one line in GitHub's narrow tables."""
+        return text.replace(" ", "&nbsp;")
+
+    lines = ["| App | " + " | ".join(whole(plain) for _, _, plain in columns) + " |",
              "| --- | " + " | ".join("---:" for _ in columns) + " |"]
     for app, cells in rows:
         name = f"**{app['name']}**" if app.get("ours") else app["name"]
-        values = " | ".join(f"**{text}**" if best else text for text, best in cells)
-        lines.append(f"| {name} {app['version']}<br><sub>{app['model']}</sub> | {values} |")
+        values = " | ".join(f"**{whole(text)}**" if best else whole(text) for text, best in cells)
+        lines.append(f"| {name}&nbsp;{app['version']}<br><sub>{app['model']}</sub> | {values} |")
     return "\n".join(lines)
 
 

@@ -30,15 +30,15 @@ class ScorecardTest(unittest.TestCase):
         columns, rows = publish.scorecard(self.data)
         best = {row[0]["name"]: [flag for _, flag in row[1]] for row in rows}
         titles = [plain for _, _, plain in columns]
-        self.assertEqual(titles[3], "Overall speed")
+        self.assertEqual(titles[3], "Overall")
         # Other wins only the first wait; the speech models print the same figure, so both are marked.
         self.assertEqual(best["Other"], [True, False, False, False, False, False, True])
         self.assertEqual(best["Ours"], [False, True, True, True, True, True, True])
 
     def test_markdown_puts_the_best_numbers_in_bold(self):
         text = publish.score_markdown(self.data)
-        self.assertIn("| **Ours** 1.0<br><sub>Model</sub> | 120 ms | **200 ms** | **500 ms** | **110x** |", text)
-        self.assertIn("| Other 1.0<br><sub>Model</sub> | **100 ms** | 300 ms |", text)
+        self.assertIn("| **Ours**&nbsp;1.0<br><sub>Model</sub> | 120&nbsp;ms | **200&nbsp;ms** | **500&nbsp;ms** | **110x** |", text)
+        self.assertIn("| Other&nbsp;1.0<br><sub>Model</sub> | **100&nbsp;ms** | 300&nbsp;ms |", text)
 
     def test_html_marks_the_best_cells(self):
         table = publish.score_table(self.data)
