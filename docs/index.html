@@ -62,7 +62,7 @@
         <li><strong>Download and unzip</strong>, then drag WhisperMax into Applications.</li>
         <li><strong>Open it.</strong> It's signed and notarized by Apple, so it opens like any other app.</li>
         <li><strong>Allow Microphone and Accessibility</strong> when WhisperMax asks. Accessibility lets it notice the fn key and paste into other apps.</li>
-        <li><strong>Pick a speech model.</strong> It downloads once from Hugging Face. The first load optimizes it for your Mac's Neural Engine, which takes a few minutes, one time only.</li>
+        <li><strong>Wait for the speech model.</strong> WhisperMax downloads the recommended one from Hugging Face on first launch, and you can pick another in Settings. The first load optimizes it for your Mac's Neural Engine, which can take a few minutes, one time only.</li>
       </ol>
       <p class="wm-note">Or install from Terminal in one step:</p>
       <div class="wm-command">
@@ -76,24 +76,24 @@
       <p class="wm-note">Every option runs on your Mac. Switch anytime from the menu bar under Settings.</p>
       <div class="wm-models">
         <div class="wm-model">
-          <div class="wm-model-head"><span class="wm-model-name">Whisper Large v3 Turbo</span><span class="wm-badge">Recommended</span><span class="wm-model-size">627 MB</span></div>
-          <div class="wm-model-row"><span>Speed</span>1.2 to 1.6 seconds after you let go on an M1, faster on newer chips. The app shows your own Mac's speed.</div>
-          <div class="wm-model-row"><span>Accuracy</span>Best. Gets names, numbers and punctuation right.</div>
+          <div class="wm-model-head"><span class="wm-model-name">Parakeet v2</span><span class="wm-badge">Recommended for English</span><span class="wm-model-size">450 MB</span></div>
+          <div class="wm-model-row"><span>Speed</span>Text appears about 0.15 to 0.35 seconds after you let go on an M1.</div>
+          <div class="wm-model-row"><span>Accuracy</span>Nearly as good as Whisper. English only, and it ignores the vocabulary list.</div>
+        </div>
+        <div class="wm-model">
+          <div class="wm-model-head"><span class="wm-model-name">Whisper Large v3 Turbo</span><span class="wm-model-size">632 MB</span></div>
+          <div class="wm-model-row"><span>Speed</span>About 0.7 to 1.3 seconds after you let go on an M1, faster on newer chips.</div>
+          <div class="wm-model-row"><span>Accuracy</span>Best, including names, numbers and punctuation. Many languages, and it uses the vocabulary list. Recommended for languages other than English.</div>
+        </div>
+        <div class="wm-model">
+          <div class="wm-model-head"><span class="wm-model-name">Parakeet v3</span><span class="wm-model-size">470 MB</span></div>
+          <div class="wm-model-row"><span>Speed</span>As fast as Parakeet v2.</div>
+          <div class="wm-model-row"><span>Accuracy</span>English and 24 other European languages. A little less accurate on English than v2.</div>
         </div>
         <div class="wm-model">
           <div class="wm-model-head"><span class="wm-model-name">Apple Speech</span><span class="wm-model-size">Built into macOS 26</span></div>
           <div class="wm-model-row"><span>Speed</span>Instant</div>
           <div class="wm-model-row"><span>Accuracy</span>Good, with more mistakes on names, numbers and jargon.</div>
-        </div>
-        <div class="wm-model">
-          <div class="wm-model-head"><span class="wm-model-name">Whisper Large v3 Turbo, full precision</span><span class="wm-model-size">1.6 GB</span></div>
-          <div class="wm-model-row"><span>Speed</span>About the same as Turbo. Needs M2 or newer.</div>
-          <div class="wm-model-row"><span>Accuracy</span>A touch better on rare words.</div>
-        </div>
-        <div class="wm-model">
-          <div class="wm-model-head"><span class="wm-model-name">Whisper Large v3 (original)</span><span class="wm-model-size">948 MB</span></div>
-          <div class="wm-model-row"><span>Speed</span>Several times slower</div>
-          <div class="wm-model-row"><span>Accuracy</span>Sometimes better for languages other than English.</div>
         </div>
       </div>
     </section>
@@ -111,7 +111,7 @@
 
     <section class="wm-section">
       <h2>Open source</h2>
-      <p>WhisperMax is MIT licensed. The code is on <a href="https://github.com/maxko87/whispermax">GitHub</a>, built on <a href="https://github.com/argmaxinc/WhisperKit">WhisperKit</a> and OpenAI's Whisper models. Bug reports and pull requests are welcome.</p>
+      <p>WhisperMax is MIT licensed. The code is on <a href="https://github.com/maxko87/whispermax">GitHub</a>, built on <a href="https://github.com/argmaxinc/WhisperKit">WhisperKit</a>, <a href="https://github.com/FluidInference/FluidAudio">FluidAudio</a>, OpenAI's Whisper models and NVIDIA's Parakeet models. Bug reports and pull requests are welcome.</p>
     </section>
 
     <footer class="wm-footer">
