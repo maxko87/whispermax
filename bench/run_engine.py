@@ -2,7 +2,7 @@
 """Runs one speech engine over every clip in a manifest and saves what it wrote.
 
   python3 run_engine.py ENGINE [--manifest FILE] [--engines FILE] [--results-dir DIR]
-                               [--timeout SECONDS] [--repeat N] [--force]
+                               [--timeout SECONDS] [--repeat N] [--batch N] [--force]
 
 ENGINE is a name from the engines file (engines.json by default). Each engine there has:
 
@@ -35,11 +35,29 @@ One line is added to DIR/ENGINE.jsonl per clip:
   seconds         stopwatch time of the whole command (the median when --repeat is above 1)
   engine_seconds  the time the engine reported, when seconds_regex is set (median as well)
   runs            every stopwatch time, when --repeat is above 1
+  batch           how many clips shared one command, when --batch was used (see below)
   error           present, with hypothesis null, when the clip failed (crash, timeout, pattern
                   not found, recording missing)
 
 Running the same command again continues where it stopped: clips that already have a good line
 are skipped, failed ones are tried again. --force runs everything again; the newest line wins.
+
+Several clips per command (--batch N). A tool that loads a large model spends most of a
+one-clip command on loading. If it accepts several recordings at once, --batch N hands it up to
+N clips per command, so the model is loaded once for all of them. The engine needs two more
+settings for this:
+
+  batch_command     like command, but with {audios}: all recordings of the batch, each quoted,
+                    separated by spaces. {id} and {language} are not filled in here.
+  batch_start       a pattern that finds where the tool starts printing about one recording.
+                    {name} in it stands for that recording's file name. The output from there
+                    up to the start of the next recording is read with transcript_regex and
+                    seconds_regex, exactly as for a command with one clip.
+
+In a batch the stopwatch cannot time one clip, so "seconds" is an even share of the whole
+command. Set seconds_regex as well, so each clip gets the time the tool reported for it. A clip
+the command did not get to, or whose part of the output cannot be read, is run again on its
+own with the ordinary command. --repeat does not work together with --batch.
 """
 
 import argparse
@@ -65,25 +83,33 @@ def fill(template, clip):
     return template
 
 
+def fill_batch(template, clips):
+    """Puts the recordings of several clips into a batch command template."""
+    audios = " ".join(shlex.quote(os.path.join(BENCH, clip["audio"])) for clip in clips)
+    return template.replace("{audios}", audios)
+
+
 def run_command(command, timeout):
     """Runs a shell command from bench/. Returns (what it printed, seconds taken, problem or None)."""
     start = time.perf_counter()
     # A new session lets us stop the command together with anything it started.
     process = subprocess.Popen(command, shell=True, cwd=BENCH, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    printed = complaints = b""
     try:
         printed, complaints = process.communicate(timeout=timeout)
         seconds = time.perf_counter() - start
         problem = None if process.returncode == 0 else f"exit code {process.returncode}"
     except subprocess.TimeoutExpired:
-        printed, complaints, seconds, problem = b"", b"", timeout, f"no answer within {timeout:g} seconds"
+        seconds, problem = timeout, f"no answer within {timeout:g} seconds"
     finally:
         if process.poll() is None:          # timed out, or interrupted with Ctrl-C
             try:
                 os.killpg(process.pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
-            process.communicate()
+            # What it had printed before it was stopped. A batch keeps the clips that were finished.
+            printed, complaints = process.communicate()
     if problem and complaints.strip():
         # Shown on screen only. Error text can hold folder names, so it is not saved to the results.
         print("    " + complaints.decode("utf-8", "replace").strip()[-300:], file=sys.stderr)
@@ -139,6 +165,58 @@ def run_clip(name, engine, clip, timeout, repeat):
     return line
 
 
+def split_batch(start_pattern, printed, clips):
+    """Cuts what one batch command printed into one piece per clip, in the order of `clips`.
+
+    The piece of a clip runs from the place where the tool starts printing about its recording
+    (start_pattern, with {name} standing for the recording's file name) up to the start of the
+    next clip. A clip whose start is not found gets None, and so does every clip after it.
+    """
+    starts, position = [], 0
+    for clip in clips:
+        name = re.escape(os.path.basename(clip["audio"]))
+        found = re.compile(start_pattern.replace("{name}", name), re.MULTILINE).search(printed, position)
+        if not found:
+            break
+        starts.append(found.start())
+        position = found.end()
+    pieces = [printed[start:end] for start, end in zip(starts, starts[1:] + [len(printed)])]
+    return pieces + [None] * (len(clips) - len(pieces))
+
+
+def run_batch(name, engine, clips, timeout):
+    """Runs several clips with one command, so the engine loads its model once.
+
+    Returns the lines to save, in the order of `clips`. A clip the command did not get to, or
+    whose part of the output cannot be read, is run again on its own with the ordinary command,
+    which also gives it an error message of its own.
+    """
+    present = [clip for clip in clips if os.path.exists(os.path.join(BENCH, clip["audio"]))]
+    good = {}
+    if present:
+        printed, seconds, problem = run_command(fill_batch(engine["batch_command"], present), timeout * len(present))
+        pieces = split_batch(engine["batch_start"], printed, present)
+        found = sum(piece is not None for piece in pieces)
+        if problem and found:
+            pieces[found - 1] = None    # the command stopped early, so its last piece may be cut short
+        date = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+        for clip, piece in zip(present, pieces):
+            if piece is None:
+                continue
+            text = extract_transcript(engine.get("transcript_regex"), piece)
+            reported = extract_seconds(engine["seconds_regex"], piece) if engine.get("seconds_regex") else None
+            if text is None or (engine.get("seconds_regex") and reported is None):
+                continue
+            good[clip["id"]] = {"engine": name, "clip": clip["id"], "hypothesis": text, "seconds": None,
+                                "audio_seconds": clip["seconds"], "date": date}
+            if reported is not None:
+                good[clip["id"]]["engine_seconds"] = round(reported, 3)
+        for line in good.values():
+            # The stopwatch only knows the whole command: every clip gets an even share of it.
+            line.update(seconds=round(seconds / len(good), 3), batch=len(good))
+    return [good.get(clip["id"]) or run_clip(name, engine, clip, timeout, 1) for clip in clips]
+
+
 def main():
     parser = argparse.ArgumentParser(description="Run one speech engine over every clip in a manifest.")
     parser.add_argument("engine", help="a name from the engines file")
@@ -147,6 +225,9 @@ def main():
     parser.add_argument("--results-dir", default=os.path.join(BENCH, "results"), help="where results go")
     parser.add_argument("--timeout", type=float, help="seconds to wait for one clip")
     parser.add_argument("--repeat", type=int, default=1, help="run each clip this many times and keep the median time")
+    parser.add_argument("--batch", type=int, default=1, metavar="N",
+                        help="give the engine up to N clips per command, so it loads its model once "
+                             "(the engine needs batch_command and batch_start)")
     parser.add_argument("--force", action="store_true", help="run clips again even if they are already done")
     args = parser.parse_args()
 
@@ -158,6 +239,12 @@ def main():
         sys.exit("Engine names may only use letters, digits, dots, dashes and underscores.")
     engine = engines[args.engine]
     timeout = args.timeout or engine.get("timeout", 120)
+    batch = max(1, args.batch)
+    if batch > 1 and not (engine.get("batch_command") and engine.get("batch_start")):
+        sys.exit(f"--batch needs batch_command and batch_start for \"{args.engine}\" in {args.engines}.")
+    if batch > 1 and args.repeat > 1:
+        sys.exit("--repeat does not work together with --batch. If the tool can repeat a recording itself "
+                 "(WhisperMax: --runs 3), add that to its batch_command instead.")
     clips = load_manifest(args.manifest)
 
     results = os.path.join(args.results_dir, args.engine + ".jsonl")
@@ -174,15 +261,20 @@ def main():
     failed = 0
     os.makedirs(args.results_dir, exist_ok=True)
     with open(results, "a", encoding="utf-8") as out:
-        for number, clip in enumerate(todo, 1):
-            line = run_clip(args.engine, engine, clip, timeout, max(1, args.repeat))
-            out.write(json.dumps(line, ensure_ascii=False) + "\n")
-            out.flush()                         # saved at once, so stopping loses at most one clip
-            if line.get("error"):
-                failed += 1
-                print(f"[{number}/{len(todo)}] {clip['id']}  FAILED: {line['error']}")
+        for first in range(0, len(todo), batch):
+            group = todo[first:first + batch]
+            if batch > 1:
+                lines = run_batch(args.engine, engine, group, timeout)
             else:
-                print(f"[{number}/{len(todo)}] {clip['id']}  {line['seconds']:.2f}s  {line['hypothesis']}")
+                lines = [run_clip(args.engine, engine, group[0], timeout, max(1, args.repeat))]
+            for number, (clip, line) in enumerate(zip(group, lines), first + 1):
+                out.write(json.dumps(line, ensure_ascii=False) + "\n")
+                if line.get("error"):
+                    failed += 1
+                    print(f"[{number}/{len(todo)}] {clip['id']}  FAILED: {line['error']}")
+                else:
+                    print(f"[{number}/{len(todo)}] {clip['id']}  {line['seconds']:.2f}s  {line['hypothesis']}")
+            out.flush()                         # saved at once, so stopping loses at most one command
     if failed:
         sys.exit(f"{failed} clip(s) failed. Run the same command again to retry them.")
 

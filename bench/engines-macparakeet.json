@@ -1,0 +1,35 @@
+{
+  "macparakeet-parakeet-v3": {
+    "note": "MacParakeet (free, open source, https://github.com/moona3k/macparakeet; tried with app 0.8.10) as it comes: its default model Parakeet v3 and its default text, which is the model's own text with nothing cleaned up. It runs through the command-line tool inside the app, macparakeet-cli, which works without the app being open and shows no window. The tool prints no times, and writes result files instead of text when it gets several recordings, so tools/macparakeet_cli.py stands in between: it gives the tool all recordings in one command, times each one from the tool's progress lines and prints WhisperMax-style lines, which the same patterns read. The time is recognition only, without starting the tool (about 0.2 s), loading the model (about 0.2 s), a short silent warm-up recording (about 0.2 s) or converting the audio file (about 0.03 s); it is that script's stopwatch, not a number MacParakeet reports. One clip per command costs about 1.2 seconds around roughly 0.1 s of recognition, so run it with --batch 50. The very first command after installing or updating the app takes minutes longer, once, while macOS prepares the model (1.5 minutes here for v3, 10 for v2 while other programs were preparing models too). Parakeet v3 knows 25 European languages, Russian among them, and picks the language itself. The script always turns off speaker detection, saving to the app's library and usage reporting; the top of the script says why.",
+    "command": "python3 tools/macparakeet_cli.py --model v3 --mode raw {audio}",
+    "batch_command": "python3 tools/macparakeet_cli.py --model v3 --mode raw {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  },
+  "macparakeet-parakeet-v3-clean": {
+    "note": "The same, with MacParakeet's optional Clean mode (off by default; the app setting is called processing mode). It removes \"uh\", \"um\" and similar, applies the owner's custom words if there are any, and tidies spaces and capital letters. No language model is involved. On clips without filler words the text is the same as the entry above.",
+    "command": "python3 tools/macparakeet_cli.py --model v3 --mode clean {audio}",
+    "batch_command": "python3 tools/macparakeet_cli.py --model v3 --mode clean {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  },
+  "macparakeet-parakeet-v2": {
+    "note": "MacParakeet with Parakeet v2, its English-only model (not its default), raw text. Here to compare like with like against WhisperMax's Parakeet v2 entry.",
+    "command": "python3 tools/macparakeet_cli.py --model v2 --mode raw {audio}",
+    "batch_command": "python3 tools/macparakeet_cli.py --model v2 --mode raw {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "macparakeet-parakeet-v3-direct": {
+    "note": "The bare macparakeet-cli command with no script in between, as a check on the first entry: same model, same raw text. With one recording and \"--format transcript\" the tool prints only the text, so no pattern is needed. There is no time from the tool, so speed here is the stopwatch around the whole command (starting the tool and loading the model included), and --batch is not possible. The two settings in front turn off the usage message the tool otherwise sends to macparakeet.com for every command.",
+    "command": "MACPARAKEET_TELEMETRY=0 DO_NOT_TRACK=1 /Applications/MacParakeet.app/Contents/MacOS/macparakeet-cli transcribe {audio} --format transcript --engine parakeet --parakeet-model v3 --mode raw --speaker-detection off --no-history",
+    "timeout": 300
+  }
+}

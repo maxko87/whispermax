@@ -1,0 +1,38 @@
+{
+  "handy-worker-parakeet-unified": {
+    "note": "Handy 0.10.3 (https://github.com/cjpais/Handy, installed at /Applications/Handy.app) with Parakeet Unified English 0.6B, the model Handy recommends. This entry does not start the Handy app. It starts the separate worker program that Handy itself uses for all speech recognition (the same file, started with --transcribe-worker) and sends it the model and the audio, through tools/handy_worker.py. Nothing appears on screen: no window, no Dock icon. The text is what the model returned to Handy, before Handy's clean-up: the app would afterwards remove filler words (uh, hmm, and for English um, ah, eh), collapse a word said three or more times in a row into one, and squeeze spaces. The model file must be in Handy's models folder (~/Library/Application Support/com.pais.handy/models/parakeet-unified-en-0.6b-Q8_0.gguf, 731 MB). The time read is a stopwatch around the transcription alone. Loading takes about 0.2 seconds per command (7 seconds the very first time on a Mac, while macOS prepares the graphics code), and the first recording after loading takes several times longer than the following ones, so run it with --batch 50. Add --runs 3 to a command to report the middle of three times per file. If the worker ever crashes, macOS shows a \"handy quit unexpectedly\" window.",
+    "command": "python3 tools/handy_worker.py --model parakeet-unified-en-0.6b --language en {audio}",
+    "batch_command": "python3 tools/handy_worker.py --model parakeet-unified-en-0.6b --language en {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "handy-worker-parakeet-v3": {
+    "note": "As handy-worker-parakeet-unified, with Parakeet TDT 0.6B v3 (25 European languages; the model detects the language itself, so none is passed, as in the app). NOT TRIED: the model is not downloaded. It is parakeet-tdt-0.6b-v3-Q8_0.gguf, 740 MB, and goes into ~/Library/Application Support/com.pais.handy/models/. This model does not stream, so the Handy app cuts recordings longer than 40 seconds at pauses; this entry sends them whole and warns when that happens.",
+    "command": "python3 tools/handy_worker.py --model parakeet-tdt-0.6b-v3 {audio}",
+    "batch_command": "python3 tools/handy_worker.py --model parakeet-tdt-0.6b-v3 {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  },
+  "handy-worker-whisper-turbo": {
+    "note": "As handy-worker-parakeet-unified, with Whisper Large v3 Turbo in the build Handy offers today (whisper-large-v3-turbo-Q8_0.gguf, 886 MB). NOT TRIED: the model is not downloaded. No language is passed, so Whisper detects it, as the app does when its language setting is left on automatic. To tell it the language instead, as the app does when a language is chosen in its settings, add --language {language} to command (and --language en to batch_command, with \"languages\": [\"en\"]).",
+    "command": "python3 tools/handy_worker.py --model whisper-large-v3-turbo {audio}",
+    "batch_command": "python3 tools/handy_worker.py --model whisper-large-v3-turbo {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  },
+  "handy-cli-parakeet-unified": {
+    "note": "Handy's own file mode: the whole app, started without a window, including its text clean-up. NEVER RUN, on purpose: the source shows that the app started this way still gets an icon in the Dock and asks macOS to make it the active app, once per recording, for as long as each command runs. Do not run it while the owner must not be disturbed. The patterns below are written from the source code and have only been tried on a made-up answer. tools/handy_cli_json.py turns the JSON Handy prints (times in milliseconds, text with JSON escapes) into lines the patterns can read; the time read is Handy's own transcribe_ms, without loading. Handy takes one recording per command, so there is no batch command; --repeat 3 before --json makes Handy transcribe the file three times. For the other models put parakeet-tdt-0.6b-v3 or whisper-large-v3-turbo after --model. To get the text without filler-word removal, set \"filler_word_removal_enabled\": false under \"settings\" in ~/Library/Application Support/com.pais.handy/settings_store.json, a file the app creates on its first run.",
+    "command": "/Applications/Handy.app/Contents/MacOS/handy --transcribe-file {audio} --model parakeet-unified-en-0.6b --json | python3 tools/handy_cli_json.py",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  }
+}

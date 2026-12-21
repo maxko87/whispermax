@@ -105,11 +105,36 @@ Optional settings:
   stopwatch mostly measures the loading.
 - `languages`: for example `["en"]`. Clips in other languages are skipped for this engine.
 - `timeout`: how many seconds to wait for one clip before giving up (120 if not set).
+- `batch_command` and `batch_start`: for tools that accept several recordings in one command, so
+  the model is loaded once instead of once per clip (see `--batch` in step 3). `batch_command` is
+  the command with `{audios}` in it: all recordings of the batch, quoted for you, separated by
+  spaces. `batch_start` is a pattern that finds where the tool starts printing about one
+  recording; `{name}` in it stands for that recording's file name. What the tool printed from
+  there up to the next recording is read with the two patterns above.
 
 The WhisperMax entries are already there. They need the app built first (`swift build -c release`
-in the folder above) and the chosen model already downloaded by the app, and they use both
-patterns: WhisperMax prints a few status lines, then one line starting with an arrow that holds
-the text, and it reports its own transcription time.
+in the folder above) and the chosen model already downloaded by the app; with a model that is
+missing, the command starts downloading it (450 MB to 1.6 GB). They use both patterns:
+WhisperMax prints a few status lines, then for each recording one line with its name and times
+and one line starting with an arrow that holds the text. This is what one command prints for
+two recordings, with a few more loading lines left out (the `50%` lines come from loading a
+model that is already there, not from a download):
+
+```
+  50%
+  50%
+Loaded parakeet-tdt-0.6b-v2 in 0.5s
+smoke-01.wav	2.5s audio	0.09s to transcribe	speech=1.8s
+  → The quick brown fox jumps over the lazy dog.
+smoke-02.wav	2.0s audio	0.10s to transcribe	speech=1.6s
+  → Send me the report by 3 p.m.
+```
+
+The time it reports is for transcribing alone. Loading the model is extra, once per command:
+on a busy M1 Max about 1 second for Parakeet and 3 to 10 seconds for Whisper, against 0.1 and
+1 second to transcribe a short clip. So run the WhisperMax entries with `--batch`. The very first command
+after the app is rebuilt takes about half a minute longer, once per model, while macOS prepares
+the model for the new program; run one clip and throw it away before timing anything.
 
 ## Step 3: run an engine
 
@@ -130,6 +155,14 @@ time the tool reported, when `seconds_regex` is set.
 - **It can be stopped and continued.** Run the same command again and it skips clips that are
   already done and retries the ones that failed. `--force` runs everything again.
 - `--repeat 3` runs each clip three times and saves the middle time, for steadier speed numbers.
+- `--batch 50` gives the engine up to 50 clips in one command, for engines that have
+  `batch_command` and `batch_start` (the WhisperMax entries do). The answers are the same as with
+  one clip per command; the run is several times shorter because the model is loaded once per
+  50 clips. In a batch the stopwatch cannot time a single clip, so `seconds` is an even share of
+  the whole command and `batch` says how many clips shared it; `engine_seconds` is still the
+  tool's own time for that clip. If the command stops partway (one recording it cannot read
+  ends a WhisperMax command), the clips it did not finish are run one at a time. Does not
+  combine with `--repeat`; for WhisperMax add `--runs 3` to `batch_command` instead.
 - `--timeout 60` overrides how long to wait for one clip.
 - A clip that crashes, times out, or whose output does not contain the pattern is saved as
   failed, not as an empty answer, and is retried next time.
@@ -211,6 +244,19 @@ python3 wer.py "It's 3 PM, send the report." "it is three p.m. send a report"
   Clips up to a minute or two are fine.
 - The WhisperMax `--transcribe` mode always tells the Whisper models that the speech is
   English, so those entries only run English clips. Parakeet v3 detects the language itself.
+- The WhisperMax `--transcribe` mode is close to live dictation but not the same. It prints the
+  text after the app's cleanup ("um" and "uh" removed, a stuttered word written once), so the
+  score is for the app, not for the bare model. It skips two things dictation does: dictation
+  does not transcribe a recording without speech at all and drops the stock phrases Whisper
+  makes up from near silence, and dictation cuts a recording longer than 20 seconds into pieces
+  while this mode hands the whole file to the model.
+- WhisperMax prints its times in hundredths of a second. Parakeet needs about 0.1 seconds for a
+  short clip, so its time per clip is only good to about a tenth of itself; compare totals over
+  many clips, not single clips.
+- The Apple Speech entry says "engine" under "timed by" like the others, but its time is the
+  wait for the text after the audio ended, with the audio fed in at speaking speed. Its RTF
+  means nothing, and its seconds only compare with the other rows as "how long after the last
+  word", not as processing time.
 - The stopwatch time includes starting the tool. Use `seconds_regex` whenever a tool reports
   its own time.
 - The test clips are computer speech. They check the tools, not any engine.
