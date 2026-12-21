@@ -23,6 +23,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.terminate(nil)
             return
         }
+#if DEBUG
+        // Debug builds only: WhisperMax --render-settings /tmp/settings.png [language code]
+        if let i = CommandLine.arguments.firstIndex(of: "--render-settings"), i + 1 < CommandLine.arguments.count {
+            renderSettings(to: CommandLine.arguments[i + 1], language: i + 2 < CommandLine.arguments.count ? CommandLine.arguments[i + 2] : "en")
+            NSApp.terminate(nil)
+            return
+        }
+#endif
         if let i = CommandLine.arguments.firstIndex(of: "--preview-overlay"), i + 1 < CommandLine.arguments.count {
             previewOverlay(CommandLine.arguments[i + 1])
             return
@@ -208,6 +216,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
     }
+
+#if DEBUG
+    /// Draws the Settings window (model and preference sections only) into a PNG.
+    private func renderSettings(to path: String, language: String) {
+        let previous = settings.language
+        settings.language = language
+        defer { settings.language = previous }
+        let size = NSSize(width: 580, height: 1080)
+        let host = NSHostingView(rootView: SettingsView(transcriber: transcriber, history: history, updater: updater, screenshot: true)
+            .frame(width: size.width, height: size.height))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+    }
+#endif
 
     /// Shows the recording pill in one state with a fake waveform, for screenshots.
     private func previewOverlay(_ state: String) {

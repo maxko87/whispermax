@@ -37,15 +37,33 @@ struct ModelOption: Identifiable, Hashable {
     let requiresM2: Bool
     let englishOnly: Bool
 
-    static let recommendedID = "openai_whisper-large-v3-v20240930_626MB"
+    static let parakeetEnglishID = "parakeet-tdt-0.6b-v2"
+    static let parakeetMultilingualID = "parakeet-tdt-0.6b-v3"
+    static let whisperTurboID = "openai_whisper-large-v3-v20240930_626MB"
     static let appleID = "apple-speech"
 
+    /// Parakeet v2 for English: about ten times faster than Whisper and nearly as accurate.
+    /// Whisper for everything else, where it is the most accurate option.
+    static func recommendedID(language: String) -> String {
+        language == "en" ? parakeetEnglishID : whisperTurboID
+    }
+
     static let all: [ModelOption] = [
-        ModelOption(id: recommendedID,
+        ModelOption(id: parakeetEnglishID,
+                    name: "Parakeet v2",
+                    sizeLabel: "450 MB",
+                    summary: "Text appears a fraction of a second after you let go, nearly as accurate as Whisper. English only, and doesn't use the vocabulary list.",
+                    engine: .parakeet, requiresM2: false, englishOnly: true),
+        ModelOption(id: whisperTurboID,
                     name: "Whisper Large v3 Turbo",
                     sizeLabel: "627 MB",
-                    summary: "Best accuracy, including names, numbers and punctuation.",
+                    summary: "The most accurate, including names, numbers and punctuation. Many languages, and uses the vocabulary list.",
                     engine: .whisper, requiresM2: false, englishOnly: false),
+        ModelOption(id: parakeetMultilingualID,
+                    name: "Parakeet v3",
+                    sizeLabel: "470 MB",
+                    summary: "As fast as Parakeet v2, for English and 24 other European languages. A little less accurate on English than v2. Doesn't use the vocabulary list.",
+                    engine: .parakeet, requiresM2: false, englishOnly: false),
         ModelOption(id: appleID,
                     name: "Apple Speech",
                     sizeLabel: "built into macOS",
@@ -54,7 +72,7 @@ struct ModelOption: Identifiable, Hashable {
         ModelOption(id: "openai_whisper-large-v3-v20240930",
                     name: "Whisper Large v3 Turbo, full precision",
                     sizeLabel: "1.6 GB",
-                    summary: "A little better on rare words than the recommended model, uses more memory. Needs an M2 or newer.",
+                    summary: "A little better on rare words than Whisper Large v3 Turbo, uses more memory. Needs an M2 or newer.",
                     engine: .whisper, requiresM2: true, englishOnly: false),
         ModelOption(id: "openai_whisper-large-v3_947MB",
                     name: "Whisper Large v3 (original)",
@@ -63,22 +81,18 @@ struct ModelOption: Identifiable, Hashable {
                     engine: .whisper, requiresM2: false, englishOnly: false),
     ]
 
-    /// Parakeet works end to end (CLI and dictation) but is not listed in Settings yet. To try it:
-    /// `defaults write com.maxkolysh.whispermax modelID parakeet-tdt-0.6b-v2`, then relaunch.
-    static let unlisted: [ModelOption] = [
-        ModelOption(id: "parakeet-tdt-0.6b-v2",
-                    name: "Parakeet v2 (English)",
-                    sizeLabel: "450 MB",
-                    summary: "About ten times faster than Whisper: text appears a fraction of a second after you let go. English only. Ignores the vocabulary list.",
-                    engine: .parakeet, requiresM2: false, englishOnly: true),
-        ModelOption(id: "parakeet-tdt-0.6b-v3",
-                    name: "Parakeet v3 (25 languages)",
-                    sizeLabel: "480 MB",
-                    summary: "As fast as Parakeet v2, for English and 24 other European languages, detected automatically. Ignores the vocabulary list.",
-                    engine: .parakeet, requiresM2: false, englishOnly: false),
-    ]
+    static func named(_ id: String) -> ModelOption? { all.first { $0.id == id } }
 
-    static func named(_ id: String) -> ModelOption? { (all + unlisted).first { $0.id == id } }
+    /// Languages Parakeet v3 knows, among the ones in the Language picker ("" is auto-detect,
+    /// which v3 does among its own 25 languages).
+    private static let parakeetV3Languages: Set<String> = ["", "en", "es", "fr", "de", "it", "pt", "ru", "uk"]
+
+    /// Whether this model can transcribe the Language setting. Apple Speech checks for itself.
+    func supports(language: String) -> Bool {
+        if englishOnly { return language == "en" }
+        if id == Self.parakeetMultilingualID { return Self.parakeetV3Languages.contains(language) }
+        return true
+    }
 
     var isAvailableOnThisMac: Bool {
         if requiresM2 && AppInfo.isM1 { return false }
@@ -95,14 +109,16 @@ struct ModelOption: Identifiable, Hashable {
             return "On your \(chip): text has been ready about \(seconds) seconds after you let go (typical of your last \(measured.count) dictations)."
         }
         switch id {
-        case Self.recommendedID:
+        case Self.whisperTurboID:
             return AppInfo.isM1
                 ? "On your \(chip): text appears about 1.2 to 1.6 seconds after you let go."
                 : "On your \(chip): should be faster than the 1.2 to 1.6 seconds measured on an M1. Your real speed shows here after a few dictations."
         case Self.appleID:
             return nil
         case _ where engine == .parakeet:
-            return "On an M1 Max: text appears about 0.1 to 0.3 seconds after you let go."
+            return AppInfo.isM1
+                ? "On your \(chip): text appears about 0.2 to 0.3 seconds after you let go."
+                : "On your \(chip): should be at least as fast as the 0.2 to 0.3 seconds measured on an M1. Your real speed shows here after a few dictations."
         default:
             return "Your speed on this \(chip) shows here after a few dictations."
         }
@@ -110,6 +126,17 @@ struct ModelOption: Identifiable, Hashable {
 
     var unavailableReason: String {
         engine == .apple ? "Needs macOS 26 or newer." : "Needs an M2 or newer Mac."
+    }
+
+    /// Why this model can't be used with the Language setting `language`.
+    func languageReason(_ language: String) -> String {
+        let name = LanguageOption.all.first { $0.code == language }?.name ?? language
+        if englishOnly {
+            return language.isEmpty
+                ? "English only. To detect the language, pick Whisper Large v3 Turbo or Parakeet v3."
+                : "English only. For \(name), pick Whisper Large v3 Turbo\(Self.parakeetV3Languages.contains(language) ? " or Parakeet v3" : "")."
+        }
+        return "Doesn't cover \(name). Pick Whisper Large v3 Turbo."
     }
 }
 

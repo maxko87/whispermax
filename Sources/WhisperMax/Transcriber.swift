@@ -67,7 +67,7 @@ final class Transcriber: ObservableObject {
     var readyModelID: String? { if case .ready(let id) = state { return id } else { return nil } }
 
     func refreshDownloaded() {
-        var ids = Set((ModelOption.all + ModelOption.unlisted).filter { $0.engine != .apple }.map(\.id).filter(Self.isDownloaded))
+        var ids = Set(ModelOption.all.filter { $0.engine != .apple }.map(\.id).filter(Self.isDownloaded))
         downloadedIDs = ids
         if #available(macOS 26.0, *) {
             let language = AppSettings.shared.languageCode

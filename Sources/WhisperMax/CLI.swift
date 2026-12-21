@@ -43,7 +43,7 @@ enum CLI {
             if #available(macOS 26.0, *) { try await appleMain() } else { print("needs macOS 26") }
             return
         }
-        let modelID = value("--model") ?? ModelOption.recommendedID
+        let modelID = value("--model") ?? ModelOption.recommendedID(language: "en")
         let vocab = value("--vocab") ?? ""
         let files = fileArgs()
         if let variant = ParakeetEngine.Variant(rawValue: modelID) {

@@ -9,16 +9,21 @@ struct SettingsView: View {
     @ObservedObject var updater: Updater
     @State private var devices: [InputDevice] = AudioDevices.inputDevices()
     @State private var updateMessage: String?
+    /// For rendering screenshots in debug builds: only the model and preference sections, so no
+    /// permissions state or dictation history ends up in the picture.
+    var screenshot = false
 
     var body: some View {
         Form {
             header
-            setupSection
+            if !screenshot { setupSection }
             modelSection
-            howToSection
+            if !screenshot { howToSection }
             preferencesSection
-            historySection
-            footer
+            if !screenshot {
+                historySection
+                footer
+            }
         }
         .formStyle(.grouped)
         .frame(minWidth: 560, idealWidth: 580, minHeight: 640, idealHeight: 760)
@@ -66,19 +71,29 @@ struct SettingsView: View {
                          detail: "It also listens to fn, so both apps would type the same thing. Also remove it from Login Items in System Settings.",
                          action: Distribution.isAppStore ? nil : ("Quit Wispr Flow", { permissions.quitWisprFlow() }))
             }
-            SetupRow(done: transcriber.isReady,
+            SetupRow(done: transcriber.isReady && activeModelSupportsLanguage,
                      title: "Speech model",
                      detail: modelStatusText,
                      action: nil)
         }
     }
 
+    /// False when the model in use can't understand the Language setting (Parakeet v2 with Spanish).
+    private var activeModelSupportsLanguage: Bool {
+        guard let id = transcriber.readyModelID, let option = ModelOption.named(id) else { return true }
+        return option.supports(language: settings.language)
+    }
+
     private var modelStatusText: String {
         switch transcriber.state {
-        case .noModel: return "Choose one below. Whisper models download once from Hugging Face, then work offline."
+        case .noModel: return "Choose one below. Models download once from Hugging Face, then work offline."
         case .downloading(let id, let p): return "Downloading \(ModelOption.named(id)?.name ?? id)… \(Int(p * 100))%"
         case .loading(let id): return "Optimizing \(ModelOption.named(id)?.name ?? id) for this Mac. The first time can take a few minutes."
-        case .ready(let id): return "\(ModelOption.named(id)?.name ?? id) is ready."
+        case .ready(let id):
+            if let option = ModelOption.named(id), !option.supports(language: settings.language) {
+                return "\(option.name): \(option.languageReason(settings.language))"
+            }
+            return "\(ModelOption.named(id)?.name ?? id) is ready."
         case .failed(let message): return message
         }
     }
@@ -88,9 +103,11 @@ struct SettingsView: View {
             ForEach(ModelOption.all) { option in
                 ModelRow(option: option,
                          selected: settings.modelID == option.id,
+                         recommended: option.id == ModelOption.recommendedID(language: settings.language),
                          state: transcriber.state,
                          downloaded: transcriber.downloadedIDs.contains(option.id),
-                         unsupported: !option.isAvailableOnThisMac,
+                         unsupportedReason: !option.isAvailableOnThisMac ? option.unavailableReason
+                            : option.supports(language: settings.language) ? nil : option.languageReason(settings.language),
                          speed: option.speedText(measured: history.typicalLatency(model: option.id)),
                          select: {
                              settings.modelID = option.id
@@ -139,7 +156,9 @@ struct SettingsView: View {
                 TextField("Names, product names and acronyms, separated by commas", text: $settings.vocabulary, axis: .vertical)
                     .lineLimit(2...4)
                     .textFieldStyle(.roundedBorder)
-                Text("Helps with names and jargon. Leave empty if you don't need it.")
+                Text(ModelOption.named(settings.modelID)?.engine == .parakeet
+                     ? "Used by the Whisper models. Parakeet doesn't use it yet."
+                     : "Helps with names and jargon. Leave empty if you don't need it.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Toggle("Add a space after each dictation", isOn: $settings.addTrailingSpace)
@@ -220,9 +239,11 @@ private struct SetupRow: View {
 private struct ModelRow: View {
     let option: ModelOption
     let selected: Bool
+    let recommended: Bool
     let state: Transcriber.State
     let downloaded: Bool
-    let unsupported: Bool
+    /// Why it can't be used here (an older chip, an older macOS, or the Language setting), if so.
+    let unsupportedReason: String?
     let speed: String?
     let select: () -> Void
     let delete: () -> Void
@@ -237,7 +258,7 @@ private struct ModelRow: View {
                 HStack(spacing: 6) {
                     Text(option.name).fontWeight(.medium)
                     Text(option.sizeLabel).font(.caption).foregroundStyle(.secondary)
-                    if option.id == ModelOption.recommendedID {
+                    if recommended {
                         Text("Recommended")
                             .font(.caption2.weight(.semibold))
                             .padding(.horizontal, 6).padding(.vertical, 1)
@@ -245,7 +266,7 @@ private struct ModelRow: View {
                             .foregroundStyle(Color.accentColor)
                     }
                 }
-                Text(unsupported ? option.unavailableReason : option.summary)
+                Text(unsupportedReason ?? option.summary)
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if !unsupported, let speed {
@@ -261,7 +282,7 @@ private struct ModelRow: View {
                     Button(downloaded || option.engine == .apple ? "Use" : "Download", action: select)
                         .controlSize(.small)
                 }
-                if downloaded && !isActive && !selected && option.engine == .whisper {
+                if downloaded && !isActive && !selected && option.engine != .apple {
                     Button("Delete", role: .destructive, action: delete).buttonStyle(.link).font(.caption)
                 }
             }
@@ -270,6 +291,8 @@ private struct ModelRow: View {
         .onTapGesture { if !unsupported { select() } }
         .opacity(unsupported ? 0.45 : 1)
     }
+
+    private var unsupported: Bool { unsupportedReason != nil }
 
     private var isActive: Bool {
         if case .ready(let id) = state { return id == option.id }
