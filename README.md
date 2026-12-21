@@ -1,12 +1,13 @@
-# WhisperMax
-
-Free, open-source dictation for macOS that runs entirely on your Mac.
-
-<p align="center">
-  <a href="https://github.com/maxko87/whispermax/releases/latest/download/WhisperMax.zip"><img src=".github/download-for-mac.svg" alt="Download WhisperMax for Mac" width="300"></a>
-  <br>
-  <sub>Free · Apple silicon (M1 or newer), macOS 14+ · More at <a href="https://whispermax.app">whispermax.app</a></sub>
-</p>
+<div align="center">
+  <img src="docs/icon.png" width="96" height="96" alt="">
+  <h1>WhisperMax</h1>
+  <p>Free, open-source dictation for macOS that runs entirely on your Mac.</p>
+  <a href="https://github.com/maxko87/whispermax/releases/latest/download/WhisperMax.zip"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/download-dark.svg">
+    <img src=".github/download-light.svg" alt="Download for Mac" width="212" height="48">
+  </picture></a>
+  <p><sub>macOS 14 or newer on Apple silicon · <a href="https://whispermax.app">whispermax.app</a></sub></p>
+</div>
 
 - Hold fn: push to talk. Let go and the text is pasted at the cursor.
 - Double-tap fn (or fn + Space): hands-free until the next fn press.
@@ -22,7 +23,7 @@ you let go. Whisper models from
 only ones that use the vocabulary list. Apple Speech (macOS 26) is offered as the instant, less
 accurate option.
 
-Needs a Mac with Apple silicon and macOS 14 or newer. MIT licensed, see [LICENSE](LICENSE).
+MIT licensed, see [LICENSE](LICENSE).
 
 ## Building from source
 
