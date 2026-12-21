@@ -66,6 +66,35 @@ swift build -c release
 .build/release/WhisperMax --render-overlays /tmp      # PNGs of the recording pill states
 ```
 
+The microphone tests need microphone permission, so run them from a signed app (`-W` waits for it
+to finish, `--stdout` saves what it prints):
+
+```bash
+# 30 start-and-stop recordings: how soon audio arrived and how much was captured in each
+open -n -W /Applications/WhisperMax.app --stdout /tmp/mic.txt --args --mic-test 30
+# the same from another input, or with a microphone made to stall (--stall) or stay silent (--dead)
+open -n -W /Applications/WhisperMax.app --stdout /tmp/mic.txt --args --mic-test 30 --device "Zoom" --stall
+# one whole dictation, driven as a double tap would, printing the text instead of pasting it
+open -n -W /Applications/WhisperMax.app --stdout /tmp/dictation.txt --args --dictation-test 6
+```
+
+## Microphone
+
+`AudioRecorder` opens the chosen input device directly (a HAL input unit), not through
+AVAudioEngine's input node. The engine always opens the system default input first. With AirPods
+connected that is the AirPods microphone at 24 kHz, and WhisperMax then moves the recording to the
+Mac's built-in microphone at 48 kHz; when macOS reported that change after the engine had started,
+the engine stopped itself and the recording stayed empty while the pill was still up (about one
+dictation in seven with AirPods, up to 1.0.7). Opening the wanted device directly avoids that,
+never wakes the headset's microphone, and brings the first audio in after about 0.1 s rather than
+0.3 s.
+
+If audio stops arriving anyway, a watchdog restarts the microphone (after 1.5 s without audio from
+the built-in microphone, 3 s from others), and after three restarts the recording ends with
+"Microphone didn't work. Try again." A dictation that ends with nothing typed says why
+("Microphone didn't work. Try again.", "Didn't hear anything" or "Didn't catch that"), unless the
+key was held for under 0.7 s.
+
 ## Releasing
 
 Both scripts need Xcode signed in to the developer account (Xcode, Settings, Accounts) and

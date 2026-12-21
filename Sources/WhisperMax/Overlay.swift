@@ -28,6 +28,12 @@ final class OverlayModel: ObservableObject {
 
 /// A small non-activating panel that never steals focus from the app you're typing in.
 final class OverlayController {
+    /// A message gets a wider panel than the recording pill, so a whole sentence fits.
+    static func size(for mode: OverlayModel.Mode) -> NSSize {
+        if case .message = mode { return NSSize(width: 380, height: 56) }
+        return NSSize(width: 220, height: 56)
+    }
+
     let model = OverlayModel()
     private let panel: NSPanel
     private var hideWorkItem: DispatchWorkItem?
@@ -62,6 +68,8 @@ final class OverlayController {
         } else {
             panel.ignoresMouseEvents = true
         }
+        let size = Self.size(for: mode)
+        if panel.frame.size != size { panel.setContentSize(size) }
         position()
         panel.orderFrontRegardless()
         if case .message = mode {
@@ -128,11 +136,13 @@ struct OverlayView: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                        .fixedSize()
                         .padding(.horizontal, 14)
                 }
             }
         }
-        .frame(width: 220, height: 56)
+        // Fills the panel, which OverlayController sizes for what is being shown.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func pill<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {

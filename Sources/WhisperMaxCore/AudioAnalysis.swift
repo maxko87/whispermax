@@ -80,6 +80,27 @@ extension AudioAnalysis {
     }
 }
 
+extension AudioAnalysis {
+    /// Why a finished recording had nothing in it to type.
+    public enum EmptyReason: Equatable, Sendable {
+        /// A press too short to mean anything, most likely a slip of the finger. Not worth a message.
+        case slip
+        /// The microphone sent little or no audio, or only digital silence.
+        case microphone
+        /// The microphone worked, but there was no speech to hear.
+        case noSpeech
+    }
+
+    /// Explains a recording without speech. `heldSeconds` is how long the recording ran, from the
+    /// key press to the release; a working microphone captures nearly all of that.
+    public static func emptyReason(_ summary: Summary, heldSeconds: Double) -> EmptyReason {
+        guard heldSeconds >= 0.7 else { return .slip }
+        // Even a silent room has some noise; a level of exactly nothing means no real signal.
+        if summary.duration < heldSeconds / 2 || summary.peakRMS < 0.00005 { return .microphone }
+        return .noSpeech
+    }
+}
+
 /// When to cut a recording that is still going, so finished stretches are transcribed while the
 /// user keeps talking and letting go only waits for the last one.
 public struct PiecePolicy: Equatable, Sendable {

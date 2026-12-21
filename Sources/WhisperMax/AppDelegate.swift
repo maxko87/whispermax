@@ -37,6 +37,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             previewOverlay(CommandLine.arguments[i + 1])
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--dictation-test") {
+            let a = CommandLine.arguments
+            runDictationTest(seconds: i + 1 < a.count ? Double(a[i + 1]) ?? 5 : 5, handsFree: !a.contains("hold"),
+                             stalledStarts: a.contains("--dead") ? 100 : (a.contains("--stall") ? 1 : 0))
+            return
+        }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         let menu = NSMenu()
         menu.delegate = self
@@ -242,11 +248,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ("handsfree", .listening(handsFree: true)),
             ("transcribing", .transcribing),
             ("message", .message("Copied. Press ⌘V to paste")),
+            ("message-microphone", .message(DictationController.microphoneFailedMessage)),
+            ("message-nothing", .message("Didn't hear anything")),
+            ("message-longest", .message("Pick a speech model in WhisperMax settings")),
         ]
         for (name, mode) in states {
             model.mode = mode
             // Transparent background, so the pills can be placed on App Store screenshots.
-            let view = OverlayView(model: model).padding(24)
+            let size = OverlayController.size(for: mode)
+            let view = OverlayView(model: model).frame(width: size.width, height: size.height).padding(24)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 3
             if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
@@ -280,6 +290,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
     }
 #endif
+
+    /// WhisperMax --dictation-test <seconds> [hold] [--stall | --dead]
+    /// Runs one real dictation through the microphone, as a double tap (or a hold) of the key
+    /// would, without listening to the keyboard, and prints what would have been typed instead of
+    /// pasting it, plus anything the pill said. Speak, or play a recording, once it prints
+    /// LISTENING. --stall makes the microphone send nothing at first; --dead, nothing at all.
+    private func runDictationTest(seconds: Double, handsFree: Bool, stalledStarts: Int) {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        startModel()
+        var typed: String?
+        var said: [String] = []
+        controller.deliverForTesting = { typed = $0 }
+        overlay.model.$mode.sink { if case .message(let text) = $0 { said.append(text) } }.store(in: &bag)
+        Task { @MainActor in
+            func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+            let launched = Date()
+            while !transcriber.isReady {
+                guard Date().timeIntervalSince(launched) < 1800 else { print("The speech model was not ready after 30 minutes."); exit(1) }
+                await pause(0.2)
+            }
+            print(String(format: "Speech model ready after %.0fs.", Date().timeIntervalSince(launched)))
+            controller.stalledMicrophoneStartsForTesting = stalledStarts
+            let key = controller.monitor
+            key.onHotkeyDown?()
+            if handsFree {
+                await pause(0.08); key.onHotkeyUp?()
+                await pause(0.12); key.onHotkeyDown?()
+                await pause(0.08); key.onHotkeyUp?()
+            }
+            print("LISTENING")
+            await pause(seconds)
+            let wasRecording = controller.isRecording
+            if handsFree {
+                key.onHotkeyDown?()
+                await pause(0.08)
+            }
+            key.onHotkeyUp?()
+            let released = Date()
+            await pause(0.3)
+            while controller.isRecording || controller.pendingTranscriptions > 0, Date().timeIntervalSince(released) < 60 { await pause(0.1) }
+            await pause(0.3)
+            print("Still recording at the end: \(wasRecording ? "yes" : "no")")
+            print("Typed: \(typed ?? "nothing")")
+            print("Pill said: \(said.isEmpty ? "nothing" : said.joined(separator: " | "))")
+            exit(0)
+        }
+    }
 
     /// Shows the recording pill in one state with a fake waveform, for screenshots.
     private func previewOverlay(_ state: String) {

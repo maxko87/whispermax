@@ -8,6 +8,9 @@ if CommandLine.arguments.contains("--transcribe") || CommandLine.arguments.conta
 if CommandLine.arguments.contains("--selftest-keys") {
     exit(KeySelfTest.run() ? 0 : 1)
 }
+if CommandLine.arguments.contains("--mic-test") {
+    MicTest.run()
+}
 
 MainActor.assumeIsolated {
     let app = NSApplication.shared

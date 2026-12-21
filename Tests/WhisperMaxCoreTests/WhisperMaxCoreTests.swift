@@ -157,6 +157,25 @@ final class AudioAnalysisTests: XCTestCase {
         [Float](repeating: 0.0005, count: Int(seconds * 16_000))
     }
 
+    func testEmptyRecordingIsExplained() {
+        let rate = AudioAnalysis.sampleRate
+        func noise(_ seconds: Double, level: Float) -> [Float] {
+            (0..<Int(seconds * Double(rate))).map { i in level * (i % 2 == 0 ? 1 : -1) }
+        }
+        // The pill was up for 9 seconds but the microphone sent nothing, or next to nothing.
+        XCTAssertEqual(AudioAnalysis.emptyReason(AudioAnalysis.summarize([]), heldSeconds: 9), .microphone)
+        XCTAssertEqual(AudioAnalysis.emptyReason(AudioAnalysis.summarize(noise(0.3, level: 0.002)), heldSeconds: 9), .microphone)
+        // Audio the whole time, but exactly zero: muted or not a real signal.
+        XCTAssertEqual(AudioAnalysis.emptyReason(AudioAnalysis.summarize(noise(5, level: 0)), heldSeconds: 5.2), .microphone)
+        // A quiet room, recorded in full: the microphone is fine, nobody spoke.
+        let room = AudioAnalysis.summarize(noise(5, level: 0.001))
+        XCTAssertFalse(AudioAnalysis.hasSpeech(room))
+        XCTAssertEqual(AudioAnalysis.emptyReason(room, heldSeconds: 5.2), .noSpeech)
+        // A brief press says nothing, whatever was captured.
+        XCTAssertEqual(AudioAnalysis.emptyReason(AudioAnalysis.summarize([]), heldSeconds: 0.5), .slip)
+        XCTAssertEqual(AudioAnalysis.emptyReason(room, heldSeconds: 0.4), .slip)
+    }
+
     func testEndsQuietly() {
         XCTAssertTrue(AudioAnalysis.endsQuietly(silence(0.5) + tone(2) + silence(0.5)))
         XCTAssertFalse(AudioAnalysis.endsQuietly(silence(0.5) + tone(2)), "still talking at release")

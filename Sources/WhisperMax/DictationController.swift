@@ -27,6 +27,13 @@ final class DictationController {
     private var activity: NSObjectProtocol?
 
     var onStateChange: (() -> Void)?
+    /// Test hooks (--dictation-test): take the text instead of pasting and remembering it, and
+    /// make the microphone's next starts deliver no audio.
+    var deliverForTesting: ((String) -> Void)?
+    var stalledMicrophoneStartsForTesting: Int {
+        get { recorder.stalledStartsForTesting }
+        set { recorder.stalledStartsForTesting = newValue }
+    }
 
     /// One recording, plus the text of any pieces already transcribed while it was still going.
     private final class Session {
@@ -158,13 +165,16 @@ final class DictationController {
         startSoundPlayed = false
         let session = Session()
         self.session = session
-        let device = AudioDevices.deviceToUse(preferredUID: settings.inputDeviceUID)
-        recorder.start(deviceID: device) { [weak self] error in
+        let preferredUID = settings.inputDeviceUID
+        recorder.start(device: { AudioDevices.deviceToUse(preferredUID: preferredUID) }) { [weak self] error in
+            // An error means the microphone would not start, or went quiet and restarting it did
+            // not help. Stop now and say so, rather than let the user talk to a dead microphone.
             guard let self, let error, self.session === session else { return }
             NSLog("WhisperMax: microphone failed: \(error)")
             self.machine.reset()
             self.cancelRecording()
-            self.overlay.show(.message("Couldn't start the microphone"))
+            Sounds.error()
+            self.overlay.show(.message(Self.microphoneFailedMessage))
         }
 
         // Show the pill the moment the key goes down, for hold and double tap alike. A combo such as
@@ -228,6 +238,7 @@ final class DictationController {
         pendingTranscriptions += 1
         overlay.show(.transcribing)
         let releasedAt = Date()
+        let held = releasedAt.timeIntervalSince(session.started)
 
         // People often let go of the key on their last syllable, so keep recording 0.15 s more,
         // unless they had already stopped talking: then there is nothing more to catch.
@@ -249,12 +260,19 @@ final class DictationController {
                         self.overlay.show(.message("Apple Speech isn't available"))
                         return
                     }
-                    guard AudioAnalysis.hasSpeech(summary) else { await live.cancel(); return }
+                    guard AudioAnalysis.hasSpeech(summary) else {
+                        await live.cancel()
+                        self.explainEmptyRecording(summary, held: held)
+                        return
+                    }
                     let raw = (try? await live.finish()) ?? ""
-                    self.deliver(TextCleanup.clean(raw), summary: summary, releasedAt: releasedAt)
+                    self.deliver(TextCleanup.clean(raw), summary: summary, releasedAt: releasedAt, held: held)
                     return
                 }
-                guard AudioAnalysis.hasSpeech(summary) else { return }
+                guard AudioAnalysis.hasSpeech(summary) else {
+                    self.explainEmptyRecording(summary, held: held)
+                    return
+                }
                 var parts = session.partialTexts
                 if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(remainder)) {
                     do {
@@ -265,13 +283,37 @@ final class DictationController {
                         return
                     }
                 }
-                self.deliver(TextCleanup.clean(TextCleanup.join(parts)), summary: summary, releasedAt: releasedAt)
+                self.deliver(TextCleanup.clean(TextCleanup.join(parts)), summary: summary, releasedAt: releasedAt, held: held)
             }
         }
     }
 
-    private func deliver(_ text: String, summary: AudioAnalysis.Summary, releasedAt: Date) {
-        guard !TextCleanup.isLikelyHallucination(text, speechSeconds: summary.speechSeconds) else { return }
+    static let microphoneFailedMessage = "Microphone didn't work. Try again."
+
+    /// A dictation that ends with nothing typed always says why, unless it was a slip of the finger.
+    private func explainEmptyRecording(_ summary: AudioAnalysis.Summary, held: TimeInterval) {
+        switch AudioAnalysis.emptyReason(summary, heldSeconds: held) {
+        case .slip:
+            break
+        case .microphone:
+            NSLog("WhisperMax: nothing typed: the microphone gave \(String(format: "%.1f", summary.duration))s of audio in \(String(format: "%.1f", held))s, loudest \(summary.peakRMS)")
+            overlay.show(.message(Self.microphoneFailedMessage))
+        case .noSpeech:
+            NSLog("WhisperMax: nothing typed: no speech in \(String(format: "%.1f", summary.duration))s of audio, loudest \(summary.peakRMS)")
+            overlay.show(.message("Didn't hear anything"))
+        }
+    }
+
+    private func deliver(_ text: String, summary: AudioAnalysis.Summary, releasedAt: Date, held: TimeInterval) {
+        guard !TextCleanup.isLikelyHallucination(text, speechSeconds: summary.speechSeconds) else {
+            NSLog("WhisperMax: nothing typed: the speech model found no words in \(String(format: "%.1f", summary.duration))s of audio")
+            if held >= 0.7 { overlay.show(.message("Didn't catch that")) }
+            return
+        }
+        if let deliverForTesting {
+            deliverForTesting(text)
+            return
+        }
         let output = settings.addTrailingSpace ? text + " " : text
         let outcome = TextInserter.insert(output)
         let latency = Date().timeIntervalSince(releasedAt)
@@ -348,8 +390,10 @@ final class DictationController {
         let vocabulary = settings.vocabulary
         enqueue {
             guard !session.cancelled, AudioAnalysis.hasSpeech(AudioAnalysis.summarize(piece)) else { return }
-            if let text = try? await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary) {
-                session.partialTexts.append(text)
+            do {
+                session.partialTexts.append(try await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary))
+            } catch {
+                NSLog("WhisperMax: transcribing part of a long dictation failed: \(error)")
             }
         }
     }

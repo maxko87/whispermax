@@ -211,6 +211,8 @@ final class Updater: ObservableObject {
 enum Sounds {
     static func start() { play("Tink", volume: 0.22) }
     static func stop() { play("Pop", volume: 0.18) }
+    /// The microphone gave up while the user may be looking elsewhere.
+    static func error() { play("Basso", volume: 0.2) }
 
     private static func play(_ name: String, volume: Float) {
         guard AppSettings.shared.playSounds, let sound = NSSound(named: NSSound.Name(name))?.copy() as? NSSound else { return }
