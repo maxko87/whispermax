@@ -16,6 +16,8 @@ final class DictationController {
     private(set) var isRecording = false
     private(set) var pendingTranscriptions = 0
     private var chain: Task<Void, Never>?
+    /// Transcriptions waiting in or running on `chain`.
+    private var queuedJobs = 0
     private var soundWork: DispatchWorkItem?
     /// Whether this recording's start sound has played (the stop sound only plays if it did).
     private var startSoundPlayed = false
@@ -186,8 +188,13 @@ final class DictationController {
                 MainActor.assumeIsolated { self?.feedLiveSession(session) }
             }
         } else {
+            if transcriber.engine == .parakeet { transcriber.warmUp() }
             chunkTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.transcribeFinishedPieces() }
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.transcribeFinishedPieces()
+                    if self.transcriber.engine == .parakeet, self.queuedJobs == 0 { self.transcriber.warmUp() }
+                }
             }
         }
     }
@@ -349,9 +356,11 @@ final class DictationController {
     /// Runs transcriptions one at a time, in the order they were recorded.
     private func enqueue(_ work: @escaping @MainActor () async -> Void) {
         let previous = chain
+        queuedJobs += 1
         chain = Task(priority: .userInitiated) { @MainActor in
             await previous?.value
             await work()
+            self.queuedJobs -= 1
         }
     }
 

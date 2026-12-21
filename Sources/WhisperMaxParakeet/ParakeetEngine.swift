@@ -30,6 +30,24 @@ public final class ParakeetEngine: @unchecked Sendable {
     public let variant: Variant
     private let manager: AsrManager
     private let decoderLayers: Int
+    private let serial = Serial()
+
+    /// Runs calls strictly one after another. AsrManager is an actor, but an actor lets a second
+    /// call start while the first is waiting on the model, and a warm-up pass must never interleave
+    /// with a real transcription.
+    private actor Serial {
+        private var tail: Task<Void, Never>?
+
+        func run<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+            let previous = tail
+            let task = Task { () async throws -> T in
+                await previous?.value
+                return try await work()
+            }
+            tail = Task { _ = try? await task.value }
+            return try await task.value
+        }
+    }
 
     private init(variant: Variant, manager: AsrManager, decoderLayers: Int) {
         self.variant = variant
@@ -69,9 +87,19 @@ public final class ParakeetEngine: @unchecked Sendable {
         // The model needs at least 0.3 s; pad very short clips with silence.
         let minimum = 8_000
         let audio = samples.count >= minimum ? samples : samples + [Float](repeating: 0, count: minimum - samples.count)
-        var state = TdtDecoderState.make(decoderLayers: decoderLayers)
-        let result = try await manager.transcribe(audio, decoderState: &state)
-        return result.text
+        let manager = manager
+        let layers = decoderLayers
+        return try await serial.run {
+            var state = TdtDecoderState.make(decoderLayers: layers)
+            return try await manager.transcribe(audio, decoderState: &state).text
+        }
+    }
+
+    /// A throwaway pass over half a second of silence (about 0.05 s of work). The Neural Engine
+    /// runs a pass about 0.08 s slower when it has been idle for even a few seconds, so dictation
+    /// calls this when the key goes down and every second while recording.
+    public func warmUp() async {
+        _ = try? await transcribe([Float](repeating: 0, count: 8_000))
     }
 
     public static func delete(_ variant: Variant, base: URL) {

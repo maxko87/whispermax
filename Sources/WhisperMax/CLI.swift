@@ -8,7 +8,7 @@ import WhisperMaxParakeet
 /// as live dictation, and prints timings. Used to benchmark models.
 ///
 ///   WhisperMax --transcribe a.wav b.m4a [--model <id>] [--encoder ane|gpu] [--vocab "Acme, Kubernetes"]
-///              [--runs 3] [--gap 30] [--live eager|long]
+///              [--runs 3] [--gap 30] [--live eager|long [--keep-warm]]
 ///
 /// --model takes a Whisper id or parakeet-tdt-0.6b-v2 / parakeet-tdt-0.6b-v3. --runs repeats each
 /// file and reports the median. --gap waits that many seconds before each file, to see how much
@@ -28,6 +28,9 @@ enum CLI {
         }
         dispatchMain()
     }
+
+    /// Set for Parakeet: the keep-warm pass dictation runs while recording (--live with --keep-warm).
+    nonisolated(unsafe) private static var warmUp: (() async -> Void)?
 
     private static func value(_ flag: String) -> String? {
         let args = CommandLine.arguments
@@ -50,6 +53,7 @@ enum CLI {
                 if pct % 10 == 0 { print("  \(pct)%") }
             }
             print(String(format: "Loaded %@ in %.1fs", modelID, Date().timeIntervalSince(loadStart)))
+            warmUp = { await engine.warmUp() }
             try await timeFiles(files) { samples in (try await engine.transcribe(samples), nil) }
             return
         }
@@ -136,6 +140,8 @@ enum CLI {
             var chain: Task<[String], Error> = Task { [] }
             let start = Date()
             var nextCheck = 1.0
+            let keepWarm = CommandLine.arguments.contains("--keep-warm") ? warmUp : nil
+            if let keepWarm { chain = Task { await keepWarm(); return [] } }
             while true {
                 let elapsed = Date().timeIntervalSince(start)
                 let available = min(samples.count, Int(elapsed * Double(rate)))
@@ -153,6 +159,9 @@ enum CLI {
                             if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(piece)) { parts.append(try await transcribe(piece)) }
                             return parts
                         }
+                    } else if let keepWarm {
+                        let previous = chain
+                        chain = Task { let parts = try await previous.value; await keepWarm(); return parts }
                     }
                 }
                 try await Task.sleep(nanoseconds: 20_000_000)

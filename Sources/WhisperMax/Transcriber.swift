@@ -242,6 +242,20 @@ final class Transcriber: ObservableObject {
         refreshDownloaded()
     }
 
+    private var warming = false
+
+    /// Keeps the Neural Engine awake while the user talks, so the final pass at release runs at
+    /// full speed. Only for Parakeet, where a pass is cheap; a Whisper pass takes a second and
+    /// would hold up the real transcription.
+    func warmUp() {
+        guard let parakeet, !warming else { return }
+        warming = true
+        Task {
+            await parakeet.warmUp()
+            self.warming = false
+        }
+    }
+
     func transcribe(_ samples: [Float], language: String?, vocabulary: String) async throws -> String {
         if let parakeet {
             // Parakeet picks the language itself and has no prompt, so the vocabulary list doesn't apply.
