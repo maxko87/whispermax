@@ -1,0 +1,38 @@
+{
+  "whispercpp-large-v3-turbo": {
+    "note": "whisper.cpp 1.9.6 (Homebrew, /opt/homebrew/bin/whisper-cli) with Whisper Large v3 Turbo at full precision (models/whispercpp/ggml-large-v3-turbo.bin, 1.62 GB, from huggingface.co/ggerganov/whisper.cpp). Runs on the GPU through Metal with 4 CPU threads, and uses the tool's default beam search of 5. The language is forced from the clip's language code (-l en, -l ru). Timestamps are left on while decoding and removed from the captured text by the transcript pattern, which only keeps the text after each [start --> end] stamp. Do not add -nt: without timestamps whisper.cpp moves on a fixed 30 seconds at a time and drops words at each 30 second border of a longer clip. The tool prints its log and its timings to standard error and in milliseconds, so the command merges both streams and awk adds one line, \"whisper.cpp seconds: X to transcribe, Y to load the model\", where X is the tool's total time minus its model load time. The very first run on a Mac also compiles the GPU code, about 8 seconds, once.",
+    "command": "/opt/homebrew/bin/whisper-cli -m models/whispercpp/ggml-large-v3-turbo.bin -l {language} -f {audio} 2>&1 | awk '{print} $1 == \"whisper_print_timings:\" && $3 == \"time\" {ms[$2] = $5} END {if (\"total\" in ms) printf \"whisper.cpp seconds: %.3f to transcribe, %.3f to load the model\\n\", (ms[\"total\"] - ms[\"load\"]) / 1000, ms[\"load\"] / 1000}'",
+    "transcript_regex": "^(?:\\[[0-9:.]+ --> [0-9:.]+\\][ \\t]*|main: processing .*)(.*)$",
+    "seconds_regex": "^whisper\\.cpp seconds: ([0-9.]+) to transcribe",
+    "timeout": 300
+  },
+  "whispercpp-small": {
+    "note": "whisper.cpp 1.9.6 with the multilingual Whisper Small model (models/whispercpp/ggml-small.bin, 488 MB). Same command, patterns and caveats as whispercpp-large-v3-turbo.",
+    "command": "/opt/homebrew/bin/whisper-cli -m models/whispercpp/ggml-small.bin -l {language} -f {audio} 2>&1 | awk '{print} $1 == \"whisper_print_timings:\" && $3 == \"time\" {ms[$2] = $5} END {if (\"total\" in ms) printf \"whisper.cpp seconds: %.3f to transcribe, %.3f to load the model\\n\", (ms[\"total\"] - ms[\"load\"]) / 1000, ms[\"load\"] / 1000}'",
+    "transcript_regex": "^(?:\\[[0-9:.]+ --> [0-9:.]+\\][ \\t]*|main: processing .*)(.*)$",
+    "seconds_regex": "^whisper\\.cpp seconds: ([0-9.]+) to transcribe",
+    "timeout": 300
+  },
+  "whisperkit-large-v3-turbo": {
+    "note": "WhisperKit 1.2.0 command line tool (Homebrew, /opt/homebrew/bin/whisperkit-cli) with Whisper Large v3 Turbo at full precision (openai_whisper-large-v3-v20240930_turbo, 1.64 GB, from huggingface.co/argmaxinc/whisperkit-coreml, kept in models/whisperkit together with the tokenizer files, so the tool downloads nothing). Runs on the Neural Engine. The first run of a model compiles it for the Neural Engine: 9 minutes for this model on an M1 Max, so run the command by hand once before benchmarking. The compiled copy is kept in system caches (part of it in ~/Library/Caches/whisperkit-cli, in a folder named after the macOS build), so expect the wait again after a system update. Argmax does not list this build for M1 chips; it loads and runs on an M1 Max anyway. The language is forced from the clip's language code and timestamps are off; WhisperKit cuts long recordings at pauses itself, so nothing is lost. --concurrent-worker-count 1 keeps the pieces of a long clip from running at the same time, which made the Neural Engine time out. --verbose is there because only then the text comes after a line \"Transcription of <file>:\"; without it the tool prints the bare text, and error messages also land in standard output, even with exit code 0. --report writes a JSON file with exact timings into a temporary folder; grep prints two of them: fullPipeline (seconds to transcribe, used as the engine's time) and modelLoading.",
+    "command": "d=$(mktemp -d); /opt/homebrew/bin/whisperkit-cli transcribe --model-path models/whisperkit/models/argmaxinc/whisperkit-coreml/openai_whisper-large-v3-v20240930_turbo --download-tokenizer-path models/whisperkit --audio-path {audio} --language {language} --use-prefill-prompt --without-timestamps --skip-special-tokens --concurrent-worker-count 1 --verbose --report --report-path \"$d\"; s=$?; grep -h -o -E '\"(fullPipeline|modelLoading)\" : [0-9.]+' \"$d\"/*.json; rm -rf \"$d\"; exit $s",
+    "transcript_regex": "^Transcription of .*: \\n\\n(.*)$",
+    "seconds_regex": "\"fullPipeline\" : ([0-9.]+)",
+    "timeout": 600
+  },
+  "whisperkit-large-v3-turbo-632mb": {
+    "note": "WhisperKit 1.2.0 command line tool with the compressed 632 MB build of Whisper Large v3 Turbo. Uses the copy the WhisperMax app already downloaded (the same files as the whispermax-whisper-turbo engine), so it needs that model downloaded in the app. Its first run took 14 minutes to compile. Same command, patterns and caveats as whisperkit-large-v3-turbo.",
+    "command": "d=$(mktemp -d); /opt/homebrew/bin/whisperkit-cli transcribe --model-path \"$HOME/Library/Application Support/WhisperMax/models/argmaxinc/whisperkit-coreml/openai_whisper-large-v3-v20240930_turbo_632MB\" --download-tokenizer-path models/whisperkit --audio-path {audio} --language {language} --use-prefill-prompt --without-timestamps --skip-special-tokens --concurrent-worker-count 1 --verbose --report --report-path \"$d\"; s=$?; grep -h -o -E '\"(fullPipeline|modelLoading)\" : [0-9.]+' \"$d\"/*.json; rm -rf \"$d\"; exit $s",
+    "transcript_regex": "^Transcription of .*: \\n\\n(.*)$",
+    "seconds_regex": "\"fullPipeline\" : ([0-9.]+)",
+    "timeout": 600
+  },
+  "apple-speechanalyzer": {
+    "note": "Apple's SpeechAnalyzer transcriber built into macOS 26, through yap 1.2.2 (Homebrew, /opt/homebrew/bin/yap). The recording is processed as a file, faster than real time, by a system service that uses the Neural Engine; the model comes with macOS. yap wants a full locale, so the command says en-US and only English clips are run; Russian (ru-RU) is not offered by this transcriber. The tool prints the bare text and nothing about its own speed, so only the stopwatch time exists, and it takes one file per run.",
+    "command": "/opt/homebrew/bin/yap transcribe --locale en-US --txt {audio}",
+    "languages": [
+      "en"
+    ],
+    "timeout": 300
+  }
+}
