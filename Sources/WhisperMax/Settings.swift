@@ -211,6 +211,8 @@ final class AppSettings: ObservableObject {
     /// "" = automatic (default mic, but the built-in mic when the default is Bluetooth).
     @Published var inputDeviceUID: String { didSet { d.set(inputDeviceUID, forKey: "inputDeviceUID") } }
     @Published var pasteLastShortcut: Bool { didSet { d.set(pasteLastShortcut, forKey: "pasteLastShortcut") } }
+    /// Anonymous install and daily-use counts (see `Telemetry`).
+    @Published var shareUsageStats: Bool { didSet { d.set(shareUsageStats, forKey: "shareUsageStats") } }
     @Published var launchAtLogin: Bool {
         didSet {
             d.set(launchAtLogin, forKey: "launchAtLogin")
@@ -228,6 +230,7 @@ final class AppSettings: ObservableObject {
             "playSounds": true,
             "inputDeviceUID": "",
             "pasteLastShortcut": true,
+            "shareUsageStats": true,
             "launchAtLogin": true,
         ])
         hotkey = HotkeyChoice(rawValue: d.string(forKey: "hotkey") ?? "") ?? .fn
@@ -238,6 +241,7 @@ final class AppSettings: ObservableObject {
         playSounds = d.bool(forKey: "playSounds")
         inputDeviceUID = d.string(forKey: "inputDeviceUID") ?? ""
         pasteLastShortcut = d.bool(forKey: "pasteLastShortcut")
+        shareUsageStats = d.bool(forKey: "shareUsageStats")
         launchAtLogin = d.bool(forKey: "launchAtLogin")
     }
 

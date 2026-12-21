@@ -77,8 +77,10 @@ Both scripts need Xcode signed in to the developer account (Xcode, Settings, Acc
    commit `docs/version.json`, and push to main. Running apps see the new `version.json` within a
    day and show "Get WhisperMax x.y". The download button always points at the latest release.
 3. `./scripts/build-appstore.sh` (App Store). In App Store Connect, add a new macOS version, pick
-   the processed build, and submit it for review. The App Privacy answer is "Data Not Collected"
-   and the privacy policy is https://whispermax.app/privacy.
+   the processed build, and submit it for review. App Privacy (because of the anonymous usage
+   counts): Identifiers, Device ID; Usage Data, Product Interaction; Diagnostics, Other Diagnostic
+   Data; each used for Analytics, not linked to the user, not used for tracking. The privacy
+   policy is https://whispermax.app/privacy.
 
 Apps from version 1.0.4 and earlier check `maxkolysh.com/downloads/whispermax/version.json`
 instead, which stays in place and points here.

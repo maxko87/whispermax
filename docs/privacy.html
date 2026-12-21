@@ -19,7 +19,7 @@
 
     <section class="wm-section">
       <h2>The short version</h2>
-      <p>WhisperMax does not collect, store on a server, sell or share any data about you. Your voice is turned into text on your Mac and never leaves it. There are no accounts, no analytics and no ads.</p>
+      <p>WhisperMax never collects your voice, your text or anything you type. Your voice is turned into text on your Mac and never leaves it. There are no accounts and no ads, and nothing is sold or shared. The only thing it sends about how it's used is an anonymous daily count, described below, which you can turn off in Settings.</p>
     </section>
 
     <section class="wm-section">
@@ -37,6 +37,7 @@
       <ul class="wm-faq">
         <li><strong>Speech models.</strong> When you choose a Whisper or Parakeet model, WhisperMax downloads it once from Hugging Face (huggingface.co). If you choose Apple Speech, macOS downloads Apple's speech files from Apple. Like any download, those services see your IP address. Nothing you say is sent to them.</li>
         <li><strong>Update check (website version only).</strong> Once a day WhisperMax reads a small file from whispermax.app to see if a newer version is out. It sends no information about you.</li>
+        <li><strong>Anonymous usage counts.</strong> So we can count installs and daily users, WhisperMax sends a small message to PostHog (posthog.com), an analytics service: once the first time you open it, and once on each day you dictate. It contains a random ID created on your Mac, the app and macOS versions, your Mac's chip, the speech model and language you picked, and whether it's the App Store or website version. It never contains audio, text, your vocabulary list or anything you type, and it isn't linked to your name, email or Apple ID. IP addresses and locations aren't stored. Turn it off anytime in Settings with "Share anonymous usage stats".</li>
       </ul>
     </section>
 

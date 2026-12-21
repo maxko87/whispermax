@@ -40,6 +40,10 @@ enum CLI {
 
     private static func main() async throws {
 #if DEBUG
+        if CommandLine.arguments.contains("--telemetry-test") {
+            try await telemetryTest()
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--simulate-switch"), i + 3 < CommandLine.arguments.count {
             let a = CommandLine.arguments
             try await simulateSwitch(from: a[i + 1], to: a[i + 2], audio: URL(fileURLWithPath: a[i + 3]))
@@ -230,6 +234,17 @@ enum CLI {
     }
 
 #if DEBUG
+    /// Sends one "test" usage event the way the app does and reports whether PostHog took it.
+    @MainActor
+    private static func telemetryTest() async throws {
+        guard Telemetry.hasKey else { print("No PostHog key set in Telemetry.swift yet."); return }
+        Telemetry.shared.allowInDebug = true
+        var done = false
+        Telemetry.shared.send("test", extra: ["source": "cli"]) { done = true }
+        for _ in 0..<100 where !done { try await Task.sleep(nanoseconds: 100_000_000) }
+        print(done ? "PostHog accepted the test event." : "Not sent; see the log line above.")
+    }
+
     /// Runs the background model switch existing users get after an update, on the models on disk,
     /// without reading or writing the app's settings and without deleting anything. Prints each
     /// change of state, transcribes `audio` whenever a model is ready, and stops once switched.

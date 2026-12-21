@@ -61,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }.store(in: &bag)
 
         let firstLaunch = !UserDefaults.standard.bool(forKey: "hasLaunched")
+        Telemetry.shared.launched(newInstall: firstLaunch)
         if firstLaunch {
             UserDefaults.standard.set(true, forKey: "hasLaunched")
             LoginItem.set(settings.launchAtLogin)

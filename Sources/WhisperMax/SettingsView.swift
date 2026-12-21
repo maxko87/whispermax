@@ -176,6 +176,12 @@ struct SettingsView: View {
                 Toggle("⌃⌘V pastes the last dictation", isOn: $settings.pasteLastShortcut)
             }
             Toggle("Open at login", isOn: $settings.launchAtLogin)
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Share anonymous usage stats", isOn: $settings.shareUsageStats)
+                Text("Once a day you dictate: a random ID, the app and macOS versions, your chip, model and language, so we can count installs and daily users. Never audio, text or your vocabulary.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 

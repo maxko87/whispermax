@@ -277,6 +277,7 @@ final class DictationController {
         let latency = Date().timeIntervalSince(releasedAt)
         let model: String? = if case .ready(let id) = transcriber.state { id } else { nil }
         history.add(text, audioSeconds: summary.duration, latency: latency, model: model)
+        Telemetry.shared.dictated()
         NSLog("WhisperMax: \(String(format: "%.1f", summary.duration))s of audio, pasted \(String(format: "%.2f", latency))s after release")
         if outcome == .copiedOnly {
             overlay.show(.message("Copied. Press ⌘V to paste"))

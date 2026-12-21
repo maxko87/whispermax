@@ -1,7 +1,8 @@
 import AppKit
 
 // Headless mode for testing the speech pipeline: WhisperMax --transcribe file.wav [--model id]
-if CommandLine.arguments.contains("--transcribe") || CommandLine.arguments.contains("--simulate-switch") {
+if CommandLine.arguments.contains("--transcribe") || CommandLine.arguments.contains("--simulate-switch")
+    || CommandLine.arguments.contains("--telemetry-test") {
     CLI.run()
 }
 if CommandLine.arguments.contains("--selftest-keys") {
