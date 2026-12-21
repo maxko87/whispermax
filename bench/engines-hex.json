@@ -1,0 +1,78 @@
+{
+  "hex-parakeet-unified": {
+    "note": "Hex 3.9.1 (github.com/anomalyco/hex) the way a user gets it out of the box: its default English model, Parakeet Unified English, followed by its default text clean-up (\"Clean up what I say\"). Run with: python3 run_engine.py hex-parakeet-unified --engines engines-hex.json. The app's window is never opened: tools/hex_transcribe.py starts the app's own helper service without a window, exactly as the app's `hex transcribe` command does, and then runs the clean-up with the app's `hex dev cleanup-eval` command. Needs Hex installed in /Applications and, in data/hex-profile/models/, the speech model, the small speech detector and the clean-up model (the script refuses to download anything; the commands that fetch them are under \"Setting up (once)\" at the top of tools/hex_transcribe.py). The time taken from the output is the wait for the text, clean-up included, without starting the helper or loading the model. Add --runs 3 to let the script repeat each file and report its median time.",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_unified_en --language en --cleanup {audio}",
+    "batch_command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_unified_en --language en --cleanup {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "hex-parakeet-unified-raw": {
+    "note": "Hex with the same model but without the clean-up: the text exactly as the speech model wrote it, which is also what `hex transcribe` prints (checked to be identical on short and long clips).",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_unified_en --language en {audio}",
+    "batch_command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_unified_en --language en {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "hex-parakeet-unified-cli": {
+    "note": "Hex's own command with nothing around it: `hex transcribe FILE`. It prints only the text (no clean-up, no timing), takes one file per command, and starts its helper and loads the model every time, so the stopwatch time here is mostly start-up (about a second) and does not compare with rows timed by the engine. Kept as a cross-check of the two entries above. The last part of the command turns the command's \"nothing was said\" exit code (4) into an empty answer instead of a failure.",
+    "command": "HEX_APPLICATION_SUPPORT_DIR=\"$PWD/data/hex-profile\" nice -n 10 /Applications/Hex.app/Contents/MacOS/hex transcribe {audio} --model parakeet_unified_en --language en || [ $? -eq 4 ]",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "hex-parakeet-v2": {
+    "note": "Hex with Parakeet v2 (English) and the default clean-up. Hex model id: parakeet_v2.",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_v2 --language en --cleanup {audio}",
+    "batch_command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_v2 --language en --cleanup {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "hex-parakeet-v2-raw": {
+    "note": "Hex with Parakeet v2, text as the speech model wrote it.",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_v2 --language en {audio}",
+    "batch_command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_v2 --language en {audios}",
+    "batch_start": "^{name}\\t[0-9.]+s audio\\t",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "hex-parakeet-v3": {
+    "note": "Hex with Parakeet v3 (25 European languages) and the default clean-up. Hex model id: parakeet_v3. The clip's language is passed along; like the app, the clean-up only runs on English, so other languages come out as the speech model wrote them. No batch command here, because a batch command cannot be given each clip's language.",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_v3 --language {language} --cleanup {audio}",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk"],
+    "timeout": 300
+  },
+  "hex-parakeet-v3-raw": {
+    "note": "Hex with Parakeet v3, text as the speech model wrote it, in any of its 25 languages.",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model parakeet_v3 --language {language} {audio}",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk"],
+    "timeout": 300
+  },
+  "hex-whisper-turbo": {
+    "note": "Hex with Whisper large-v3-turbo and the default clean-up. Hex model id: whisper_large_v3_turbo. The clip's language is passed along; the clean-up only runs on English.",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model whisper_large_v3_turbo --language {language} --cleanup {audio}",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  },
+  "hex-whisper-turbo-raw": {
+    "note": "Hex with Whisper large-v3-turbo, text as the speech model wrote it.",
+    "command": "nice -n 10 python3 -I tools/hex_transcribe.py --model whisper_large_v3_turbo --language {language} {audio}",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  }
+}
