@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dictation speed benchmark: six free Mac apps | WhisperMax</title>
+  <meta name="description" content="How long six free, open-source dictation apps for Mac take to turn speech into text, measured on the same recordings on the same Mac.">
+  <link rel="canonical" href="https://whispermax.app/benchmark">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://whispermax.app/benchmark">
+  <meta property="og:title" content="Dictation speed benchmark: six free Mac apps">
+  <meta property="og:description" content="How long six free, open-source dictation apps for Mac take to turn speech into text, measured on the same recordings on the same Mac.">
+  <meta property="og:image" content="https://whispermax.app/icon.png">
+  <meta name="twitter:card" content="summary">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+.bm-top { display: flex; align-items: center; gap: 10px; margin-bottom: 28px; }
+.bm-top a { display: inline-flex; align-items: center; gap: 10px; color: var(--wm-ink); text-decoration: none; font-weight: 650; font-size: 17px; }
+.bm-top img { width: 32px; height: 32px; }
+.bm-top .bm-get { margin-left: auto; font-size: 14px; font-weight: 600; color: #fff; background: var(--wm-accent); padding: 7px 14px; border-radius: 9px; }
+.bm-page h1 { font-size: 38px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; margin: 0 0 12px; }
+.bm-lede { font-size: 19px; margin: 0 0 14px; }
+.bm-meta { font-size: 13px; color: var(--wm-muted); margin: 0 0 18px; }
+.bm-own-note { font-size: 14px; color: var(--wm-muted); border-left: 3px solid var(--wm-line); padding: 2px 0 2px 14px; margin: 0 0 8px; }
+.bm-page .wm-section { padding-top: 40px; }
+.bm-sub { color: var(--wm-muted); font-size: 15px; margin: -8px 0 16px; }
+.bm-tabs { display: inline-flex; gap: 2px; padding: 3px; background: #f4f3fa; border-radius: 10px; margin: 0 0 18px; }
+.bm-tabs button { font: inherit; font-size: 13px; font-weight: 600; color: var(--wm-muted); background: none; border: 0; border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+.bm-tabs button[aria-pressed="true"] { background: #fff; color: var(--wm-ink); box-shadow: 0 1px 2px rgba(22, 21, 43, 0.14); }
+.bm-chart { display: grid; gap: 14px; margin: 0 0 14px; }
+.bm-chart[hidden] { display: none; }
+.bm-row { display: grid; grid-template-columns: 216px 1fr; gap: 14px; align-items: center; border-radius: 8px; outline-offset: 4px; }
+.bm-name { text-align: right; line-height: 1.25; }
+.bm-name strong { display: block; font-size: 15px; font-weight: 600; }
+.bm-name span { display: block; font-size: 12px; color: var(--wm-muted); }
+.bm-track { display: flex; align-items: center; gap: 9px; border-left: 1px solid var(--wm-line); padding: 6px 0; min-width: 0; }
+.bm-bar { height: 18px; min-width: 2px; border-radius: 0 4px 4px 0; background: #b4b2c5; flex: none; }
+.bm-value { font-size: 14px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bm-ours .bm-bar { background: var(--wm-accent); }
+.bm-ours .bm-name strong, .bm-ours .bm-value { font-weight: 700; }
+.bm-row:hover .bm-bar, .bm-row:focus-visible .bm-bar { filter: brightness(0.9); }
+.bm-caption { color: var(--wm-muted); font-size: 13.5px; margin: 0 0 14px; }
+.bm-table-wrap { overflow-x: auto; margin: 0 0 12px; background: linear-gradient(to right, #fff 30%, rgba(255,255,255,0)) left center, linear-gradient(to left, #fff 30%, rgba(255,255,255,0)) right center, radial-gradient(farthest-side at 0 50%, rgba(22,21,43,0.16), rgba(22,21,43,0)) left center, radial-gradient(farthest-side at 100% 50%, rgba(22,21,43,0.16), rgba(22,21,43,0)) right center; background-repeat: no-repeat; background-size: 36px 100%, 36px 100%, 12px 100%, 12px 100%; background-attachment: local, local, scroll, scroll; }
+.bm-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.bm-table th, .bm-table td { text-align: left; padding: 9px 22px 9px 0; border-bottom: 1px solid var(--wm-line); vertical-align: top; }
+.bm-table th:last-child, .bm-table td:last-child { padding-right: 0; }
+.bm-table th { font-size: 12.5px; font-weight: 600; color: var(--wm-muted); white-space: nowrap; }
+.bm-table td.bm-num, .bm-table th.bm-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bm-table tr.bm-ours td { font-weight: 600; }
+.bm-table td small { display: block; color: var(--wm-muted); font-weight: 400; }
+.bm-list { padding-left: 20px; display: grid; gap: 8px; font-size: 15px; }
+.bm-method { display: grid; gap: 12px; font-size: 15px; margin: 0; }
+.bm-method div { display: grid; grid-template-columns: 150px 1fr; gap: 16px; }
+.bm-method dt { font-weight: 600; }
+.bm-method dd { margin: 0; color: var(--wm-muted); }
+.bm-code { background: #15142a; color: #e9e7ff; border-radius: 10px; padding: 14px 16px; margin: 0 0 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13.5px; line-height: 1.75; overflow-x: auto; }
+.bm-tip { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; position: fixed; z-index: 10; pointer-events: none; max-width: 280px; background: #16152b; color: #fff; font-size: 12.5px; line-height: 1.4; padding: 8px 10px; border-radius: 8px; box-shadow: 0 6px 18px rgba(22, 21, 43, 0.25); }
+.bm-tip b { display: block; font-size: 14px; }
+@media (max-width: 600px) {
+  .bm-page h1 { font-size: 30px; }
+  .bm-row { grid-template-columns: 1fr; gap: 2px; }
+  .bm-name { text-align: left; }
+  .bm-name strong, .bm-name span { display: inline; }
+  .bm-name span { margin-left: 6px; }
+  .bm-method div { grid-template-columns: 1fr; gap: 2px; }
+  .bm-table { font-size: 12.5px; }
+  .bm-table th, .bm-table td { padding-right: 8px; }
+  .bm-table a { white-space: nowrap; }
+  .bm-table th, .bm-table th.bm-num { white-space: normal; vertical-align: bottom; }
+  .bm-table td small { white-space: normal; }
+  .bm-table th:first-child, .bm-table td:first-child { position: sticky; left: 0; background: #fff; }
+}
+</style>
+</head>
+<body>
+  <main class="wm-page bm-page">
+    <div class="bm-top">
+      <a href="/"><img src="/icon.png" alt="" width="32" height="32">WhisperMax</a>
+      <a class="bm-get" href="/">Get the app</a>
+    </div>
+
+    <h1>How fast is free Mac dictation?</h1>
+    <p class="bm-lede">How long six free, open-source dictation apps for Mac take to turn speech into text, measured on the same recordings on the same Mac.</p>
+    <p class="bm-meta">MacBook Pro, Apple M1 Max, 32 GB · macOS 26.7.3 · December 21, 2026 · median of 10 rounds · <a href="#method">method</a> · <a href="https://github.com/maxko87/whispermax/tree/main/bench" target="_blank" rel="noopener">scripts and raw numbers</a></p>
+    <p class="bm-own-note">We make WhisperMax, one of the six apps. So that you do not have to take our word for it, the recordings are public, the scripts are in the repository, and every number on this page can be traced to a raw result.</p>
+
+    <section class="wm-section">
+      <h2>Wait after you stop talking</h2>
+      <p class="bm-sub">Time until the text is ready, in milliseconds. Lower is better.</p>
+      <div class="bm-tabs" role="group" aria-label="Length of the dictation"><button type="button" data-show="5" aria-pressed="false">5 s</button><button type="button" data-show="10" aria-pressed="true">10 s</button><button type="button" data-show="20" aria-pressed="false">20 s</button><button type="button" data-show="30" aria-pressed="false">30 s</button><button type="button" data-show="60" aria-pressed="false">1 min</button></div>
+      <div class="bm-chart" data-length="5" role="group" aria-label="Wait after a dictation of about 5 seconds, by app" hidden>
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 85 ms" data-tip="Middle of 10 rounds; the fastest round took 84 ms. Average of three recordings of 4.6 to 5.7 seconds. Parakeet v2."><div class="bm-name"><strong>WhisperMax</strong><span>1.0.8 · Parakeet v2</span></div><div class="bm-track"><div class="bm-bar" style="width:62.18%"></div><span class="bm-value">85 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 91 ms" data-tip="Middle of 10 rounds; the fastest round took 82 ms. Average of three recordings of 4.6 to 5.7 seconds. Parakeet Unified."><div class="bm-name"><strong>Handy</strong><span>0.10.3 · Parakeet Unified</span></div><div class="bm-track"><div class="bm-bar" style="width:66.20%"></div><span class="bm-value">91 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 94 ms" data-tip="Middle of 10 rounds; the fastest round took 92 ms. Average of three recordings of 4.6 to 5.7 seconds. Parakeet v3."><div class="bm-name"><strong>MacParakeet</strong><span>0.8.10 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:68.27%"></div><span class="bm-value">94 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 97 ms" data-tip="Middle of 10 rounds; the fastest round took 94 ms. Average of three recordings of 4.6 to 5.7 seconds. Parakeet v3."><div class="bm-name"><strong>FluidVoice</strong><span>1.6.15 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:70.94%"></div><span class="bm-value">97 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 106 ms" data-tip="Middle of 10 rounds; the fastest round took 103 ms. Average of three recordings of 4.6 to 5.7 seconds. Ribbon 1."><div class="bm-name"><strong>OpenWhispr</strong><span>1.12.7 · Ribbon 1</span></div><div class="bm-track"><div class="bm-bar" style="width:77.63%"></div><span class="bm-value">106 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 107 ms" data-tip="Middle of 10 rounds; the fastest round took 105 ms. Average of three recordings of 4.6 to 5.7 seconds. Parakeet Unified + clean-up."><div class="bm-name"><strong>Hex</strong><span>3.9.1 · Parakeet Unified + clean-up</span></div><div class="bm-track"><div class="bm-bar" style="width:78.00%"></div><span class="bm-value">107 ms</span></div></div>
+</div>
+<div class="bm-chart" data-length="10" role="group" aria-label="Wait after a dictation of about 10 seconds, by app">
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 103 ms" data-tip="Middle of 10 rounds; the fastest round took 100 ms. Average of three recordings of 10.6 to 12.1 seconds. Parakeet v2."><div class="bm-name"><strong>WhisperMax</strong><span>1.0.8 · Parakeet v2</span></div><div class="bm-track"><div class="bm-bar" style="width:47.99%"></div><span class="bm-value">103 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 114 ms" data-tip="Middle of 10 rounds; the fastest round took 112 ms. Average of three recordings of 10.6 to 12.1 seconds. Parakeet v3."><div class="bm-name"><strong>FluidVoice</strong><span>1.6.15 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:53.27%"></div><span class="bm-value">114 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 125 ms" data-tip="Middle of 10 rounds; the fastest round took 121 ms. Average of three recordings of 10.6 to 12.1 seconds. Ribbon 1."><div class="bm-name"><strong>OpenWhispr</strong><span>1.12.7 · Ribbon 1</span></div><div class="bm-track"><div class="bm-bar" style="width:58.00%"></div><span class="bm-value">125 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 126 ms" data-tip="Middle of 10 rounds; the fastest round took 118 ms. Average of three recordings of 10.6 to 12.1 seconds. Parakeet v3."><div class="bm-name"><strong>MacParakeet</strong><span>0.8.10 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:58.46%"></div><span class="bm-value">126 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 142 ms" data-tip="Middle of 10 rounds; the fastest round took 135 ms. Average of three recordings of 10.6 to 12.1 seconds. Parakeet Unified."><div class="bm-name"><strong>Handy</strong><span>0.10.3 · Parakeet Unified</span></div><div class="bm-track"><div class="bm-bar" style="width:66.06%"></div><span class="bm-value">142 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 168 ms" data-tip="Middle of 10 rounds; the fastest round took 166 ms. Average of three recordings of 10.6 to 12.1 seconds. Parakeet Unified + clean-up."><div class="bm-name"><strong>Hex</strong><span>3.9.1 · Parakeet Unified + clean-up</span></div><div class="bm-track"><div class="bm-bar" style="width:78.00%"></div><span class="bm-value">168 ms</span></div></div>
+</div>
+<div class="bm-chart" data-length="20" role="group" aria-label="Wait after a dictation of about 20 seconds, by app" hidden>
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 139 ms" data-tip="Middle of 10 rounds; the fastest round took 133 ms. Average of three recordings of 20.8 to 23.4 seconds. Parakeet v2."><div class="bm-name"><strong>WhisperMax</strong><span>1.0.8 · Parakeet v2</span></div><div class="bm-track"><div class="bm-bar" style="width:37.20%"></div><span class="bm-value">139 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 205 ms" data-tip="Middle of 10 rounds; the fastest round took 198 ms. Average of three recordings of 20.8 to 23.4 seconds. Parakeet v3."><div class="bm-name"><strong>MacParakeet</strong><span>0.8.10 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:54.82%"></div><span class="bm-value">205 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 206 ms" data-tip="Middle of 10 rounds; the fastest round took 202 ms. Average of three recordings of 20.8 to 23.4 seconds. Parakeet v3."><div class="bm-name"><strong>FluidVoice</strong><span>1.6.15 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:55.04%"></div><span class="bm-value">206 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 226 ms" data-tip="Middle of 10 rounds; the fastest round took 219 ms. Average of three recordings of 20.8 to 23.4 seconds. Ribbon 1."><div class="bm-name"><strong>OpenWhispr</strong><span>1.12.7 · Ribbon 1</span></div><div class="bm-track"><div class="bm-bar" style="width:60.34%"></div><span class="bm-value">226 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 253 ms" data-tip="Middle of 10 rounds; the fastest round took 234 ms. Average of three recordings of 20.8 to 23.4 seconds. Parakeet Unified."><div class="bm-name"><strong>Handy</strong><span>0.10.3 · Parakeet Unified</span></div><div class="bm-track"><div class="bm-bar" style="width:67.50%"></div><span class="bm-value">253 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 292 ms" data-tip="Middle of 10 rounds; the fastest round took 284 ms. Average of three recordings of 20.8 to 23.4 seconds. Parakeet Unified + clean-up."><div class="bm-name"><strong>Hex</strong><span>3.9.1 · Parakeet Unified + clean-up</span></div><div class="bm-track"><div class="bm-bar" style="width:78.00%"></div><span class="bm-value">292 ms</span></div></div>
+</div>
+<div class="bm-chart" data-length="30" role="group" aria-label="Wait after a dictation of about 30 seconds, by app" hidden>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 261 ms" data-tip="Middle of 10 rounds; the fastest round took 255 ms. Average of three recordings of 26.7 to 29.9 seconds. Parakeet v3."><div class="bm-name"><strong>MacParakeet</strong><span>0.8.10 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:55.42%"></div><span class="bm-value">261 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 263 ms" data-tip="Middle of 10 rounds; the fastest round took 254 ms. Average of three recordings of 26.7 to 29.9 seconds. Parakeet v3."><div class="bm-name"><strong>FluidVoice</strong><span>1.6.15 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:55.70%"></div><span class="bm-value">263 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 286 ms" data-tip="Middle of 10 rounds; the fastest round took 278 ms. Average of three recordings of 26.7 to 29.9 seconds. Ribbon 1."><div class="bm-name"><strong>OpenWhispr</strong><span>1.12.7 · Ribbon 1</span></div><div class="bm-track"><div class="bm-bar" style="width:60.65%"></div><span class="bm-value">286 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 310 ms" data-tip="Middle of 10 rounds; the fastest round took 290 ms. Average of three recordings of 26.7 to 29.9 seconds. Parakeet Unified."><div class="bm-name"><strong>Handy</strong><span>0.10.3 · Parakeet Unified</span></div><div class="bm-track"><div class="bm-bar" style="width:65.81%"></div><span class="bm-value">310 ms</span></div></div>
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 348 ms" data-tip="Middle of 10 rounds; the fastest round took 336 ms. Average of three recordings of 26.7 to 29.9 seconds. Parakeet v2."><div class="bm-name"><strong>WhisperMax</strong><span>1.0.8 · Parakeet v2</span></div><div class="bm-track"><div class="bm-bar" style="width:73.83%"></div><span class="bm-value">348 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 368 ms" data-tip="Middle of 10 rounds; the fastest round took 359 ms. Average of three recordings of 26.7 to 29.9 seconds. Parakeet Unified + clean-up."><div class="bm-name"><strong>Hex</strong><span>3.9.1 · Parakeet Unified + clean-up</span></div><div class="bm-track"><div class="bm-bar" style="width:78.00%"></div><span class="bm-value">368 ms</span></div></div>
+</div>
+<div class="bm-chart" data-length="60" role="group" aria-label="Wait after a dictation of about 1 minute, by app" hidden>
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 367 ms" data-tip="Middle of 10 rounds; the fastest round took 353 ms. Average of three recordings of 50.8 to 59.5 seconds. Parakeet v2."><div class="bm-name"><strong>WhisperMax</strong><span>1.0.8 · Parakeet v2</span></div><div class="bm-track"><div class="bm-bar" style="width:37.35%"></div><span class="bm-value">367 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 385 ms" data-tip="Middle of 10 rounds; the fastest round took 370 ms. Average of three recordings of 50.8 to 59.5 seconds. Parakeet v3."><div class="bm-name"><strong>MacParakeet</strong><span>0.8.10 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:39.19%"></div><span class="bm-value">385 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 570 ms" data-tip="Middle of 10 rounds; the fastest round took 553 ms. Average of three recordings of 50.8 to 59.5 seconds. Parakeet v3."><div class="bm-name"><strong>FluidVoice</strong><span>1.6.15 · Parakeet v3</span></div><div class="bm-track"><div class="bm-bar" style="width:58.00%"></div><span class="bm-value">570 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 619 ms" data-tip="Middle of 10 rounds; the fastest round took 601 ms. Average of three recordings of 50.8 to 59.5 seconds. Ribbon 1."><div class="bm-name"><strong>OpenWhispr</strong><span>1.12.7 · Ribbon 1</span></div><div class="bm-track"><div class="bm-bar" style="width:63.02%"></div><span class="bm-value">619 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 662 ms" data-tip="Middle of 10 rounds; the fastest round took 615 ms. Average of three recordings of 50.8 to 59.5 seconds. Parakeet Unified."><div class="bm-name"><strong>Handy</strong><span>0.10.3 · Parakeet Unified</span></div><div class="bm-track"><div class="bm-bar" style="width:67.36%"></div><span class="bm-value">662 ms</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 766 ms" data-tip="Middle of 10 rounds; the fastest round took 755 ms. Average of three recordings of 50.8 to 59.5 seconds. Parakeet Unified + clean-up."><div class="bm-name"><strong>Hex</strong><span>3.9.1 · Parakeet Unified + clean-up</span></div><div class="bm-track"><div class="bm-bar" style="width:78.00%"></div><span class="bm-value">766 ms</span></div></div>
+</div>
+      <p class="bm-caption">From the end of a finished recording to its text, speech model already loaded, each app with its default model. Pick a dictation length above. A thousand milliseconds is one second.</p>
+      <p>After a 10-second dictation, all six apps have the text ready in 103 ms to 168 ms. WhisperMax is the fastest at 103 ms; the gap between first and last is 64 ms, less than a blink.</p>
+      <p>The apps spread out on long dictations. After a minute of speech the wait runs from 367 ms (WhisperMax) to 766 ms (Hex). WhisperMax is not the fastest at every length: at 30 seconds it is fifth of six (348 ms, against 261 ms for MacParakeet).</p>
+    </section>
+
+    <section class="wm-section">
+      <h2>Download size</h2>
+      <p class="bm-sub">Size of the installer, in megabytes. Lower is better.</p>
+      <div class="bm-chart" role="group" aria-label="Installer download size by app">
+<div class="bm-row bm-ours" tabindex="0" data-value="WhisperMax: 3.5 MB" data-tip="Installer download. On disk the app takes 6.7 MB and its speech model (Parakeet v2) 464 MB."><div class="bm-name"><strong>WhisperMax</strong><span>1.0.8</span></div><div class="bm-track"><div class="bm-bar" style="width:0.73%"></div><span class="bm-value">3.5 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Handy: 15 MB" data-tip="Installer download. On disk the app takes 34 MB and its speech model (Parakeet Unified) 731 MB."><div class="bm-name"><strong>Handy</strong><span>0.10.3</span></div><div class="bm-track"><div class="bm-bar" style="width:3.21%"></div><span class="bm-value">15 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="Hex: 50 MB" data-tip="Installer download. On disk the app takes 123 MB and its speech model (Parakeet Unified + clean-up) 802 MB."><div class="bm-name"><strong>Hex</strong><span>3.9.1</span></div><div class="bm-track"><div class="bm-bar" style="width:10.39%"></div><span class="bm-value">50 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="FluidVoice: 83 MB" data-tip="Installer download. On disk the app takes 219 MB and its speech model (Parakeet v3) 483 MB."><div class="bm-name"><strong>FluidVoice</strong><span>1.6.15</span></div><div class="bm-track"><div class="bm-bar" style="width:17.23%"></div><span class="bm-value">83 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="MacParakeet: 181 MB" data-tip="Installer download. On disk the app takes 442 MB and its speech model (Parakeet v3) 483 MB."><div class="bm-name"><strong>MacParakeet</strong><span>0.8.10</span></div><div class="bm-track"><div class="bm-bar" style="width:37.79%"></div><span class="bm-value">181 MB</span></div></div>
+<div class="bm-row" tabindex="0" data-value="OpenWhispr: 374 MB" data-tip="Installer download. On disk the app takes 943 MB and its speech model (Ribbon 1) 636 MB."><div class="bm-name"><strong>OpenWhispr</strong><span>1.12.7</span></div><div class="bm-track"><div class="bm-bar" style="width:78.00%"></div><span class="bm-value">374 MB</span></div></div>
+      </div>
+      <p>WhisperMax is a 3.5 MB download. The next smallest is Handy at 15 MB, and the largest is 374 MB. Every app also fetches a speech model of 464 to 802 MB on first run.</p>
+      <div class="bm-table-wrap"><table class="bm-table">
+        <thead><tr><th>App</th><th class="bm-num">Download</th><th class="bm-num">App on disk</th><th class="bm-num">Speech model on disk</th><th>License</th></tr></thead>
+        <tbody><tr class="bm-ours"><td>WhisperMax <small>1.0.8</small></td><td class="bm-num">3.5 MB</td><td class="bm-num">6.7 MB</td><td class="bm-num">464 MB<small>Parakeet v2</small></td><td><a href="https://github.com/maxko87/whispermax" target="_blank" rel="noopener">MIT</a></td></tr><tr><td>Handy <small>0.10.3</small></td><td class="bm-num">15 MB</td><td class="bm-num">34 MB</td><td class="bm-num">731 MB<small>Parakeet Unified</small></td><td><a href="https://github.com/cjpais/Handy" target="_blank" rel="noopener">MIT</a></td></tr><tr><td>Hex <small>3.9.1</small></td><td class="bm-num">50 MB</td><td class="bm-num">123 MB</td><td class="bm-num">802 MB<small>Parakeet Unified + clean-up</small></td><td><a href="https://github.com/anomalyco/hex" target="_blank" rel="noopener">MIT</a></td></tr><tr><td>FluidVoice <small>1.6.15</small></td><td class="bm-num">83 MB</td><td class="bm-num">219 MB</td><td class="bm-num">483 MB<small>Parakeet v3</small></td><td><a href="https://github.com/altic-dev/FluidVoice" target="_blank" rel="noopener">GPL-3.0</a></td></tr><tr><td>MacParakeet <small>0.8.10</small></td><td class="bm-num">181 MB</td><td class="bm-num">442 MB</td><td class="bm-num">483 MB<small>Parakeet v3</small></td><td><a href="https://github.com/moona3k/macparakeet" target="_blank" rel="noopener">GPL-3.0</a></td></tr><tr><td>OpenWhispr <small>1.12.7</small></td><td class="bm-num">374 MB</td><td class="bm-num">943 MB</td><td class="bm-num">636 MB<small>Ribbon 1</small></td><td><a href="https://github.com/OpenWhispr/openwhispr" target="_blank" rel="noopener">MIT</a></td></tr></tbody>
+      </table></div>
+    </section>
+
+    <section class="wm-section">
+      <h2>Accuracy</h2>
+      <p>How many words each app gets wrong, on 110 English recordings. This depends on the speech model far more than on the app: two apps with the same model score almost the same. Lower is better.</p>
+      <div class="bm-table-wrap"><table class="bm-table">
+        <thead><tr><th>App</th><th class="bm-num">Words wrong, all recordings</th><th class="bm-num">Dictated messages only</th><th>Against WhisperMax</th></tr></thead>
+        <tbody><tr><td>Handy <small>Parakeet Unified</small></td><td class="bm-num">6.8%</td><td class="bm-num">5.0%</td><td>more accurate</td></tr><tr><td>MacParakeet <small>Parakeet v3</small></td><td class="bm-num">7.4%</td><td class="bm-num">6.7%</td><td>no real difference</td></tr><tr class="bm-ours"><td>WhisperMax <small>Parakeet v2</small></td><td class="bm-num">7.5%</td><td class="bm-num">6.1%</td><td>(the comparison point)</td></tr><tr><td>FluidVoice <small>Parakeet v3</small></td><td class="bm-num">7.9%</td><td class="bm-num">7.0%</td><td>no real difference</td></tr><tr><td>Hex <small>Parakeet Unified + clean-up</small></td><td class="bm-num">8.0%</td><td class="bm-num">6.7%</td><td>no real difference</td></tr><tr><td>OpenWhispr <small>Ribbon 1</small></td><td class="bm-num">12.8%*</td><td class="bm-num">6.0%</td><td>less accurate</td></tr></tbody>
+      </table></div>
+      <p class="bm-caption">* OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the 100 recordings it did transcribe it gets 7.7% wrong, the same as WhisperMax on those recordings (7.7%).</p>
+    </section>
+
+    <section class="wm-section">
+      <h2>All speed numbers</h2>
+      <p class="bm-sub">Wait by dictation length, and how many times faster than speech each app works over all fifteen recordings.</p>
+      <div class="bm-table-wrap"><table class="bm-table">
+        <thead><tr><th>App, as it comes</th><th class="bm-num">5 s</th><th class="bm-num">10 s</th><th class="bm-num">20 s</th><th class="bm-num">30 s</th><th class="bm-num">1 min</th><th class="bm-num">Speed</th></tr></thead>
+        <tbody><tr class="bm-ours"><td>WhisperMax <small>Parakeet v2</small></td><td class="bm-num">85 ms</td><td class="bm-num">103 ms</td><td class="bm-num">139 ms</td><td class="bm-num">348 ms</td><td class="bm-num">367 ms</td><td class="bm-num">116x</td></tr><tr><td>FluidVoice <small>Parakeet v3</small></td><td class="bm-num">97 ms</td><td class="bm-num">114 ms</td><td class="bm-num">206 ms</td><td class="bm-num">263 ms</td><td class="bm-num">570 ms</td><td class="bm-num">97x</td></tr><tr><td>OpenWhispr <small>Ribbon 1</small></td><td class="bm-num">106 ms</td><td class="bm-num">125 ms</td><td class="bm-num">226 ms</td><td class="bm-num">286 ms</td><td class="bm-num">619 ms</td><td class="bm-num">89x</td></tr><tr><td>MacParakeet <small>Parakeet v3</small></td><td class="bm-num">94 ms</td><td class="bm-num">126 ms</td><td class="bm-num">205 ms</td><td class="bm-num">261 ms</td><td class="bm-num">385 ms</td><td class="bm-num">113x</td></tr><tr><td>Handy <small>Parakeet Unified</small></td><td class="bm-num">91 ms</td><td class="bm-num">142 ms</td><td class="bm-num">253 ms</td><td class="bm-num">310 ms</td><td class="bm-num">662 ms</td><td class="bm-num">83x</td></tr><tr><td>Hex <small>Parakeet Unified + clean-up</small></td><td class="bm-num">107 ms</td><td class="bm-num">168 ms</td><td class="bm-num">292 ms</td><td class="bm-num">368 ms</td><td class="bm-num">766 ms</td><td class="bm-num">71x</td></tr></tbody>
+        <thead><tr><th>Other speech models</th><th class="bm-num">5 s</th><th class="bm-num">10 s</th><th class="bm-num">20 s</th><th class="bm-num">30 s</th><th class="bm-num">1 min</th><th class="bm-num">Speed</th></tr></thead>
+        <tbody><tr><td>WhisperMax <small>Parakeet v3</small></td><td class="bm-num">84 ms</td><td class="bm-num">108 ms</td><td class="bm-num">188 ms</td><td class="bm-num">241 ms</td><td class="bm-num">466 ms</td><td class="bm-num">112x</td></tr><tr><td>WhisperMax <small>Apple Speech, fed at speaking speed, one round</small></td><td class="bm-num">120 ms</td><td class="bm-num">150 ms</td><td class="bm-num">130 ms</td><td class="bm-num">273 ms</td><td class="bm-num">333 ms</td><td class="bm-num">n/a</td></tr><tr><td>Hex <small>Whisper Turbo + clean-up</small></td><td class="bm-num">714 ms</td><td class="bm-num">753 ms</td><td class="bm-num">803 ms</td><td class="bm-num">850 ms</td><td class="bm-num">2.00 s</td><td class="bm-num">24x</td></tr><tr><td>WhisperMax <small>Whisper Turbo</small></td><td class="bm-num">812 ms</td><td class="bm-num">1.02 s</td><td class="bm-num">1.27 s</td><td class="bm-num">1.41 s</td><td class="bm-num">3.24 s</td><td class="bm-num">16x</td></tr></tbody>
+      </table></div>
+      <p class="bm-caption">Whisper models are slower than Parakeet models in both apps that offer them. On our 20 Russian recordings Whisper Turbo got about 3% of words wrong and Parakeet v3 5.6%. Apple Speech, built into macOS, works while you talk, so little is left to do when you stop; it was the least accurate option in the accuracy test.</p>
+    </section>
+
+    <section class="wm-section" id="method">
+      <h2>How this was measured</h2>
+      <dl class="bm-method"><div><dt>Machine</dt><dd>MacBook Pro, Apple M1 Max, 32 GB, macOS 26.7.3, on mains power, December 21, 2026. One Mac only; a newer chip is faster for every app.</dd></div><div><dt>Apps</dt><dd>The version of each app that Homebrew installed on that day, which comes from the project&#x27;s own download, and WhisperMax&#x27;s newest release. Each app runs the speech model it picks or recommends on first run, with its default settings. Versions and models are in the tables.</dd></div><div><dt>Recordings</dt><dd>Fifteen public recordings of English speech: three each of about 5, 10, 20 and 30 seconds and one minute (4.6 to 5.7 s, 10.6 to 12.1 s, 20.8 to 23.4 s, 26.7 to 29.9 s, 50.8 to 59.5 s). The 10-second and longer ones are people dictating messages for apps such as Slack, Notion and Mail, some whispered or with fan noise. All are 16 kHz mono files, the same files for every app.</dd></div><div><dt>What the clock measures</dt><dd>From handing an app a finished recording to getting its text back, with the speech model already loaded, as it is while a dictation app sits in the menu bar. Loading the model and the first, slower recognition after loading are left out for every app.</dd></div><div><dt>Rounds</dt><dd>10 rounds. In each round every app gets all fifteen recordings, and the apps take turns in an order that shifts by one place per round, so that whatever else the Mac is doing falls on all of them. The number shown for a recording is the middle (median) of its 10 times, and the three recordings of a length are then averaged. Times barely moved between rounds; every single time is in the raw data. The Whisper models got 5 rounds and Apple Speech one, because they take longer.</dd></div><div><dt>How each app was run</dt><dd>Without its microphone, through the most direct route to its own speech engine: WhisperMax through its file mode; Handy through the hidden worker process the app uses itself (the text before Handy&#x27;s filler-word removal); Hex through its windowless helper, including its default clean-up step; MacParakeet through the command-line tool inside the app; FluidVoice and OpenWhispr through the local interface of the running app. For those last two the time includes the app reading the audio file, which their interface does not report separately. macOS slows FluidVoice about thirty-fold once it has idled in the background for a minute (App Nap); that does not happen while an app records, so it was switched off for FluidVoice during the run.</dd></div><div><dt>Accuracy</dt><dd>Word error rate on 110 English recordings (4,035 words) from five public sets: dictated messages, read books, read sentences, earnings calls and accented conversation. Text is normalized in the style of OpenAI&#x27;s Whisper evaluation, so punctuation and capital letters do not count. &quot;No real difference&quot; means a paired bootstrap over the recordings could not tell the app from WhisperMax.</dd></div></dl>
+    </section>
+
+    <section class="wm-section">
+      <h2>What this does not show</h2>
+      <ul class="bm-list"><li>This is not the whole trip from key press to pasted text. Starting the microphone, catching the last syllable and typing into the front app are not timed, and they differ between apps. No app&#x27;s microphone path was used.</li><li>Start-up time, memory use and battery use are not measured.</li><li>The recordings are transcribed one right after another, so every app&#x27;s speech engine stays warm. In real use the chip idles between dictations and the first moments of the next one are slower, for every app.</li><li>WhisperMax transcribes a long dictation in pieces while you are still talking, so its real wait after a long dictation is shorter than shown here. Other apps may do similar things. This benchmark gives every app the whole recording at once.</li><li>Hex cuts recordings longer than 30 seconds into pieces, and in the accuracy run it lost parts of three long ones.</li><li>OpenWhispr returned no text for the ten quietest accuracy recordings (it treats very quiet audio as silence), which is where its higher error rate comes from. A real microphone is louder than those recordings.</li><li>Fifteen recordings and one Mac. Differences of a few dozen milliseconds between apps are smaller than you can feel.</li></ul>
+    </section>
+
+    <section class="wm-section">
+      <h2>Run it yourself</h2>
+      <p>The scripts use only Python's standard library. From the <a href="https://github.com/maxko87/whispermax/tree/main/bench" target="_blank" rel="noopener">bench folder</a> of the repository:</p>
+      <pre class="bm-code">python3 tools/build_clips.py --fetch
+python3 tools/speed.py
+python3 tools/speed_report.py</pre>
+      <p class="wm-note">The <a href="https://github.com/maxko87/whispermax/blob/main/bench/RESULTS.md" target="_blank" rel="noopener">results write-up on GitHub</a> has the same tables, how to set up each app, and the raw numbers. Found a mistake, or think your app was measured unfairly? <a href="https://github.com/maxko87/whispermax/issues" target="_blank" rel="noopener">Open an issue</a>.</p>
+    </section>
+
+    <footer class="wm-footer">
+      <a href="/">WhisperMax</a>
+      <span aria-hidden="true">·</span>
+      <a href="/privacy">Privacy policy</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://github.com/maxko87/whispermax/issues" target="_blank" rel="noopener">Report a problem</a>
+    </footer>
+  </main>
+  <script>
+(function () {
+  var tabs = document.querySelectorAll('.bm-tabs button');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      tabs.forEach(function (other) { other.setAttribute('aria-pressed', other === tab ? 'true' : 'false'); });
+      document.querySelectorAll('[data-length]').forEach(function (panel) {
+        panel.hidden = panel.getAttribute('data-length') !== tab.getAttribute('data-show');
+      });
+    });
+  });
+  var tip = document.createElement('div');
+  tip.className = 'bm-tip';
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  function show(row, x, y) {
+    tip.textContent = '';
+    var value = document.createElement('b');
+    value.textContent = row.getAttribute('data-value');
+    tip.appendChild(value);
+    tip.appendChild(document.createTextNode(row.getAttribute('data-tip')));
+    tip.hidden = false;
+    var box = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(x + 14, window.innerWidth - box.width - 8)) + 'px';
+    tip.style.top = Math.max(8, Math.min(y + 16, window.innerHeight - box.height - 8)) + 'px';
+  }
+  document.querySelectorAll('.bm-row').forEach(function (row) {
+    row.addEventListener('pointermove', function (event) { show(row, event.clientX, event.clientY); });
+    row.addEventListener('pointerleave', function () { tip.hidden = true; });
+    row.addEventListener('focus', function () {
+      var box = row.getBoundingClientRect();
+      show(row, box.left + 190, box.top + 10);
+    });
+    row.addEventListener('blur', function () { tip.hidden = true; });
+  });
+})();
+</script>
+</body>
+</html>

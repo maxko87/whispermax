@@ -1,0 +1,105 @@
+{
+  "note": "The speed run: which recordings are timed and which command runs each app. Read by tools/speed.py and tools/speed_report.py. Each command gets the warm-up recording first, then the fifteen timed recordings, in one go, so the speech model is loaded once per command. Clip ids are from clips/manifest.jsonl.",
+  "warm_up": "ls-clean-8455-210777-0033",
+  "groups": {
+    "5": [
+      "ls-clean-5142-33396-0012",
+      "edacc-c02-b-0306",
+      "e22-4483912-224"
+    ],
+    "10": [
+      "dict-065-notion",
+      "dict-068-notion",
+      "dict-082-whatsapp"
+    ],
+    "20": [
+      "dict-024-linkedin",
+      "dict-078-notion-noise",
+      "dict-008-x-twitter"
+    ],
+    "30": [
+      "dict-012-linkedin",
+      "dict-130-chatgpt-noise",
+      "dict-070-notion-whisper"
+    ],
+    "60": [
+      "dict-154-mail",
+      "dict-029-slack",
+      "dict-088-claude-chat"
+    ]
+  },
+  "engines": {
+    "whispermax-parakeet-v2": {
+      "app": "WhisperMax",
+      "model": "Parakeet v2",
+      "as_shipped": true,
+      "command": "../.build/release/WhisperMax --transcribe {audios} --model parakeet-tdt-0.6b-v2",
+      "seconds_regex": "([0-9.]+)s to transcribe"
+    },
+    "whispermax-parakeet-v3": {
+      "app": "WhisperMax",
+      "model": "Parakeet v3",
+      "command": "../.build/release/WhisperMax --transcribe {audios} --model parakeet-tdt-0.6b-v3",
+      "seconds_regex": "([0-9.]+)s to transcribe"
+    },
+    "whispermax-whisper-turbo": {
+      "app": "WhisperMax",
+      "model": "Whisper Turbo",
+      "command": "../.build/release/WhisperMax --transcribe {audios} --model openai_whisper-large-v3-v20240930_turbo_632MB",
+      "seconds_regex": "([0-9.]+)s to transcribe",
+      "rounds": 5
+    },
+    "whispermax-apple-speech": {
+      "app": "WhisperMax",
+      "model": "Apple Speech",
+      "streamed": true,
+      "rounds": 1,
+      "command": "../.build/release/WhisperMax --transcribe --apple {audios}",
+      "seconds_regex": "final text ([0-9.]+)s after audio ended"
+    },
+    "handy-parakeet-unified": {
+      "app": "Handy",
+      "model": "Parakeet Unified",
+      "as_shipped": true,
+      "command": "python3 tools/handy_worker.py --model parakeet-unified-en-0.6b --language en {audios}",
+      "seconds_regex": "([0-9.]+)s to transcribe"
+    },
+    "hex-parakeet-unified": {
+      "app": "Hex",
+      "model": "Parakeet Unified + clean-up",
+      "as_shipped": true,
+      "command": "python3 -I tools/hex_transcribe.py --model parakeet_unified_en --language en --cleanup {audios}",
+      "seconds_regex": "([0-9.]+)s to transcribe"
+    },
+    "hex-whisper-turbo": {
+      "app": "Hex",
+      "model": "Whisper Turbo + clean-up",
+      "command": "python3 -I tools/hex_transcribe.py --model whisper_large_v3_turbo --language en --cleanup {audios}",
+      "seconds_regex": "([0-9.]+)s to transcribe",
+      "rounds": 5
+    },
+    "macparakeet-parakeet-v3": {
+      "app": "MacParakeet",
+      "model": "Parakeet v3",
+      "as_shipped": true,
+      "command": "python3 tools/macparakeet_cli.py --model v3 --mode raw {audios}",
+      "seconds_regex": "([0-9.]+)s to transcribe"
+    },
+    "fluidvoice-parakeet-v3": {
+      "app": "FluidVoice",
+      "model": "Parakeet v3",
+      "as_shipped": true,
+      "includes_file_reading": true,
+      "command": "python3 -I tools/fluidvoice_api.py {audios}",
+      "seconds_regex": "([0-9.]+)s to transcribe"
+    },
+    "openwhispr-ribbon-1": {
+      "app": "OpenWhispr",
+      "model": "Ribbon 1",
+      "as_shipped": true,
+      "includes_file_reading": true,
+      "command": "python3 -I tools/openwhispr_api.py --model openwhispr-ribbon-1 {audios}",
+      "seconds_regex": "([0-9.]+)s to transcribe"
+    }
+  }
+}

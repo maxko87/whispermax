@@ -1,0 +1,469 @@
+{
+ "language": "en",
+ "clips": 110,
+ "reference_words": 4035,
+ "baseline": "whispermax-parakeet-v2",
+ "clips_per_source": {
+  "dictation": 30,
+  "librispeech": 20,
+  "fleurs": 20,
+  "earnings22": 25,
+  "edacc": 15
+ },
+ "engines": {
+  "handy-worker-parakeet-unified": {
+   "wer": 6.765799256505576,
+   "interval": [
+    5.364972917204024,
+    8.408969567538708
+   ],
+   "by_source": {
+    "dictation": 4.975347377857463,
+    "librispeech": 3.125,
+    "fleurs": 3.9215686274509802,
+    "earnings22": 11.452991452991453,
+    "edacc": 16.70886075949367
+   },
+   "difference": -0.6939281288723667,
+   "difference_interval": [
+    -1.3662637940094582,
+    -0.0466526708654067
+   ],
+   "verdict": "better"
+  },
+  "whispercpp-large-v3-turbo": {
+   "wer": 7.162329615861214,
+   "interval": [
+    5.6733963710707895,
+    8.938120702826586
+   ],
+   "by_source": {
+    "dictation": 4.840878529807261,
+    "librispeech": 3.3653846153846154,
+    "fleurs": 4.411764705882353,
+    "earnings22": 11.794871794871796,
+    "edacc": 20.253164556962027
+   },
+   "difference": -0.2973977695167287,
+   "difference_interval": [
+    -1.5066964285714288,
+    0.858480749219563
+   ],
+   "verdict": "no clear difference"
+  },
+  "whisperkit-large-v3-turbo": {
+   "wer": 7.211895910780669,
+   "interval": [
+    5.71501143002286,
+    8.998589562764456
+   ],
+   "by_source": {
+    "dictation": 5.423576871358136,
+    "librispeech": 3.605769230769231,
+    "fleurs": 4.6568627450980395,
+    "earnings22": 10.76923076923077,
+    "edacc": 18.481012658227847
+   },
+   "difference": -0.24783147459727406,
+   "difference_interval": [
+    -1.331967213114754,
+    0.8864007464427335
+   ],
+   "verdict": "no clear difference"
+  },
+  "macparakeet-parakeet-v2": {
+   "wer": 7.335811648079306,
+   "interval": [
+    5.949547834364588,
+    8.900268227261643
+   ],
+   "by_source": {
+    "dictation": 6.051098162259077,
+    "librispeech": 2.8846153846153846,
+    "fleurs": 5.147058823529412,
+    "earnings22": 12.136752136752136,
+    "edacc": 14.430379746835444
+   },
+   "difference": -0.12391573729863659,
+   "difference_interval": [
+    -0.4531722054380669,
+    0.2002503128911135
+   ],
+   "verdict": "no clear difference"
+  },
+  "macparakeet-parakeet-v3-clean": {
+   "wer": 7.434944237918216,
+   "interval": [
+    6.126173096976017,
+    8.846722523410547
+   ],
+   "by_source": {
+    "dictation": 6.723442402510085,
+    "librispeech": 3.605769230769231,
+    "fleurs": 4.411764705882353,
+    "earnings22": 10.598290598290598,
+    "edacc": 13.924050632911392
+   },
+   "difference": -0.024783147459727317,
+   "difference_interval": [
+    -0.9598603839441529,
+    0.8025343189017953
+   ],
+   "verdict": "no clear difference"
+  },
+  "macparakeet-parakeet-v3": {
+   "wer": 7.434944237918216,
+   "interval": [
+    6.126173096976017,
+    8.846722523410547
+   ],
+   "by_source": {
+    "dictation": 6.723442402510085,
+    "librispeech": 3.605769230769231,
+    "fleurs": 4.411764705882353,
+    "earnings22": 10.598290598290598,
+    "edacc": 13.924050632911392
+   },
+   "difference": -0.024783147459727317,
+   "difference_interval": [
+    -0.9598603839441529,
+    0.8025343189017953
+   ],
+   "verdict": "no clear difference"
+  },
+  "whispermax-parakeet-v2": {
+   "wer": 7.459727385377943,
+   "interval": [
+    6.056338028169014,
+    9.007981755986316
+   ],
+   "by_source": {
+    "dictation": 6.051098162259077,
+    "librispeech": 2.8846153846153846,
+    "fleurs": 5.147058823529412,
+    "earnings22": 12.307692307692308,
+    "edacc": 15.443037974683545
+   }
+  },
+  "hex-parakeet-unified-raw": {
+   "wer": 7.633209417596035,
+   "interval": [
+    5.467128027681661,
+    10.583296509058771
+   ],
+   "by_source": {
+    "dictation": 6.544150605109817,
+    "librispeech": 3.125,
+    "fleurs": 3.9215686274509802,
+    "earnings22": 11.452991452991453,
+    "edacc": 16.70886075949367
+   },
+   "difference": 0.1734820322180921,
+   "difference_interval": [
+    -1.5466531440162266,
+    3.0922431865828095
+   ],
+   "verdict": "no clear difference"
+  },
+  "whispermax-parakeet-v3": {
+   "wer": 7.633209417596035,
+   "interval": [
+    6.28808189129905,
+    9.122006841505131
+   ],
+   "by_source": {
+    "dictation": 6.409681757059615,
+    "librispeech": 3.605769230769231,
+    "fleurs": 4.411764705882353,
+    "earnings22": 11.794871794871796,
+    "edacc": 15.949367088607595
+   },
+   "difference": 0.1734820322180921,
+   "difference_interval": [
+    -0.5725190839694658,
+    0.9079653322327701
+   ],
+   "verdict": "no clear difference"
+  },
+  "whisperkit-large-v3-turbo-632mb": {
+   "wer": 7.732342007434944,
+   "interval": [
+    6.326630701324179,
+    9.427527405602923
+   ],
+   "by_source": {
+    "dictation": 6.32003585835948,
+    "librispeech": 3.605769230769231,
+    "fleurs": 4.411764705882353,
+    "earnings22": 11.11111111111111,
+    "edacc": 18.481012658227847
+   },
+   "difference": 0.2726146220570014,
+   "difference_interval": [
+    -0.8407919717927852,
+    1.4412886816447639
+   ],
+   "verdict": "no clear difference"
+  },
+  "whispermax-whisper-turbo": {
+   "wer": 7.732342007434944,
+   "interval": [
+    6.326630701324179,
+    9.427527405602923
+   ],
+   "by_source": {
+    "dictation": 6.32003585835948,
+    "librispeech": 3.605769230769231,
+    "fleurs": 4.411764705882353,
+    "earnings22": 11.11111111111111,
+    "edacc": 18.481012658227847
+   },
+   "difference": 0.2726146220570014,
+   "difference_interval": [
+    -0.8407919717927852,
+    1.4412886816447639
+   ],
+   "verdict": "no clear difference"
+  },
+  "fluidvoice-parakeet-v3": {
+   "wer": 7.856257744733581,
+   "interval": [
+    6.543321299638989,
+    9.335996005991014
+   ],
+   "by_source": {
+    "dictation": 7.037203047960555,
+    "librispeech": 3.3653846153846154,
+    "fleurs": 4.901960784313726,
+    "earnings22": 11.965811965811966,
+    "edacc": 14.177215189873417
+   },
+   "difference": 0.39653035935563796,
+   "difference_interval": [
+    -0.5307855626326967,
+    1.1902185674096515
+   ],
+   "verdict": "no clear difference"
+  },
+  "hex-parakeet-unified": {
+   "wer": 8.029739776951672,
+   "interval": [
+    5.8201058201058204,
+    10.993605509099853
+   ],
+   "by_source": {
+    "dictation": 6.723442402510085,
+    "librispeech": 3.125,
+    "fleurs": 3.9215686274509802,
+    "earnings22": 12.136752136752136,
+    "edacc": 18.734177215189874
+   },
+   "difference": 0.5700123915737292,
+   "difference_interval": [
+    -1.1990407673860908,
+    3.544776119402985
+   ],
+   "verdict": "no clear difference"
+  },
+  "hex-parakeet-v2-raw": {
+   "wer": 8.25278810408922,
+   "interval": [
+    6.13619356447992,
+    11.118913857677903
+   ],
+   "by_source": {
+    "dictation": 7.440609592111161,
+    "librispeech": 2.8846153846153846,
+    "fleurs": 5.147058823529412,
+    "earnings22": 12.307692307692308,
+    "edacc": 15.69620253164557
+   },
+   "difference": 0.7930607187112768,
+   "difference_interval": [
+    -0.8559550012227932,
+    3.610636740668455
+   ],
+   "verdict": "no clear difference"
+  },
+  "hex-parakeet-v2": {
+   "wer": 8.327137546468402,
+   "interval": [
+    6.215192693250167,
+    11.275820170109355
+   ],
+   "by_source": {
+    "dictation": 7.30614074406096,
+    "librispeech": 2.8846153846153846,
+    "fleurs": 5.147058823529412,
+    "earnings22": 12.136752136752136,
+    "edacc": 17.468354430379748
+   },
+   "difference": 0.8674101610904588,
+   "difference_interval": [
+    -0.7892848600813203,
+    3.73758494511239
+   ],
+   "verdict": "no clear difference"
+  },
+  "hex-parakeet-v3-raw": {
+   "wer": 8.52540272614622,
+   "interval": [
+    6.434945984030061,
+    11.436505932845241
+   ],
+   "by_source": {
+    "dictation": 8.292245629762439,
+    "librispeech": 3.3653846153846154,
+    "fleurs": 5.392156862745098,
+    "earnings22": 11.452991452991453,
+    "edacc": 14.177215189873417
+   },
+   "difference": 1.0656753407682773,
+   "difference_interval": [
+    -0.7639231148348937,
+    3.847947761194029
+   ],
+   "verdict": "no clear difference"
+  },
+  "whispercpp-small": {
+   "wer": 8.946716232961586,
+   "interval": [
+    7.278983589200635,
+    10.92989289191821
+   ],
+   "by_source": {
+    "dictation": 7.082025997310623,
+    "librispeech": 4.8076923076923075,
+    "fleurs": 6.617647058823529,
+    "earnings22": 12.307692307692308,
+    "edacc": 21.265822784810126
+   },
+   "difference": 1.4869888475836435,
+   "difference_interval": [
+    0.3045685279187822,
+    2.6378896882494
+   ],
+   "verdict": "worse"
+  },
+  "hex-parakeet-v3": {
+   "wer": 9.244114002478314,
+   "interval": [
+    7.023575638506876,
+    12.269628881595557
+   ],
+   "by_source": {
+    "dictation": 8.42671447781264,
+    "librispeech": 3.3653846153846154,
+    "fleurs": 5.392156862745098,
+    "earnings22": 12.991452991452991,
+    "edacc": 18.481012658227847
+   },
+   "difference": 1.7843866171003713,
+   "difference_interval": [
+    0.050238633509168906,
+    4.637047827142511
+   ],
+   "verdict": "worse"
+  },
+  "hex-whisper-turbo-raw": {
+   "wer": 9.615861214374226,
+   "interval": [
+    6.542056074766355,
+    13.541147132169575
+   ],
+   "by_source": {
+    "dictation": 9.861048857014792,
+    "librispeech": 3.3653846153846154,
+    "fleurs": 4.166666666666667,
+    "earnings22": 11.452991452991453,
+    "edacc": 17.72151898734177
+   },
+   "difference": 2.156133828996283,
+   "difference_interval": [
+    -0.773133607151486,
+    6.0144927536231885
+   ],
+   "verdict": "no clear difference"
+  },
+  "hex-whisper-turbo": {
+   "wer": 9.863692688971499,
+   "interval": [
+    6.750285062713797,
+    13.81727725011307
+   ],
+   "by_source": {
+    "dictation": 9.950694755714926,
+    "librispeech": 3.3653846153846154,
+    "fleurs": 4.166666666666667,
+    "earnings22": 11.794871794871796,
+    "edacc": 19.240506329113924
+   },
+   "difference": 2.403965303593556,
+   "difference_interval": [
+    -0.5533596837944659,
+    6.197478991596638
+   ],
+   "verdict": "no clear difference"
+  },
+  "apple-speechanalyzer": {
+   "wer": 9.987608426270135,
+   "interval": [
+    8.640120210368144,
+    11.39240506329114
+   ],
+   "by_source": {
+    "dictation": 9.905871806364859,
+    "librispeech": 3.125,
+    "fleurs": 5.392156862745098,
+    "earnings22": 14.52991452991453,
+    "edacc": 15.69620253164557
+   },
+   "difference": 2.5278810408921926,
+   "difference_interval": [
+    1.2677106636838174,
+    3.729216152019002
+   ],
+   "verdict": "worse"
+  },
+  "whispermax-apple-speech": {
+   "wer": 10.086741016109046,
+   "interval": [
+    8.742791234140714,
+    11.470813153199082
+   ],
+   "by_source": {
+    "dictation": 9.905871806364859,
+    "librispeech": 3.125,
+    "fleurs": 5.392156862745098,
+    "earnings22": 15.042735042735043,
+    "edacc": 15.949367088607595
+   },
+   "difference": 2.6270136307311036,
+   "difference_interval": [
+    1.4447071184659848,
+    3.8123971475589675
+   ],
+   "verdict": "worse"
+  },
+  "openwhispr-ribbon-1": {
+   "wer": 12.812887236679058,
+   "interval": [
+    9.383306751727805,
+    17.335517335517334
+   ],
+   "by_source": {
+    "dictation": 6.006275212909009,
+    "librispeech": 2.8846153846153846,
+    "fleurs": 57.59803921568628,
+    "earnings22": 12.478632478632479,
+    "edacc": 15.949367088607595
+   },
+   "difference": 5.353159851301116,
+   "difference_interval": [
+    2.1839359378791556,
+    9.551605200318388
+   ],
+   "verdict": "worse"
+  }
+ }
+}

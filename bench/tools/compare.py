@@ -60,6 +60,7 @@ def main():
     parser.add_argument("--results-dir", default=os.path.join(BENCH, "results", "v1"))
     parser.add_argument("--manifest", default=os.path.join(BENCH, "clips", "manifest.jsonl"))
     parser.add_argument("--draws", type=int, default=2000)
+    parser.add_argument("--json", metavar="FILE", help="also write the numbers to this file")
     args = parser.parse_args()
 
     skip = set()
@@ -114,16 +115,26 @@ def main():
         print("not complete, left out:", ", ".join(partial))
     print(f"{'engine':38s} {'WER':>6s} {'95% interval':>13s} " + " ".join(f"{s[:10]:>10s}" for s in by_source)
           + f"  {'difference to baseline, points':>30s}")
+    summary = {"language": args.language, "clips": len(ids), "reference_words": words, "baseline": args.baseline,
+               "clips_per_source": {source: len(subset) for source, subset in by_source.items()}, "engines": {}}
     for engine in sorted(engines, key=lambda e: wer(e, ids)):
         low, high = interval([wer(engine, draw) for draw in draws])
+        summary["engines"][engine] = {"wer": wer(engine, ids), "interval": [low, high],
+                                      "by_source": {source: wer(engine, subset) for source, subset in by_source.items()}}
         row = (f"{engine:38s} {wer(engine, ids):5.1f}% {low:5.1f}-{high:4.1f}% "
                + " ".join(f"{wer(engine, subset):9.1f}%" for subset in by_source.values()))
         if args.baseline in engines and engine != args.baseline:
             low, high = interval([wer(engine, draw) - wer(args.baseline, draw) for draw in draws])
             verdict = "better" if high < 0 else "worse" if low > 0 else "no clear difference"
             row += f"  {wer(engine, ids) - wer(args.baseline, ids):+5.1f} ({low:+.1f} to {high:+.1f}) {verdict}"
+            summary["engines"][engine].update(difference=wer(engine, ids) - wer(args.baseline, ids),
+                                              difference_interval=[low, high], verdict=verdict)
         print(row)
     print("clips per source:", ", ".join(f"{source} {len(subset)}" for source, subset in by_source.items()))
+    if args.json:
+        with open(args.json, "w", encoding="utf-8") as file:
+            json.dump(summary, file, indent=1)
+            file.write("\n")
 
 
 if __name__ == "__main__":

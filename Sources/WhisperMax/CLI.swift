@@ -133,8 +133,8 @@ enum CLI {
                 times.append(Date().timeIntervalSince(start))
             }
             times.sort()
-            let spread = runs > 1 ? String(format: " (%.2f-%.2f)", times.first!, times.last!) : ""
-            print(String(format: "%@\t%.1fs audio\t%.2fs to transcribe%@\tspeech=%.1fs", (file as NSString).lastPathComponent, summary.duration, times[times.count / 2], spread, summary.speechSeconds))
+            let spread = runs > 1 ? String(format: " (%.3f-%.3f)", times.first!, times.last!) : ""
+            print(String(format: "%@\t%.1fs audio\t%.3fs to transcribe%@\tspeech=%.1fs", (file as NSString).lastPathComponent, summary.duration, times[times.count / 2], spread, summary.speechSeconds))
             if let detail { print(detail) }
             print("  → \(TextCleanup.clean(raw))")
         }

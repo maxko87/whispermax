@@ -25,6 +25,20 @@ accurate option.
 
 MIT licensed, see [LICENSE](LICENSE).
 
+## How it compares
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bench/charts/wait-10s-dark.svg">
+  <img alt="Bar chart: time until the text is ready after a 10-second dictation, for six free Mac dictation apps" src="bench/charts/wait-10s-light.svg" width="760">
+</picture>
+
+*Time until the text is ready after a 10-second dictation, on the same recordings and the same Mac,
+each app with its default speech model. Lower is better.*
+
+WhisperMax is also the smallest download of the six. Speed by dictation length, sizes, accuracy
+(where one of the others does better), the method and the raw numbers are in
+[bench/RESULTS.md](bench/RESULTS.md) and at [whispermax.app/benchmark](https://whispermax.app/benchmark).
+
 ## Building from source
 
 ```bash

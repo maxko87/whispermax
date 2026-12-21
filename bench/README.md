@@ -3,6 +3,9 @@
 This folder measures how well a speech engine turns recordings into text, so that several
 engines and dictation apps can be compared on the same recordings.
 
+The results of comparing six free dictation apps for Mac are in [RESULTS.md](RESULTS.md) and at
+<https://whispermax.app/benchmark>.
+
 It answers two questions per engine:
 
 - **How many words does it get wrong?** This is the word error rate (WER): the number of wrong,
@@ -33,7 +36,14 @@ only the Python standard library is used. Run every command below from inside th
 | `clips/smoke/` | The manifest for those five clips and two fake engines used to try the tools. The audio files themselves are not stored in the repository; the script above makes them. |
 | `clips/manifest.jsonl` | Your real clip list. Not there yet: you create it (see step 1). |
 | `results/` | One file per engine with its answers. Created when you run an engine. |
-| `tests/` | Checks for the cleaning and counting code. |
+| `tests/` | Checks for the cleaning, counting and timing code. |
+| `RESULTS.md` | The published comparison of six free dictation apps: speed, size and accuracy, with the method. |
+| `speed.json` | The timed run: which recordings are timed and the command that runs each app. |
+| `tools/speed.py` | Runs the timed rounds, apps taking turns, and saves every time to `results/speed-v1/runs.jsonl`. |
+| `tools/speed_report.py` | The fastest and middle time per app and dictation length, as a table. |
+| `tools/compare.py` | Word error rates of all finished engines on the same clips, with a paired test against one of them. |
+| `apps.json` | Versions, download sizes, sizes on disk and licenses of the six apps. |
+| `tools/publish.py` | Writes `RESULTS.md`, the charts in `charts/` and the page at whispermax.app/benchmark from the measured numbers. |
 
 ## Check that it works
 

@@ -4,9 +4,6 @@ __pycache__/
 results/smoke/
 # Output of trying each real engine on the five sample clips (one clip per command, and --batch).
 results/smoke-*/
-# Output of the real runs over clips/manifest.jsonl. Kept out of the repository until a full
-# run has been reviewed.
-results/v1/
 # The five sample clips are spoken by the Mac system voice; make them with make_smoke_clips.py.
 clips/smoke/*.wav
 # Raw downloads for the real clip set (about 800 MB); tools/build_clips.py --fetch gets them again.
@@ -19,3 +16,5 @@ clips/fleurs/
 clips/earnings22/
 clips/edacc/
 models/
+# What an app printed in a speed round that went wrong; kept on disk for looking into it.
+results/*/problem-*.txt

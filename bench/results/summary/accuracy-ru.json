@@ -1,0 +1,213 @@
+{
+ "language": "ru",
+ "clips": 20,
+ "reference_words": 378,
+ "baseline": "whispermax-parakeet-v3",
+ "clips_per_source": {
+  "fleurs": 20
+ },
+ "engines": {
+  "whispercpp-large-v3-turbo": {
+   "wer": 2.6455026455026456,
+   "interval": [
+    0.49382716049382713,
+    5.614973262032086
+   ],
+   "by_source": {
+    "fleurs": 2.6455026455026456
+   },
+   "difference": -2.91005291005291,
+   "difference_interval": [
+    -5.205479452054794,
+    -1.0471204188481678
+   ],
+   "verdict": "better"
+  },
+  "hex-whisper-turbo-raw": {
+   "wer": 3.439153439153439,
+   "interval": [
+    1.0025062656641603,
+    6.552706552706553
+   ],
+   "by_source": {
+    "fleurs": 3.439153439153439
+   },
+   "difference": -2.1164021164021163,
+   "difference_interval": [
+    -4.49438202247191,
+    -0.2525252525252526
+   ],
+   "verdict": "better"
+  },
+  "hex-whisper-turbo": {
+   "wer": 3.439153439153439,
+   "interval": [
+    1.0025062656641603,
+    6.552706552706553
+   ],
+   "by_source": {
+    "fleurs": 3.439153439153439
+   },
+   "difference": -2.1164021164021163,
+   "difference_interval": [
+    -4.49438202247191,
+    -0.2525252525252526
+   ],
+   "verdict": "better"
+  },
+  "whisperkit-large-v3-turbo-632mb": {
+   "wer": 3.439153439153439,
+   "interval": [
+    0.966183574879227,
+    6.590257879656161
+   ],
+   "by_source": {
+    "fleurs": 3.439153439153439
+   },
+   "difference": -2.1164021164021163,
+   "difference_interval": [
+    -3.943661971830985,
+    -0.6912442396313367
+   ],
+   "verdict": "better"
+  },
+  "whisperkit-large-v3-turbo": {
+   "wer": 3.7037037037037037,
+   "interval": [
+    1.3404825737265416,
+    6.666666666666667
+   ],
+   "by_source": {
+    "fleurs": 3.7037037037037037
+   },
+   "difference": -1.8518518518518516,
+   "difference_interval": [
+    -4.069767441860465,
+    0.0
+   ],
+   "verdict": "no clear difference"
+  },
+  "hex-parakeet-v3-raw": {
+   "wer": 4.497354497354498,
+   "interval": [
+    1.5113350125944585,
+    8.262108262108262
+   ],
+   "by_source": {
+    "fleurs": 4.497354497354498
+   },
+   "difference": -1.0582010582010577,
+   "difference_interval": [
+    -2.5139664804469266,
+    0.2624671916010497
+   ],
+   "verdict": "no clear difference"
+  },
+  "hex-parakeet-v3": {
+   "wer": 4.497354497354498,
+   "interval": [
+    1.5113350125944585,
+    8.262108262108262
+   ],
+   "by_source": {
+    "fleurs": 4.497354497354498
+   },
+   "difference": -1.0582010582010577,
+   "difference_interval": [
+    -2.5139664804469266,
+    0.2624671916010497
+   ],
+   "verdict": "no clear difference"
+  },
+  "openwhispr-ribbon-1": {
+   "wer": 5.026455026455026,
+   "interval": [
+    2.358490566037736,
+    8.064516129032258
+   ],
+   "by_source": {
+    "fleurs": 5.026455026455026
+   },
+   "difference": -0.5291005291005293,
+   "difference_interval": [
+    -2.785515320334262,
+    1.5151515151515156
+   ],
+   "verdict": "no clear difference"
+  },
+  "macparakeet-parakeet-v3-clean": {
+   "wer": 5.555555555555555,
+   "interval": [
+    2.2332506203473947,
+    9.467455621301776
+   ],
+   "by_source": {
+    "fleurs": 5.555555555555555
+   },
+   "difference": 0.0,
+   "difference_interval": [
+    0.0,
+    0.0
+   ],
+   "verdict": "no clear difference"
+  },
+  "macparakeet-parakeet-v3": {
+   "wer": 5.555555555555555,
+   "interval": [
+    2.2332506203473947,
+    9.467455621301776
+   ],
+   "by_source": {
+    "fleurs": 5.555555555555555
+   },
+   "difference": 0.0,
+   "difference_interval": [
+    0.0,
+    0.0
+   ],
+   "verdict": "no clear difference"
+  },
+  "whispermax-parakeet-v3": {
+   "wer": 5.555555555555555,
+   "interval": [
+    2.2332506203473947,
+    9.467455621301776
+   ],
+   "by_source": {
+    "fleurs": 5.555555555555555
+   }
+  },
+  "fluidvoice-parakeet-v3": {
+   "wer": 6.084656084656085,
+   "interval": [
+    2.6109660574412534,
+    10.285714285714286
+   ],
+   "by_source": {
+    "fleurs": 6.084656084656085
+   },
+   "difference": 0.5291005291005293,
+   "difference_interval": [
+    -0.9732360097323602,
+    2.6086956521739135
+   ],
+   "verdict": "no clear difference"
+  },
+  "whispercpp-small": {
+   "wer": 11.11111111111111,
+   "interval": [
+    6.738544474393531,
+    16.14730878186969
+   ],
+   "by_source": {
+    "fleurs": 11.11111111111111
+   },
+   "difference": 5.555555555555555,
+   "difference_interval": [
+    2.439024390243903,
+    9.333333333333332
+   ],
+   "verdict": "worse"
+  }
+ }
+}
