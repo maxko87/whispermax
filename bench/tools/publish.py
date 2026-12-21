@@ -82,6 +82,7 @@ def gather():
         lengths[group] = (min(seconds), max(seconds))
     return {"config": config, "facts": facts, "speed": speed, "accuracy": accuracy,
             "accuracy_heard": accuracy_heard, "apps": apps, "lengths": lengths,
+            "published": read_json("published.json"),
             "rounds": min(app["timing"]["rounds"] for app in apps)}
 
 
@@ -255,6 +256,49 @@ def scorecard(data):
     return [(group, lines, title) for group, lines, title, _, _, _ in measures], rows
 
 
+PAID_TITLE = "Paid apps, figures published by others"
+
+
+def paid_rows(data):
+    """The paid apps under the summary table: [(app, [text per column])]. We did not run them, so only the
+    latency column that fits the published clips and the installer size are filled, and none is marked best."""
+    columns, _ = scorecard(data)
+    rows = []
+    for app in data.get("published", {}).get("paid", []):
+        cells = []
+        for _, _, title in columns:
+            if title == "10 s latency":
+                cells.append(app["ten_seconds"] + "\u2020")
+            elif title == "Download":
+                cells.append(megabytes(app["download_mb"]))
+            else:
+                cells.append("\u2013")
+        rows.append((app, cells))
+    return rows
+
+
+def paid_note(data):
+    """What the dagger on the paid apps' latency stands for. Without the leading dagger."""
+    prices = " and ".join(f"{app['name']} {app['price']}" for app in data["published"]["paid"])
+    return ("We did not run the paid apps. Their latency was published by Superwhisper and by the maker of Purr, another "
+            "dictation app, from other recordings and other Macs, so it is a rough guide next to the rows above. The figures "
+            "are for their cloud services; Superwhisper can also run a speech model on the Mac, with 0.07 s published for a "
+            f"newer Mac than ours. Accuracy on other recordings cannot be put in the same column. Prices: {prices}; both also have a limited free plan.")
+
+
+def paid_points():
+    """The paragraphs of the section on paid apps."""
+    return [
+        "We did not run Wispr Flow and Superwhisper ourselves. These are figures other people published. They come from "
+        "other recordings and other Macs, so compare them within a group, not with our tables.",
+        "In Superwhisper's test, both paid cloud services got fewer words wrong than Parakeet v2, the speech model "
+        "WhisperMax uses: 6.6% and 8.7% against 10.4%. In return your audio goes to a server, and the wait includes the "
+        "trip over the network. Superwhisper can also run Parakeet on the Mac, and is then about as fast as the free apps.",
+        "The two sources disagree about Wispr Flow. The 1.28 s was measured in late August 2026; Wispr Flow switched to a "
+        "new speech model on September 3 and says it aims for under 0.7 s, which fits the 0.63 s better.",
+    ]
+
+
 def score_note(data, best="highlighted"):
     """What the summary table's columns mean, in one paragraph."""
     lengths = [GROUP_NAMES[group] for group in HEADLINE]
@@ -264,7 +308,8 @@ def score_note(data, best="highlighted"):
             f"{', '.join(lengths[:-1])} and {lengths[-1]}, and on average over all fifteen test recordings "
             f"({GROUP_NAMES[every[0]]} to {GROUP_NAMES[every[-1]]} long). Accuracy: the share of words each app got wrong "
             f"on {accuracy['clips']} English recordings, and on the {accuracy['clips_per_source']['dictation']} dictated "
-            f"messages among them. Size: the installer you download. Lower is better in every column; the best is {best}. "
+            f"messages among them. Size: the installer you download. Lower is better in every column; the best of the "
+            f"{WORDS.get(len(data['apps']), len(data['apps']))} apps we measured is {best}. "
             f"Each app with its default speech model, on a {data['facts']['machine']}, "
             f"{long_date(data['facts']['measured_on'])}.")
 
@@ -334,6 +379,12 @@ def score_github(data):
         values = "".join(f'<td align="right">{"<b>" + whole(text) + "</b>" if best else whole(text)}</td>'
                          for text, best in cells)
         lines.append(f"<tr><td>{name}&nbsp;{html.escape(app['version'])}<br><sub>{html.escape(app['model'])}</sub></td>{values}</tr>")
+    extra = paid_rows(data)
+    if extra:
+        lines.append(f'<tr><td colspan="{len(columns) + 1}"><i>{html.escape(PAID_TITLE)}</i></td></tr>')
+    for app, cells in extra:
+        values = "".join(f'<td align="right">{whole(text)}</td>' for text in cells)
+        lines.append(f"<tr><td>{whole(app['name'])}&nbsp;(paid)<br><sub>{html.escape(app['version'])}, {html.escape(app['where'])}</sub></td>{values}</tr>")
     lines += ["</tbody>", "</table>"]
     return "\n".join(lines)
 
@@ -466,6 +517,7 @@ CSS = """/* Written by bench/tools/publish.py. Styles of the benchmark page and 
 .bm-table td small { display: block; color: var(--wm-muted); font-weight: 400; }
 .bm-narrow { width: auto; }
 .bm-narrow th, .bm-narrow td { padding-right: 36px; }
+.bm-about td { color: var(--wm-muted); font-size: 12.5px; padding-bottom: 20px; border-bottom: 0; white-space: normal; }
 .bm-score { min-width: 660px; }
 .bm-score th, .bm-score td { padding: 10px 14px 10px 0; vertical-align: middle; }
 .bm-score thead th { vertical-align: bottom; line-height: 1.3; }
@@ -476,6 +528,8 @@ CSS = """/* Written by bench/tools/publish.py. Styles of the benchmark page and 
 .bm-score tbody tr:last-child td { border-bottom: 0; }
 .bm-score th:last-child, .bm-score td:last-child { padding-right: 8px; }
 .bm-score thead tr:first-child th:first-child { border-bottom: 0; }
+.bm-divider td { padding-top: 18px; padding-bottom: 7px; font-size: 12.5px; font-weight: 600; color: var(--wm-muted); }
+.bm-paid { color: var(--wm-muted); white-space: nowrap; }
 .bm-best { display: inline-block; margin: -3px -5px; padding: 3px 5px; border-radius: 6px; background: rgba(75, 60, 224, 0.12); color: var(--wm-accent-dark); font-weight: 700; }
 .bm-more a { font-weight: 600; }
 .bm-list { padding-left: 20px; display: grid; gap: 8px; font-size: 15px; }
@@ -492,10 +546,13 @@ CSS = """/* Written by bench/tools/publish.py. Styles of the benchmark page and 
   .bm-method div { grid-template-columns: 1fr; gap: 2px; }
   .bm-table { font-size: 12.5px; }
   .bm-table th, .bm-table td { padding-right: 8px; }
-  .bm-table a { white-space: nowrap; }
+  .bm-table td a { white-space: nowrap; }
   .bm-table th, .bm-table th.bm-num { white-space: normal; vertical-align: bottom; }
   .bm-table td small { white-space: normal; }
   .bm-table th:first-child, .bm-table td:first-child { position: sticky; left: 0; background: #fff; }
+  .bm-table tr.bm-divider td:first-child, .bm-table tr.bm-about td:first-child { position: static; }
+  .bm-divider span { position: sticky; left: 0; }
+  .bm-narrow th, .bm-narrow td { padding-right: 14px; }
   .bm-score { min-width: 600px; }
   .bm-score th, .bm-score td { padding-right: 12px; }
 }
@@ -608,6 +665,13 @@ def score_table(data):
             shown = f'<strong class="bm-best">{e(text)}</strong>' if best else e(text)
             body += f'<td class="bm-num{mark(index)}">{shown}</td>'
         body += "</tr>"
+    extra = paid_rows(data)
+    if extra:
+        body += f'<tr class="bm-divider"><td colspan="{len(columns) + 1}"><span>{e(PAID_TITLE)}</span></td></tr>'
+    for app, cells in extra:
+        body += (f'<tr><td>{e(app["name"])} <span class="bm-paid">(paid)</span> '
+                 f'<small>{e(app["version"])} · {e(app["where"])}</small></td>')
+        body += "".join(f'<td class="bm-num{mark(index)}">{e(text)}</td>' for index, text in enumerate(cells)) + "</tr>"
     return (f'<div class="bm-table-wrap"><table class="bm-table bm-score">\n'
             f'        <thead><tr>{top}</tr><tr>{second}</tr></thead>\n        <tbody>{body}</tbody>\n      </table></div>')
 
@@ -616,10 +680,11 @@ def home_section(data):
     """The part of the home page between the two "benchmark:" comments."""
     return f"""    <section class="wm-section" id="compare">
       <h2>How it compares</h2>
-      <p>We measured WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac.</p>
+      <p>We measured WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac. Two paid apps are below them, with figures others have published.</p>
       {score_table(data)}
       <p class="bm-caption">{e(score_note(data))}</p>
       <p class="bm-caption">* {e(star_note(data, short=True))}</p>
+      <p class="bm-caption">\u2020 {e(paid_note(data))} <a href="/benchmark#paid">What others measured</a></p>
       <div class="bm-charts">
 {wait_figure(data, CHARTS[0])}
 {size_figure(data)}
@@ -666,6 +731,13 @@ def page(data):
     head = ("".join(f'<th class="bm-num">{GROUP_SHORT[group]}</th>' for group in groups)
             + '<th class="bm-num">Average</th><th class="bm-num">Faster<br>than speech</th>')
 
+    paid_table = "".join(
+        f'        <thead><tr><th><a href="{e(source["url"])}" target="_blank" rel="noopener">{e(source["title"])}</a></th>'
+        f'<th class="bm-num">Latency</th><th class="bm-num">Words wrong</th></tr></thead>\n        <tbody>'
+        + "".join(f'<tr><td>{e(row["name"])} <small>{e(row["detail"])}</small></td><td class="bm-num">{e(row["latency"])}</td>'
+                  f'<td class="bm-num">{e(row["wrong"])}</td></tr>' for row in source["rows"])
+        + f'<tr class="bm-about"><td colspan="3">{e(source["about"][0].upper() + source["about"][1:])}.</td></tr></tbody>\n'
+        for source in data["published"]["sources"])
     method = "".join(f"<div><dt>{e(title)}</dt><dd>{e(text)}</dd></div>" for title, text in method_points(data))
     limit_items = "".join(f"<li>{e(text)}</li>" for text in limits())
     date = long_date(facts["measured_on"])
@@ -706,7 +778,8 @@ def page(data):
     {score_table(data)}
     <p class="bm-caption">{e(score_note(data))}</p>
     <p class="bm-caption">* {e(star_note(data, short=True))}</p>
-    <p class="bm-own-note">We make WhisperMax, one of the six apps. So that you do not have to take our word for it, the recordings are public, the scripts are in the repository, and every number on this page can be traced to a raw result.</p>
+    <p class="bm-caption">\u2020 {e(paid_note(data))} <a href="#paid">What others measured</a></p>
+    <p class="bm-own-note">We make WhisperMax, one of the six apps we measured. So that you do not have to take our word for it, the recordings are public, the scripts are in the repository, and every number we measured can be traced to a raw result.</p>
 
     <section class="wm-section">
       <h2>Latency after dictation</h2>
@@ -757,6 +830,16 @@ def page(data):
       <p class="bm-caption">{e(heard_note)}</p>
     </section>
 
+    <section class="wm-section" id="paid">
+      <h2>Paid apps</h2>
+      <p>{e(paid_points()[0])}</p>
+      <div class="bm-table-wrap"><table class="bm-table bm-narrow">
+{paid_table}
+      </table></div>
+      <p>{e(paid_points()[1])}</p>
+      <p>{e(paid_points()[2])} (<a href="https://wisprflow.ai/canto-1-results" target="_blank" rel="noopener">Wispr Flow's own account</a>)</p>
+    </section>
+
     <section class="wm-section" id="method">
       <h2>How this was measured</h2>
       <dl class="bm-method">{method}</dl>
@@ -801,13 +884,15 @@ def readme_section(data):
     """The part of the top-level README between the two "benchmark:" comments."""
     group = CHARTS[0]
     return f"""Measured against five other free, open-source dictation apps for Mac, on the same recordings and the
-same Mac.
+same Mac. Two paid apps are below them, with figures others have published.
 
 {score_github(data)}
 
 *{score_note(data, best="in bold")}*
 
 \\* {star_note(data, short=True)}
+
+\u2020 {paid_note(data)} [What others measured](bench/RESULTS.md#paid-apps).
 
 {picture(WAIT_CHART, f"Bar chart: latency after a {GROUP_HYPHEN[group]} dictation (time until the text is ready), for six free Mac dictation apps", "bench/charts")}
 
@@ -848,6 +933,12 @@ def results(data):
         for name, model, wrong, dictation, star in accuracy_rows(data))
     method = "\n".join(f"- **{title}.** {text}" for title, text in method_points(data))
     limit_lines = "\n".join(f"- {text}" for text in limits())
+    paid_tables = "\n\n".join(
+        f"[{source['title']}]({source['url']}): {source['about']}.\n\n"
+        "| App | How | Latency | Words wrong |\n| --- | --- | ---: | ---: |\n"
+        + "\n".join(f"| {row['name']} | {row['detail']} | {row['latency']} | {row['wrong']} |" for row in source["rows"])
+        for source in data["published"]["sources"])
+    about_paid = paid_points()
     load = [value for app in apps for value in (app["timing"]["load"] or [])]
     group = CHARTS[0]
 
@@ -862,7 +953,9 @@ same recordings on the same Mac. The same results as a web page are at <{SITE}>.
 
 \\* {star_note(data, short=True)}
 
-We make WhisperMax, one of the six. Everything here can be checked: the recordings are public, the
+\u2020 {paid_note(data)} [What others measured](#paid-apps).
+
+We make WhisperMax, one of the six we measured. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`.
 
 {facts["machine"]} · {facts["system"]} · {long_date(facts["measured_on"])} · median of {rounds} rounds
@@ -919,6 +1012,16 @@ app: two apps with the same model score almost the same. Lower is better.
 All 23 engine settings that were scored, with confidence ranges and the score per recording set, are in
 [`results/summary/accuracy-en.json`](results/summary/accuracy-en.json); Russian is in
 [`results/summary/accuracy-ru.json`](results/summary/accuracy-ru.json).
+
+## Paid apps
+
+{about_paid[0]}
+
+{paid_tables}
+
+{about_paid[1]}
+
+{about_paid[2]} ([Wispr Flow's own account](https://wisprflow.ai/canto-1-results))
 
 ## How this was measured
 
@@ -1000,6 +1103,8 @@ def main():
     columns, rows = scorecard(data)
     for app, cells in rows:
         print(f"{app['name']:12s} " + "  ".join(f"{text + ('*' if best else ''):>9s}" for text, best in cells))
+    for app, cells in paid_rows(data):
+        print(f"{app['name']:12s} " + "  ".join(f"{text:>9s}" for text in cells) + "  (paid, published by others)")
     print("Columns: " + ", ".join(plain for _, _, plain in columns) + " (a star after a number = best)")
     print("Wrote docs/benchmark.html, .css and .js, the summary in docs/index.html and README.md, RESULTS.md, "
           "charts/ and results/summary/speed.json")

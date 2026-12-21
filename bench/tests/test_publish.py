@@ -67,6 +67,17 @@ class ScorecardTest(unittest.TestCase):
         self.assertIn("<th>App</th>", table)
         self.assertIn('<th colspan="4" class="bm-span">Latency after dictation</th>', table)
 
+    def test_paid_apps_come_last_and_are_never_marked_best(self):
+        self.data["published"] = {"paid": [{"name": "Cloud App", "version": "2.0", "where": "cloud", "price": "$9 a month",
+                                            "download_mb": 1.0, "ten_seconds": "0.01 s"}]}
+        table = publish.score_table(self.data)
+        self.assertEqual(table.count('class="bm-best"'), 8)
+        self.assertGreater(table.index("Cloud App"), table.index("OpenWhispr"))
+        self.assertIn('Cloud App <span class="bm-paid">(paid)</span>', table)
+        _, cells = publish.paid_rows(self.data)[0]
+        self.assertEqual(cells, ["0.01 s\u2020", "\u2013", "\u2013", "\u2013", "\u2013", "\u2013", "1.0 MB"])
+        self.assertIn("Cloud&nbsp;App&nbsp;(paid)", publish.score_github(self.data))
+
     def test_accuracy_sentence_names_only_the_clear_differences(self):
         self.assertEqual(publish.accuracy_note(self.data),
                          "Compared with WhisperMax on the same recordings, only Other is clearly more accurate "
