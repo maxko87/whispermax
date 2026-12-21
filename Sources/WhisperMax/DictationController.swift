@@ -16,8 +16,9 @@ final class DictationController {
     private(set) var isRecording = false
     private(set) var pendingTranscriptions = 0
     private var chain: Task<Void, Never>?
-    private var cueWork: DispatchWorkItem?
-    private var cueShown = false
+    private var soundWork: DispatchWorkItem?
+    /// Whether this recording's start sound has played (the stop sound only plays if it did).
+    private var startSoundPlayed = false
     private var session: Session?
     private var chunkTimer: Timer?
     /// Held while recording or transcribing so macOS gives dictation full speed.
@@ -117,7 +118,8 @@ final class DictationController {
             case .cancelRecording:
                 cancelRecording()
             case .enterHandsFree:
-                showCue(handsFree: true)
+                overlay.show(.listening(handsFree: true))
+                playStartSound()
             case .scheduleTapTimeout(let delay):
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay + 0.02) { [weak self] in
                     guard let self else { return }
@@ -151,7 +153,7 @@ final class DictationController {
         }
 
         isRecording = true
-        cueShown = false
+        startSoundPlayed = false
         let session = Session()
         self.session = session
         let device = AudioDevices.deviceToUse(preferredUID: settings.inputDeviceUID)
@@ -163,12 +165,15 @@ final class DictationController {
             self.overlay.show(.message("Couldn't start the microphone"))
         }
 
-        // Wait a beat before showing anything, so fn + arrow and other combos don't flash the pill.
+        // Show the pill the moment the key goes down, for hold and double tap alike. A combo such as
+        // fn + arrow cancels within a few frames, and then the pill disappears without fading out.
+        overlay.show(.listening(handsFree: false))
+        // The start sound waits a beat, so fn + arrow and other combos stay silent.
         let work = DispatchWorkItem { [weak self] in
-            guard let self, self.isRecording, !self.cueShown else { return }
-            self.showCue(handsFree: self.machine.mode == .handsFree)
+            guard let self, self.isRecording else { return }
+            self.playStartSound()
         }
-        cueWork = work
+        soundWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
 
         if transcriber.engine == .apple {
@@ -200,11 +205,11 @@ final class DictationController {
         live.append(new)
     }
 
-    private func showCue(handsFree: Bool) {
-        cueWork?.cancel()
-        if !cueShown { Sounds.start() }
-        cueShown = true
-        overlay.show(.listening(handsFree: handsFree))
+    private func playStartSound() {
+        soundWork?.cancel()
+        guard !startSoundPlayed else { return }
+        startSoundPlayed = true
+        Sounds.start()
     }
 
     private func finishRecording() {
@@ -212,7 +217,7 @@ final class DictationController {
         stopTimers()
         isRecording = false
         self.session = nil
-        if cueShown { Sounds.stop() }
+        if startSoundPlayed { Sounds.stop() }
         pendingTranscriptions += 1
         overlay.show(.transcribing)
         let releasedAt = Date()
@@ -279,12 +284,17 @@ final class DictationController {
         }
         session = nil
         recorder.cancel()
-        if pendingTranscriptions > 0 { overlay.show(.transcribing) } else { overlay.hide() }
+        if pendingTranscriptions > 0 {
+            overlay.show(.transcribing)
+        } else {
+            // A combo key or a stray tap: drop the pill at once rather than fading a flash out.
+            overlay.hide(animated: startSoundPlayed)
+        }
         onStateChange?()
     }
 
     private func stopTimers() {
-        cueWork?.cancel()
+        soundWork?.cancel()
         chunkTimer?.invalidate()
         chunkTimer = nil
     }

@@ -52,7 +52,10 @@ final class OverlayController {
     func show(_ mode: OverlayModel.Mode) {
         hideWorkItem?.cancel()
         if case .listening = model.mode, case .listening = mode {} else if case .listening = mode { model.resetLevels() }
-        withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) { model.mode = mode }
+        // Appearing from nothing is quick, so the pill is on screen within a frame or two of the key
+        // press; changes between visible states keep the softer spring.
+        let appearing = model.mode == .hidden
+        withAnimation(appearing ? .easeOut(duration: 0.08) : .spring(response: 0.28, dampingFraction: 0.8)) { model.mode = mode }
         if case .listening(let handsFree) = mode {
             panel.ignoresMouseEvents = !handsFree
         } else {
@@ -67,8 +70,13 @@ final class OverlayController {
         }
     }
 
-    func hide() {
+    func hide(animated: Bool = true) {
         hideWorkItem?.cancel()
+        guard animated else {
+            model.mode = .hidden
+            panel.orderOut(nil)
+            return
+        }
         withAnimation(.easeOut(duration: 0.15)) { model.mode = .hidden }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
             guard let self, self.model.mode == .hidden else { return }
@@ -134,7 +142,7 @@ struct OverlayView: View {
                     .overlay(Capsule().strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
             )
             .shadow(color: .black.opacity(0.28), radius: 8, y: 3)
-            .transition(.scale(scale: 0.85).combined(with: .opacity))
+            .transition(.scale(scale: 0.94).combined(with: .opacity))
     }
 
     private func circleButton(systemName: String, tint: Color, help: String, action: @escaping () -> Void) -> some View {
