@@ -24,9 +24,10 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
 }
 
 /// One speech model the user can pick. Whisper models download from argmaxinc/whisperkit-coreml
-/// on Hugging Face; the Apple option uses the speech model built into macOS 26.
+/// on Hugging Face, Parakeet models from FluidInference on Hugging Face; the Apple option uses the
+/// speech model built into macOS 26.
 struct ModelOption: Identifiable, Hashable {
-    enum Engine { case whisper, apple }
+    enum Engine { case whisper, apple, parakeet }
 
     let id: String
     let name: String
@@ -62,7 +63,22 @@ struct ModelOption: Identifiable, Hashable {
                     engine: .whisper, requiresM2: false, englishOnly: false),
     ]
 
-    static func named(_ id: String) -> ModelOption? { all.first { $0.id == id } }
+    /// Parakeet works end to end (CLI and dictation) but is not listed in Settings yet. To try it:
+    /// `defaults write com.maxkolysh.whispermax modelID parakeet-tdt-0.6b-v2`, then relaunch.
+    static let unlisted: [ModelOption] = [
+        ModelOption(id: "parakeet-tdt-0.6b-v2",
+                    name: "Parakeet v2 (English)",
+                    sizeLabel: "450 MB",
+                    summary: "About ten times faster than Whisper: text appears a fraction of a second after you let go. English only. Ignores the vocabulary list.",
+                    engine: .parakeet, requiresM2: false, englishOnly: true),
+        ModelOption(id: "parakeet-tdt-0.6b-v3",
+                    name: "Parakeet v3 (25 languages)",
+                    sizeLabel: "480 MB",
+                    summary: "As fast as Parakeet v2, for English and 24 other European languages, detected automatically. Ignores the vocabulary list.",
+                    engine: .parakeet, requiresM2: false, englishOnly: false),
+    ]
+
+    static func named(_ id: String) -> ModelOption? { (all + unlisted).first { $0.id == id } }
 
     var isAvailableOnThisMac: Bool {
         if requiresM2 && AppInfo.isM1 { return false }
@@ -85,6 +101,8 @@ struct ModelOption: Identifiable, Hashable {
                 : "On your \(chip): should be faster than the 1.2 to 1.6 seconds measured on an M1. Your real speed shows here after a few dictations."
         case Self.appleID:
             return nil
+        case _ where engine == .parakeet:
+            return "On an M1 Max: text appears about 0.1 to 0.3 seconds after you let go."
         default:
             return "Your speed on this \(chip) shows here after a few dictations."
         }

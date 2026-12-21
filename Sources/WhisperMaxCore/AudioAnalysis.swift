@@ -66,6 +66,53 @@ public enum AudioAnalysis {
     }
 }
 
+extension AudioAnalysis {
+    /// True when the last `seconds` of a recording hold no speech, judged against the recording's
+    /// own noise floor. People often stop talking a moment before they let go of the key; then the
+    /// extra audio recorded after release can't add anything and need not be waited for.
+    public static func endsQuietly(_ samples: [Float], seconds: Double = 0.3) -> Bool {
+        let rms = frameRMS(samples)
+        let tailFrames = Int(seconds / 0.03)
+        guard rms.count > tailFrames * 2 else { return false }
+        let noiseFloor = rms.sorted()[rms.count / 10]
+        let threshold = max(0.006, noiseFloor * 2.5)
+        return rms.suffix(tailFrames).allSatisfy { $0 <= threshold }
+    }
+}
+
+/// When to cut a recording that is still going, so finished stretches are transcribed while the
+/// user keeps talking and letting go only waits for the last one.
+public struct PiecePolicy: Equatable, Sendable {
+    /// Start looking for a cut once this much untranscribed audio has built up.
+    public var waitSeconds: Double
+    /// Never cut a piece shorter than this.
+    public var minPieceSeconds: Double
+    /// Cut here even without a pause (Whisper hears at most 30 seconds at a time).
+    public var forceSeconds: Double
+
+    public init(waitSeconds: Double, minPieceSeconds: Double, forceSeconds: Double) {
+        self.waitSeconds = waitSeconds
+        self.minPieceSeconds = minPieceSeconds
+        self.forceSeconds = forceSeconds
+    }
+
+    /// Only long dictations are split, at a pause after 20 seconds.
+    public static let longOnly = PiecePolicy(waitSeconds: 20, minPieceSeconds: 8, forceSeconds: 28)
+    /// Split at the first pause after a few seconds, so only the last phrase is left at release.
+    public static let eager = PiecePolicy(waitSeconds: 5, minPieceSeconds: 3, forceSeconds: 28)
+
+    /// Where to cut `pending` (the audio not yet sent for transcription, oldest first), or nil to wait.
+    public func cut(_ pending: [Float]) -> Int? {
+        let rate = Double(AudioAnalysis.sampleRate)
+        let seconds = Double(pending.count) / rate
+        guard seconds >= waitSeconds else { return nil }
+        var cut = AudioAnalysis.quietCutPoint(pending, searchSeconds: seconds - minPieceSeconds)
+        if cut == nil, seconds >= forceSeconds { cut = pending.count }
+        guard let cut, cut > Int(rate) else { return nil }
+        return cut
+    }
+}
+
 public enum VersionCompare {
     /// True when `remote` is a newer dotted version than `local` ("1.10" > "1.9").
     public static func isNewer(_ remote: String, than local: String) -> Bool {

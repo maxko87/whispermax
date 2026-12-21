@@ -2,11 +2,19 @@ import CoreML
 import Foundation
 import WhisperKit
 import WhisperMaxCore
+import WhisperMaxParakeet
 
 /// Command-line harness that runs audio files through exactly the same model, options and cleanup
 /// as live dictation, and prints timings. Used to benchmark models.
 ///
 ///   WhisperMax --transcribe a.wav b.m4a [--model <id>] [--encoder ane|gpu] [--vocab "Acme, Kubernetes"]
+///              [--runs 3] [--gap 30] [--live eager|long]
+///
+/// --model takes a Whisper id or parakeet-tdt-0.6b-v2 / parakeet-tdt-0.6b-v3. --runs repeats each
+/// file and reports the median. --gap waits that many seconds before each file, to see how much
+/// slower the first dictation after a pause is. --live plays each file in real time, as if spoken,
+/// transcribes finished stretches during playback the way dictation does (eager: at every pause
+/// after a few seconds; long: only after 20 seconds), and times the text from the end of the audio.
 enum CLI {
     static func run() -> Never {
         Task {
@@ -32,10 +40,19 @@ enum CLI {
             if #available(macOS 26.0, *) { try await appleMain() } else { print("needs macOS 26") }
             return
         }
-        let args = CommandLine.arguments
         let modelID = value("--model") ?? ModelOption.recommendedID
         let vocab = value("--vocab") ?? ""
         let files = fileArgs()
+        if let variant = ParakeetEngine.Variant(rawValue: modelID) {
+            let loadStart = Date()
+            let engine = try await ParakeetEngine.load(variant, base: Transcriber.parakeetFolder) { p in
+                let pct = Int(p * 100)
+                if pct % 10 == 0 { print("  \(pct)%") }
+            }
+            print(String(format: "Loaded %@ in %.1fs", modelID, Date().timeIntervalSince(loadStart)))
+            try await timeFiles(files) { samples in (try await engine.transcribe(samples), nil) }
+            return
+        }
 
         var folder = Transcriber.modelFolder(modelID)
         if !FileManager.default.fileExists(atPath: folder.appendingPathComponent("AudioEncoder.mlmodelc").path) {
@@ -69,24 +86,93 @@ enum CLI {
         let options = Transcriber.options(language: "en", englishOnly: englishOnly, prompt: prompt)
         _ = try? await kit.transcribe(audioArray: [Float](repeating: 0.01, count: 16_000), decodeOptions: options)
 
+        try await timeFiles(files) { samples in
+            let results = try await kit.transcribe(audioArray: samples, decodeOptions: options)
+            var detail: String?
+            if let t = results.first?.timings {
+                detail = String(format: "  mel %.0fms, encode %.0fms x%.0f, decode loop %.0fms (%.0f tokens, %.1fms/token)", t.logmels * 1000, t.encoding * 1000, t.totalEncodingRuns, t.decodingLoop * 1000, t.totalDecodingLoops, t.decodingLoop * 1000 / max(1, t.totalDecodingLoops))
+            }
+            return (TextCleanup.join(results.map(\.text)), detail)
+        }
+    }
+
+    /// Runs each file through `transcribe` (raw text plus an optional timing line) and prints the
+    /// cleaned text and the median time over --runs runs.
+    private static func timeFiles(_ files: [String], _ transcribe: @escaping ([Float]) async throws -> (String, String?)) async throws {
+        if let live = value("--live") {
+            try await liveFiles(files, policy: live == "long" ? .longOnly : .eager) { try await transcribe($0).0 }
+            return
+        }
+        let runs = max(1, Int(value("--runs") ?? "") ?? 1)
+        let gap = Double(value("--gap") ?? "") ?? 0
         for file in files {
             let samples = try AudioRecorder.loadFile(URL(fileURLWithPath: file))
             let summary = AudioAnalysis.summarize(samples)
-            let start = Date()
-            let results = try await kit.transcribe(audioArray: samples, decodeOptions: options)
-            let elapsed = Date().timeIntervalSince(start)
-            let text = TextCleanup.clean(TextCleanup.join(results.map(\.text)))
-            print(String(format: "%@\t%.1fs audio\t%.2fs to transcribe\tspeech=%.1fs", (file as NSString).lastPathComponent, summary.duration, elapsed, summary.speechSeconds))
-            if let t = results.first?.timings {
-                print(String(format: "  mel %.0fms, encode %.0fms x%.0f, decode loop %.0fms (%.0f tokens, %.1fms/token)", t.logmels * 1000, t.encoding * 1000, t.totalEncodingRuns, t.decodingLoop * 1000, t.totalDecodingLoops, t.decodingLoop * 1000 / max(1, t.totalDecodingLoops)))
+            var times: [Double] = []
+            var raw = ""
+            var detail: String?
+            for _ in 0..<runs {
+                if gap > 0 { try await Task.sleep(nanoseconds: UInt64(gap * 1_000_000_000)) }
+                let start = Date()
+                (raw, detail) = try await transcribe(samples)
+                times.append(Date().timeIntervalSince(start))
             }
-            print("  → \(text)")
+            times.sort()
+            let spread = runs > 1 ? String(format: " (%.2f-%.2f)", times.first!, times.last!) : ""
+            print(String(format: "%@\t%.1fs audio\t%.2fs to transcribe%@\tspeech=%.1fs", (file as NSString).lastPathComponent, summary.duration, times[times.count / 2], spread, summary.speechSeconds))
+            if let detail { print(detail) }
+            print("  → \(TextCleanup.clean(raw))")
+        }
+    }
+
+    /// Replays each file in real time and transcribes finished pieces in the background, one at a
+    /// time, as DictationController does; then times the rest once the audio has ended.
+    private static func liveFiles(_ files: [String], policy: PiecePolicy, _ transcribe: @escaping ([Float]) async throws -> String) async throws {
+        let rate = AudioAnalysis.sampleRate
+        for file in files {
+            let samples = try AudioRecorder.loadFile(URL(fileURLWithPath: file))
+            var committed = 0
+            var pieces = 0
+            var chain: Task<[String], Error> = Task { [] }
+            let start = Date()
+            var nextCheck = 1.0
+            while true {
+                let elapsed = Date().timeIntervalSince(start)
+                let available = min(samples.count, Int(elapsed * Double(rate)))
+                if available >= samples.count { break }
+                if elapsed >= nextCheck {
+                    nextCheck += 1
+                    let pending = Array(samples[committed..<available])
+                    if let cut = policy.cut(pending) {
+                        let piece = Array(pending[0..<cut])
+                        committed += cut
+                        pieces += 1
+                        let previous = chain
+                        chain = Task {
+                            var parts = try await previous.value
+                            if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(piece)) { parts.append(try await transcribe(piece)) }
+                            return parts
+                        }
+                    }
+                }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            // The key is released here.
+            let released = Date()
+            var parts = try await chain.value
+            let waited = Date().timeIntervalSince(released)
+            let rest = Array(samples[committed...])
+            if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(rest)) { parts.append(try await transcribe(rest)) }
+            let total = Date().timeIntervalSince(released)
+            print(String(format: "%@\t%.1fs audio\t%.2fs to transcribe after release\t%d pieces during speech, waited %.2fs for them, last piece %.1fs",
+                         (file as NSString).lastPathComponent, Double(samples.count) / Double(rate), total, pieces, waited, Double(rest.count) / Double(rate)))
+            print("  → \(TextCleanup.clean(TextCleanup.join(parts)))")
         }
     }
 
     private static func fileArgs() -> [String] {
         let args = CommandLine.arguments
-        let flagsWithValues: Set<String> = ["--model", "--encoder", "--decoder", "--vocab"]
+        let flagsWithValues: Set<String> = ["--model", "--encoder", "--decoder", "--vocab", "--runs", "--gap", "--live"]
         var files: [String] = []
         var i = 1
         while i < args.count {

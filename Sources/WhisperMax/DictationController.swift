@@ -222,7 +222,11 @@ final class DictationController {
         overlay.show(.transcribing)
         let releasedAt = Date()
 
-        recorder.stop(tail: 0.15) { [weak self] samples in
+        // People often let go of the key on their last syllable, so keep recording 0.15 s more,
+        // unless they had already stopped talking: then there is nothing more to catch.
+        let recent = recorder.samples(from: max(0, recorder.sampleCount - 10 * AudioAnalysis.sampleRate))
+        let tail = AudioAnalysis.endsQuietly(recent) ? 0 : 0.15
+        recorder.stop(tail: tail) { [weak self] samples in
             guard let self else { return }
             let summary = AudioAnalysis.summarize(samples)
             let remainder = session.committed < samples.count ? Array(samples[session.committed...]) : []
@@ -310,6 +314,10 @@ final class DictationController {
         onStateChange?()
     }
 
+    /// How eagerly to transcribe finished stretches while the user is still talking. Parakeet
+    /// transcribes a whole 30 second dictation in about 0.3 s, so it only needs long ones split.
+    private var piecePolicy: PiecePolicy { .longOnly }
+
     /// During long recordings, transcribe finished stretches in the background (cut at pauses),
     /// so letting go only waits for the last few seconds.
     private func transcribeFinishedPieces() {
@@ -322,12 +330,10 @@ final class DictationController {
             finishRecording()
             return
         }
-        guard total - session.committed >= 20 * rate else { return }
+        let policy = piecePolicy
+        guard Double(total - session.committed) >= policy.waitSeconds * Double(rate) else { return }
         let pending = recorder.samples(from: session.committed, to: total)
-        let seconds = Double(pending.count) / Double(rate)
-        var cut = AudioAnalysis.quietCutPoint(pending, searchSeconds: seconds - 8)
-        if cut == nil, seconds >= 28 { cut = pending.count }
-        guard let cut, cut > rate else { return }
+        guard let cut = policy.cut(pending) else { return }
         let piece = Array(pending[0..<cut])
         session.committed += cut
         let language = settings.languageCode

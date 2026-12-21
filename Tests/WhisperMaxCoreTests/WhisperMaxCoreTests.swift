@@ -102,6 +102,22 @@ final class TextCleanupTests: XCTestCase {
         XCTAssertEqual(TextCleanup.join(["", " Hi. "]), "Hi.")
     }
 
+    func testCollapseRepeats() {
+        XCTAssertEqual(TextCleanup.collapseRepeats("I I would have it ready"), "I would have it ready")
+        XCTAssertEqual(TextCleanup.collapseRepeats("the paper would would come along"), "the paper would come along")
+        XCTAssertEqual(TextCleanup.collapseRepeats("but then then then actually"), "but then actually")
+        XCTAssertEqual(TextCleanup.collapseRepeats("I would I would have it"), "I would have it")
+        XCTAssertEqual(TextCleanup.collapseRepeats("And I I said so."), "And I said so.")
+        XCTAssertEqual(TextCleanup.collapseRepeats("ready to go go."), "ready to go go.", "deliberate double")
+        XCTAssertEqual(TextCleanup.collapseRepeats("It was very very good"), "It was very very good")
+        XCTAssertEqual(TextCleanup.collapseRepeats("I had had enough"), "I had had enough")
+        XCTAssertEqual(TextCleanup.collapseRepeats("Bye, bye."), "Bye, bye.")
+        XCTAssertEqual(TextCleanup.collapseRepeats("We met, met again"), "We met, met again", "punctuation between copies")
+        XCTAssertEqual(TextCleanup.collapseRepeats("Can you send me the slides?"), "Can you send me the slides?")
+        XCTAssertEqual(TextCleanup.collapseRepeats("The the cat sat"), "The cat sat")
+        XCTAssertEqual(TextCleanup.clean("so I I uh I would have it ready"), "So I would have it ready")
+    }
+
     func testHallucinationFilter() {
         XCTAssertTrue(TextCleanup.isLikelyHallucination("Thank you.", speechSeconds: 0.1))
         XCTAssertFalse(TextCleanup.isLikelyHallucination("Thank you.", speechSeconds: 1.2))
@@ -131,6 +147,30 @@ final class AudioAnalysisTests: XCTestCase {
         let cut = AudioAnalysis.quietCutPoint(samples, searchSeconds: 15)
         XCTAssertNotNil(cut)
         XCTAssertTrue((160_000...176_000).contains(cut!), "cut \(cut!) should be inside the gap")
+    }
+
+    private func tone(_ seconds: Double, amplitude: Float = 0.2) -> [Float] {
+        (0..<Int(seconds * 16_000)).map { Float(sin(Double($0) * 0.06)) * amplitude }
+    }
+
+    private func silence(_ seconds: Double) -> [Float] {
+        [Float](repeating: 0.0005, count: Int(seconds * 16_000))
+    }
+
+    func testEndsQuietly() {
+        XCTAssertTrue(AudioAnalysis.endsQuietly(silence(0.5) + tone(2) + silence(0.5)))
+        XCTAssertFalse(AudioAnalysis.endsQuietly(silence(0.5) + tone(2)), "still talking at release")
+        XCTAssertFalse(AudioAnalysis.endsQuietly(silence(0.5) + tone(2) + silence(0.1)), "pause too short to trust")
+    }
+
+    func testPiecePolicyCutsAtPause() {
+        let audio = tone(4) + silence(0.5) + tone(2)
+        XCTAssertNil(PiecePolicy.longOnly.cut(audio), "short recordings are not split")
+        let cut = PiecePolicy.eager.cut(audio)
+        XCTAssertNotNil(cut)
+        if let cut { XCTAssertEqual(Double(cut) / 16_000, 4.25, accuracy: 0.2) }
+        XCTAssertNil(PiecePolicy.eager.cut(tone(6)), "no pause and not yet 28 s")
+        XCTAssertEqual(PiecePolicy.eager.cut(tone(28.5)), Int(28.5 * 16_000), "forced cut")
     }
 
     func testVersionCompare() {

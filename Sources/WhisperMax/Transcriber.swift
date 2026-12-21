@@ -1,8 +1,9 @@
 import Foundation
 import WhisperKit
 import WhisperMaxCore
+import WhisperMaxParakeet
 
-/// Owns the Whisper model: downloading it from Hugging Face, loading it, and running it.
+/// Owns the speech model (Whisper, Parakeet or Apple's): downloading it, loading it, and running it.
 @MainActor
 final class Transcriber: ObservableObject {
     enum State: Equatable {
@@ -26,6 +27,7 @@ final class Transcriber: ObservableObject {
     @Published private(set) var downloadedIDs: Set<String> = []
 
     private var kit: WhisperKit?
+    private var parakeet: ParakeetEngine?
     private var loadedID: String?
     private var loadTask: Task<Void, Never>?
 
@@ -43,8 +45,14 @@ final class Transcriber: ObservableObject {
     nonisolated private static let completeMarker = ".whispermax-complete"
 
     nonisolated static func isDownloaded(_ id: String) -> Bool {
-        FileManager.default.fileExists(atPath: modelFolder(id).appendingPathComponent(completeMarker).path)
+        if let variant = ParakeetEngine.Variant(rawValue: id) {
+            return ParakeetEngine.isDownloaded(variant, base: parakeetFolder)
+        }
+        return FileManager.default.fileExists(atPath: modelFolder(id).appendingPathComponent(completeMarker).path)
     }
+
+    /// Parakeet models live next to the Whisper ones, under their Hugging Face organization.
+    nonisolated static let parakeetFolder = baseFolder.appendingPathComponent("models/FluidInference", isDirectory: true)
 
     init() {
         refreshDownloaded()
@@ -59,7 +67,7 @@ final class Transcriber: ObservableObject {
     var readyModelID: String? { if case .ready(let id) = state { return id } else { return nil } }
 
     func refreshDownloaded() {
-        var ids = Set(ModelOption.all.filter { $0.engine == .whisper }.map(\.id).filter(Self.isDownloaded))
+        var ids = Set((ModelOption.all + ModelOption.unlisted).filter { $0.engine != .apple }.map(\.id).filter(Self.isDownloaded))
         downloadedIDs = ids
         if #available(macOS 26.0, *) {
             let language = AppSettings.shared.languageCode
@@ -101,8 +109,9 @@ final class Transcriber: ObservableObject {
                 }
             }
             guard !Task.isCancelled else { return }
-            // Free the Whisper model's memory while Apple's is in use.
+            // Free the other models' memory while Apple's is in use.
             kit = nil
+            parakeet = nil
             loadedID = id
             appleLocale = locale
             refreshDownloaded()
@@ -128,10 +137,14 @@ final class Transcriber: ObservableObject {
     /// Downloads (if needed) and loads `id`. The previous model keeps working until the new one is ready.
     func use(_ id: String) {
         guard !id.isEmpty else { state = .noModel; return }
-        if loadedID == id, kit != nil || appleLocale != nil { state = .ready(id: id); return }
+        if loadedID == id, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: id); return }
         loadTask?.cancel()
         if ModelOption.named(id)?.engine == .apple {
             useApple(id)
+            return
+        }
+        if let variant = ParakeetEngine.Variant(rawValue: id) {
+            useParakeet(variant)
             return
         }
         loadTask = Task(priority: .userInitiated) { [weak self] in
@@ -174,6 +187,7 @@ final class Transcriber: ObservableObject {
                 _ = try? await newKit.transcribe(audioArray: Self.warmupAudio(), decodeOptions: Self.options(language: "en", englishOnly: false, prompt: nil))
                 try Task.checkCancellation()
                 kit = newKit
+                parakeet = nil
                 loadedID = id
                 appleLocale = nil
                 state = .ready(id: id)
@@ -182,18 +196,57 @@ final class Transcriber: ObservableObject {
             } catch {
                 NSLog("WhisperMax: model \(id) failed: \(error)")
                 state = .failed("Couldn't load the model: \(error.localizedDescription)")
-                if let loadedID, kit != nil || appleLocale != nil { state = .ready(id: loadedID) }
+                if let loadedID, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: loadedID) }
+            }
+        }
+    }
+
+    private func useParakeet(_ variant: ParakeetEngine.Variant) {
+        let id = variant.rawValue
+        loadTask = Task(priority: .userInitiated) { [weak self] in
+            guard let self else { return }
+            let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Preparing the speech model")
+            defer { ProcessInfo.processInfo.endActivity(activity) }
+            state = Self.isDownloaded(id) ? .loading(id: id) : .downloading(id: id, progress: 0)
+            do {
+                let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder) { fraction in
+                    Task { @MainActor [weak self] in
+                        guard let self, case .downloading(let current, _) = self.state, current == id else { return }
+                        self.state = fraction >= 1 ? .loading(id: id) : .downloading(id: id, progress: fraction)
+                    }
+                }
+                try Task.checkCancellation()
+                parakeet = engine
+                kit = nil
+                appleLocale = nil
+                loadedID = id
+                refreshDownloaded()
+                state = .ready(id: id)
+            } catch is CancellationError {
+                // A newer request replaced this one.
+            } catch {
+                NSLog("WhisperMax: model \(id) failed: \(error)")
+                state = .failed("Couldn't load the model: \(error.localizedDescription)")
+                if let loadedID, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: loadedID) }
             }
         }
     }
 
     func delete(_ id: String) {
         guard id != loadedID, ModelOption.named(id)?.engine != .apple else { return }
-        try? FileManager.default.removeItem(at: Self.modelFolder(id))
+        if let variant = ParakeetEngine.Variant(rawValue: id) {
+            ParakeetEngine.delete(variant, base: Self.parakeetFolder)
+        } else {
+            try? FileManager.default.removeItem(at: Self.modelFolder(id))
+        }
         refreshDownloaded()
     }
 
     func transcribe(_ samples: [Float], language: String?, vocabulary: String) async throws -> String {
+        if let parakeet {
+            // Parakeet picks the language itself and has no prompt, so the vocabulary list doesn't apply.
+            return try await parakeet.transcribe(samples)
+        }
         guard let kit, let loadedID else { throw TranscriberError.notReady }
         let englishOnly = ModelOption.named(loadedID)?.englishOnly ?? loadedID.hasSuffix(".en")
         var prompt: [Int]?

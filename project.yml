@@ -38,6 +38,10 @@ targetTemplates:
         product: WhisperKit
       - package: WhisperMaxLocal
         product: WhisperMaxCore
+      # Parakeet speech models. FluidAudio comes in through the local package, which builds it
+      # without its text-to-speech and diarization parts (see Package.swift).
+      - package: WhisperMaxLocal
+        product: WhisperMaxParakeet
     settings:
       base:
         INFOPLIST_FILE: Resources/Info.plist

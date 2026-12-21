@@ -17,6 +17,7 @@ public enum TextCleanup {
         text = text.replacingOccurrences(of: #"\[[^\]]*\]|\([^)]*\b(music|applause|laughs?|laughter|silence|inaudible|coughs?|sighs?)\b[^)]*\)|\*[^*]+\*"#,
                                          with: " ", options: [.regularExpression, .caseInsensitive])
         text = removeFillers(text)
+        text = text.split(separator: "\n", omittingEmptySubsequences: false).map { collapseRepeats(String($0)) }.joined(separator: "\n")
         // Collapse whitespace on each line and tidy space before punctuation.
         text = text.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression)
         text = text.replacingOccurrences(of: #" +([,.!?;:])"#, with: "$1", options: .regularExpression)
@@ -44,6 +45,47 @@ public enum TextCleanup {
         let middle = try! NSRegularExpression(pattern: #",?\s+"# + filler + #"\b,?(?=\s|[.!?]|$)"#, options: [.caseInsensitive])
         out = middle.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
         return out
+    }
+
+    /// Words people double on purpose ("very very", "no no", "had had"), never collapsed.
+    static let deliberateDoubles: Set<String> = [
+        "had", "that", "very", "no", "so", "bye", "ha", "haha", "really", "knock", "yeah", "yes", "go", "is",
+    ]
+
+    /// Drops stutters that a verbatim model writes down: a word or a run of up to three words said
+    /// twice in a row ("I I would", "would would", "I would I would"). Whisper already leaves these
+    /// out; Parakeet transcribes them as spoken. Only repeats with nothing but a space between them
+    /// are touched, so "Bye, bye." and "Go. Go." stay.
+    public static func collapseRepeats(_ text: String) -> String {
+        var words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        // A bare word is letters, digits and apostrophes only: nothing like a comma after it.
+        func isBare(_ w: String) -> Bool { w.allSatisfy { $0.isLetter || $0.isNumber || $0 == "'" } }
+        func trailingTrimmed(_ w: String) -> String {
+            String(w.reversed().drop(while: { $0.isPunctuation }).reversed())
+        }
+        var i = 0
+        while i < words.count {
+            var collapsed = false
+            for n in stride(from: 3, through: 1, by: -1) where i + 2 * n <= words.count {
+                let first = Array(words[i..<(i + n)])
+                var second = Array(words[(i + n)..<(i + 2 * n)])
+                second[n - 1] = trailingTrimmed(second[n - 1])
+                guard first.allSatisfy(isBare), second.allSatisfy(isBare),
+                      first.map({ $0.lowercased() }) == second.map({ $0.lowercased() }) else { continue }
+                if n == 1, deliberateDoubles.contains(first[0].lowercased()) { continue }
+                // Keep the second copy: it carries any punctuation that follows. It also takes over
+                // a capital from the first ("The the cat" becomes "The cat").
+                if first[0].first?.isUppercase == true, let c = words[i + n].first, c.isLowercase {
+                    words[i + n] = c.uppercased() + words[i + n].dropFirst()
+                }
+                words.removeSubrange(i..<(i + n))
+                collapsed = true
+                break
+            }
+            // After a collapse, look again at the same spot ("then then then").
+            if !collapsed { i += 1 }
+        }
+        return words.joined(separator: " ")
     }
 
     private static func replace(_ regex: NSRegularExpression, in text: String, with transform: (NSTextCheckingResult, NSString) -> String) -> String {
