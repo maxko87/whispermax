@@ -1,0 +1,12 @@
+{
+  "fake": {
+    "note": "Not a speech engine. Prints a prepared, slightly wrong answer for each test clip, so the tools can be tried without a real engine.",
+    "command": "cat clips/smoke/fake/{id}.txt"
+  },
+  "fake-noisy": {
+    "note": "Also not a speech engine. Wraps its prepared answer in the kind of extra lines WhisperMax prints, to try the two patterns used for the real WhisperMax entries in engines.json.",
+    "command": "echo 'Loaded fake-model in 0.1s'; echo {id}.wav '2.0s audio  0.05s to transcribe  speech=1.8s'; printf '  → '; cat clips/smoke/fake-noisy/{id}.txt",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe"
+  }
+}

@@ -1,0 +1,5 @@
+{"id": "smoke-01", "audio": "clips/smoke/smoke-01.wav", "text": "The quick brown fox jumps over the lazy dog.", "language": "en", "tags": ["plain"], "seconds": 2.5}
+{"id": "smoke-02", "audio": "clips/smoke/smoke-02.wav", "text": "Send me the report by 3 PM.", "language": "en", "tags": ["numbers"], "seconds": 1.95}
+{"id": "smoke-03", "audio": "clips/smoke/smoke-03.wav", "text": "I don't think we'll need 1,000 dollars.", "language": "en", "tags": ["numbers", "contractions"], "seconds": 2.24}
+{"id": "smoke-04", "audio": "clips/smoke/smoke-04.wav", "text": "Testing dictation on a short sentence.", "language": "en", "tags": ["plain"], "seconds": 2.22}
+{"id": "smoke-05", "audio": "clips/smoke/smoke-05.wav", "text": "The second meeting starts at 9:30 on May 21st.", "language": "en", "tags": ["numbers"], "seconds": 3.18}

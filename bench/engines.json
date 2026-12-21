@@ -1,0 +1,49 @@
+{
+  "whispermax-parakeet-v2": {
+    "note": "WhisperMax with Parakeet v2, the app's default for English. Build first (swift build -c release, in the folder above). The model must already be on this Mac, otherwise the command starts downloading it. WhisperMax prints a few status lines, then one line that starts with an arrow and holds the text; the two patterns pick out that text and the time the app measured for transcribing alone (without loading the model). Add --runs 3 to the command to let the app repeat each file and report its median time.",
+    "command": "../.build/release/WhisperMax --transcribe {audio} --model parakeet-tdt-0.6b-v2",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "whispermax-parakeet-v3": {
+    "note": "WhisperMax with Parakeet v3: 25 European languages, detected by the model itself, so no language list here.",
+    "command": "../.build/release/WhisperMax --transcribe {audio} --model parakeet-tdt-0.6b-v3",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "timeout": 300
+  },
+  "whispermax-whisper-turbo": {
+    "note": "WhisperMax with Whisper Large v3 Turbo (632 MB build). The --transcribe mode always tells Whisper the speech is English, so only English clips are run.",
+    "command": "../.build/release/WhisperMax --transcribe {audio} --model openai_whisper-large-v3-v20240930_turbo_632MB",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "whispermax-whisper-turbo-full": {
+    "note": "WhisperMax with Whisper Large v3 Turbo at full precision (1.6 GB, needs an M2 or newer). English clips only, as above.",
+    "command": "../.build/release/WhisperMax --transcribe {audio} --model openai_whisper-large-v3-v20240930",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 300
+  },
+  "whispermax-whisper-large-v3": {
+    "note": "WhisperMax with the original Whisper Large v3 (948 MB build), several times slower. English clips only, as above.",
+    "command": "../.build/release/WhisperMax --transcribe {audio} --model openai_whisper-large-v3_947MB",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "([0-9.]+)s to transcribe",
+    "languages": ["en"],
+    "timeout": 600
+  },
+  "whispermax-apple-speech": {
+    "note": "WhisperMax with the speech model built into macOS 26. This mode feeds the recording in at speaking speed, so one clip takes as long as the clip itself, and the time it reports is the wait for the final text after the audio ended, not processing time. Its speed columns therefore do not compare with the other engines; its error rates do. English only in this mode.",
+    "command": "../.build/release/WhisperMax --transcribe --apple {audio}",
+    "transcript_regex": "^\\s*→ ?(.*)$",
+    "seconds_regex": "final text ([0-9.]+)s after audio ended",
+    "languages": ["en"],
+    "timeout": 300
+  }
+}

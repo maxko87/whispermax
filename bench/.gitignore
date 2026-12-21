@@ -1,0 +1,6 @@
+# Files Python writes when it runs the scripts.
+__pycache__/
+# Output of the smoke test; made again by the commands in README.md.
+results/smoke/
+# The five sample clips are spoken by the Mac system voice; make them with make_smoke_clips.py.
+clips/smoke/*.wav
