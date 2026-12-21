@@ -7,10 +7,15 @@ Free, open-source dictation for macOS that runs entirely on your Mac. Download i
 - Double-tap fn (or fn + Space): hands-free until the next fn press.
 - Esc cancels. ⌃⌘V pastes the last dictation again.
 
-Transcription runs on the Mac. Whisper models come from
+Transcription runs on the Mac, and models are downloaded after install, never bundled. The
+recommended model for English is NVIDIA's Parakeet TDT 0.6B v2 from
+[FluidInference](https://huggingface.co/FluidInference) via
+[FluidAudio](https://github.com/FluidInference/FluidAudio): text appears a fraction of a second after
+you let go. Whisper models from
 [argmaxinc/whisperkit-coreml](https://huggingface.co/argmaxinc/whisperkit-coreml) via
-[WhisperKit](https://github.com/argmaxinc/WhisperKit) and are downloaded after install, never bundled.
-Apple Speech (macOS 26) is offered as the instant, less accurate option.
+[WhisperKit](https://github.com/argmaxinc/WhisperKit) are recommended for other languages and are the
+only ones that use the vocabulary list. Apple Speech (macOS 26) is offered as the instant, less
+accurate option.
 
 Needs a Mac with Apple silicon and macOS 14 or newer. MIT licensed, see [LICENSE](LICENSE).
 
@@ -48,7 +53,9 @@ and change the bundle id prefix. Bug reports and pull requests are welcome at
 swift test                                   # unit tests
 swift build -c release
 .build/release/WhisperMax --selftest-keys    # fn/hotkey parsing on synthetic events
-.build/release/WhisperMax --transcribe a.wav b.m4a [--model <id>] [--vocab "Acme, Kubernetes"]
+.build/release/WhisperMax --transcribe a.wav b.m4a [--model <id>] [--vocab "Acme, Kubernetes"] [--runs 3]
+.build/release/WhisperMax --transcribe a.wav --model parakeet-tdt-0.6b-v2 --gap 30   # first run after idle time
+.build/release/WhisperMax --transcribe a.wav --live eager      # replay in real time, splitting at pauses
 .build/release/WhisperMax --transcribe --apple a.wav   # Apple Speech, streamed in real time
 .build/release/WhisperMax --render-overlays /tmp      # PNGs of the recording pill states
 ```
@@ -70,17 +77,30 @@ Both scripts need Xcode signed in to the developer account (Xcode, Settings, Acc
 Apps from version 1.0.4 and earlier check `maxkolysh.com/downloads/whispermax/version.json`
 instead, which stays in place and points here.
 
-## Benchmarks (M1 Max, Whisper Large v3 Turbo 626MB, Neural Engine)
+## Benchmarks (M1 Max, Neural Engine)
 
-| Clip | Audio | Time to text |
-| --- | --- | --- |
-| Short sentence | 3.3 s | 1.2 s |
-| Two sentences | 10.7 s | 1.6 s |
-| Long paragraph | 33.4 s | 3.4 s (hands-free transcribes finished stretches while you talk, so less in practice) |
+Time for the model to produce text once the audio has ended, median of 3 runs, on eleven clips of 2 to
+13 seconds (seven of real speech, four synthetic with names and numbers) and one 60 second clip.
+Word errors are counted after normalizing case, punctuation and number spellings.
 
-Apple Speech returned final text 0.1 to 0.2 s after the audio ended on the same clips, with more
-errors on names and numbers. The encoder takes about 0.9 s on the M1's Neural Engine regardless of
-clip length, and running it on the GPU was no faster.
+| Model | 2 to 13 s clips | 60 s clip | Word errors |
+| --- | --- | --- | --- |
+| Parakeet v2 (`parakeet-tdt-0.6b-v2`) | 0.07 to 0.11 s | 0.7 s | 0.8% |
+| Parakeet v3 (`parakeet-tdt-0.6b-v3`) | 0.06 to 0.13 s | 1.0 s | 1.6% |
+| Whisper Large v3 Turbo (`openai_whisper-large-v3-v20240930_626MB`) | 1.1 to 1.8 s | 5.4 s | 0.4% |
+| Same Whisper model, `..._turbo_632MB` build | 0.7 to 1.3 s | 4.1 s | 0.4% (identical text) |
+| Whisper Small, English (`openai_whisper-small.en_217MB`) | 0.4 to 1.2 s | 3.7 s | 0.8% |
+
+In the app, Parakeet's text appears about 0.2 to 0.3 s after you let go: the app keeps recording
+0.15 s after release unless you had already stopped talking, and it runs a tiny warm-up pass while
+you talk, because the Neural Engine is about 0.08 s slower after even a few seconds idle. Parakeet
+writes stutters down as spoken; the cleanup step drops repeated words ("I I would"). Long dictations
+are split at pauses after 20 seconds and transcribed while you keep talking. Splitting at every
+pause would bring Whisper down to about 0.6 to 1.2 s but breaks capitals and punctuation at the cuts.
+
+Apple Speech returned final text 0.1 to 0.2 s after the audio ended, with more errors on names and
+numbers. The Whisper encoder takes about 0.9 s on an M1 regardless of clip length (0.5 s in the
+`_turbo_632MB` build), and running it on the GPU was no faster.
 
 ## fn key and Apple Dictation
 
