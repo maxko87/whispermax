@@ -29,7 +29,7 @@ MIT licensed, see [LICENSE](LICENSE).
 
 <!-- benchmark:start (written by bench/tools/publish.py, do not edit by hand) -->
 Measured against five other free, open-source dictation apps for Mac, on the same recordings and the
-same Mac. Two paid apps are below them, with figures others have published.
+same Mac. Two paid apps are below them, timed in other ways.
 
 <table>
 <thead>
@@ -43,9 +43,9 @@ same Mac. Two paid apps are below them, with figures others have published.
 <tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">7.4%</td><td align="right">6.7%</td><td align="right">181&nbsp;MB</td></tr>
 <tr><td>Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub></td><td align="right">142&nbsp;ms</td><td align="right">253&nbsp;ms</td><td align="right">662&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right"><b>6.8%</b></td><td align="right"><b>5.0%</b></td><td align="right">15&nbsp;MB</td></tr>
 <tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">8.0%</td><td align="right">6.7%</td><td align="right">50&nbsp;MB</td></tr>
-<tr><td colspan="8"><i>Paid apps, figures published by others</i></td></tr>
-<tr><td>Wispr&nbsp;Flow&nbsp;(paid)<br><sub>1.6.1898, cloud</sub></td><td align="right">0.6-1.3&nbsp;s†</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">335&nbsp;MB</td></tr>
-<tr><td>Superwhisper&nbsp;(paid)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">0.41&nbsp;s†</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">38&nbsp;MB</td></tr>
+<tr><td colspan="8"><i>Paid apps, not run on our recordings</i></td></tr>
+<tr><td>Wispr&nbsp;Flow&nbsp;(paid)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms†</td><td align="right">727&nbsp;ms†</td><td align="right">871&nbsp;ms†</td><td align="right">655&nbsp;ms†</td><td align="right">–</td><td align="right">–</td><td align="right">335&nbsp;MB</td></tr>
+<tr><td>Superwhisper&nbsp;(paid)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">0.41&nbsp;s‡</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">38&nbsp;MB</td></tr>
 </tbody>
 </table>
 
@@ -53,7 +53,11 @@ same Mac. Two paid apps are below them, with figures others have published.
 
 \* OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the 100 it did transcribe it gets 7.7% wrong, the same as WhisperMax (7.7%).
 
-† We did not run the paid apps. Their latency was published by Superwhisper and by the maker of Purr, another dictation app, from other recordings and other Macs, so it is a rough guide next to the rows above. The figures are for their cloud services; Superwhisper can also run a speech model on the Mac, with 0.07 s published for a newer Mac than ours. Accuracy on other recordings cannot be put in the same column. Prices: Wispr Flow $15 a month and Superwhisper $8.49 a month; both also have a limited free plan. [What others measured](bench/RESULTS.md#paid-apps).
+† From our own everyday use of Wispr Flow on the same Mac: the median wait it recorded itself for 166 dictations of about these lengths in the 30 days to December 20, 2026. It includes the trip to its servers and its clean-up of the text.
+
+‡ Published by Superwhisper for its cloud service, from other recordings. It can also run a speech model on the Mac, with 0.07 s published for a newer Mac than ours.
+
+The paid apps are a rough guide next to the rows above, and accuracy on other recordings cannot be put in the same column. Prices: Wispr Flow $15 a month and Superwhisper $8.49 a month; both also have a limited free plan. [More on the paid apps](bench/RESULTS.md#paid-apps).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="bench/charts/wait-20s-dark.svg">

@@ -83,6 +83,7 @@ def gather():
     return {"config": config, "facts": facts, "speed": speed, "accuracy": accuracy,
             "accuracy_heard": accuracy_heard, "apps": apps, "lengths": lengths,
             "published": read_json("published.json"),
+            "history": read_json("results", "summary", "wispr-flow-history.json"),
             "rounds": min(app["timing"]["rounds"] for app in apps)}
 
 
@@ -256,46 +257,68 @@ def scorecard(data):
     return [(group, lines, title) for group, lines, title, _, _, _ in measures], rows
 
 
-PAID_TITLE = "Paid apps, figures published by others"
+PAID_TITLE = "Paid apps, not run on our recordings"
 
 
 def paid_rows(data):
-    """The paid apps under the summary table: [(app, [text per column])]. We did not run them, so only the
-    latency column that fits the published clips and the installer size are filled, and none is marked best."""
+    """The paid apps under the summary table: [(app, [text per column])]. We did not run them on our
+    recordings, so their accuracy stays empty and none is marked best. Latency comes from Wispr Flow's
+    own history on the test Mac, or is a published figure for clips of about ten seconds."""
     columns, _ = scorecard(data)
+    history = data.get("history", {})
+    waits = {f"{GROUP_SHORT[group]} latency": entry["median"] for group, entry in history.get("groups", {}).items()}
+    waits["Average latency"] = history.get("average")
     rows = []
     for app in data.get("published", {}).get("paid", []):
         cells = []
         for _, _, title in columns:
-            if title == "10 s latency":
-                cells.append(app["ten_seconds"] + "\u2020")
-            elif title == "Download":
+            if title == "Download":
                 cells.append(megabytes(app["download_mb"]))
+            elif app.get("history") and title in waits:
+                cells.append(wait(waits[title]) + "\u2020")
+            elif title == "10 s latency" and "ten_seconds" in app:
+                cells.append(app["ten_seconds"] + "\u2021")
             else:
                 cells.append("\u2013")
         rows.append((app, cells))
     return rows
 
 
-def paid_note(data):
-    """What the dagger on the paid apps' latency stands for. Without the leading dagger."""
+def paid_notes(data):
+    """What the marks on the paid apps' latency stand for: [(mark, text)]."""
+    history = data["history"]
+    last = datetime.date.fromisoformat(history["until"]) - datetime.timedelta(days=1)
+    days = (datetime.date.fromisoformat(history["until"]) - datetime.date.fromisoformat(history["since"])).days
     prices = " and ".join(f"{app['name']} {app['price']}" for app in data["published"]["paid"])
-    return ("We did not run the paid apps. Their latency was published by Superwhisper and by the maker of Purr, another "
-            "dictation app, from other recordings and other Macs, so it is a rough guide next to the rows above. The figures "
-            "are for their cloud services; Superwhisper can also run a speech model on the Mac, with 0.07 s published for a "
-            f"newer Mac than ours. Accuracy on other recordings cannot be put in the same column. Prices: {prices}; both also have a limited free plan.")
-
-
-def paid_points():
-    """The paragraphs of the section on paid apps."""
     return [
-        "We did not run Wispr Flow and Superwhisper ourselves. These are figures other people published. They come from "
-        "other recordings and other Macs, so compare them within a group, not with our tables.",
+        ("\u2020", f"From our own everyday use of Wispr Flow on the same Mac: the median wait it recorded itself for "
+                   f"{history['dictations']} dictations of about these lengths in the {days} days to {long_date(last.isoformat())}. "
+                   "It includes the trip to its servers and its clean-up of the text."),
+        ("\u2021", "Published by Superwhisper for its cloud service, from other recordings. It can also run a speech model on "
+                   "the Mac, with 0.07 s published for a newer Mac than ours."),
+        ("", "The paid apps are a rough guide next to the rows above, and accuracy on other recordings cannot be put in the "
+             f"same column. Prices: {prices}; both also have a limited free plan."),
+    ]
+
+
+def paid_points(data):
+    """The paragraphs of the section on paid apps."""
+    history = data["history"]
+    groups = list(history["groups"])
+    ours = [f"{wait(history['groups'][group]['median'])} for about {GROUP_NAMES[group]}" for group in groups]
+    return [
+        "We did not run Wispr Flow and Superwhisper on our recordings. What we have is the waits Wispr Flow saved while we "
+        "used it every day on the same Mac, and figures other people published.",
+        f"Our own waits with Wispr Flow (median): {', '.join(ours[:-1])} and {ours[-1]}. These are real dictations, not test "
+        f"recordings, {history['dictations']} in all. Over our whole history since October the figure for about 10 seconds was "
+        f"lower, {wait(history['whole_history_ten_seconds'])}.",
+        "The published figures below come from other recordings and other Macs, so compare them within a group, not with our "
+        "tables.",
         "In Superwhisper's test, both paid cloud services got fewer words wrong than Parakeet v2, the speech model "
         "WhisperMax uses: 6.6% and 8.7% against 10.4%. In return your audio goes to a server, and the wait includes the "
         "trip over the network. Superwhisper can also run Parakeet on the Mac, and is then about as fast as the free apps.",
         "The two sources disagree about Wispr Flow. The 1.28 s was measured in late August 2026; Wispr Flow switched to a "
-        "new speech model on September 3 and says it aims for under 0.7 s, which fits the 0.63 s better.",
+        "new speech model on September 3 and says it aims for under 0.7 s. The 0.63 s and our own waits fit that better.",
     ]
 
 
@@ -676,15 +699,28 @@ def score_table(data):
             f'        <thead><tr>{top}</tr><tr>{second}</tr></thead>\n        <tbody>{body}</tbody>\n      </table></div>')
 
 
+def paid_captions(data, link):
+    """The notes on the paid apps as HTML paragraphs; the last one links to the section about them."""
+    notes = [e(f"{mark} {text}".strip()) for mark, text in paid_notes(data)]
+    notes[-1] += f' <a href="{link}">More on the paid apps</a>'
+    return "\n".join(f'      <p class="bm-caption">{note}</p>' for note in notes)
+
+
+def paid_captions_github(data, link):
+    notes = [f"{mark} {text}".strip() for mark, text in paid_notes(data)]
+    notes[-1] += f" [More on the paid apps]({link})."
+    return "\n\n".join(notes)
+
+
 def home_section(data):
     """The part of the home page between the two "benchmark:" comments."""
     return f"""    <section class="wm-section" id="compare">
       <h2>How it compares</h2>
-      <p>We measured WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac. Two paid apps are below them, with figures others have published.</p>
+      <p>We measured WhisperMax against five other free, open-source dictation apps for Mac, on the same recordings and the same Mac. Two paid apps are below them, timed in other ways.</p>
       {score_table(data)}
       <p class="bm-caption">{e(score_note(data))}</p>
       <p class="bm-caption">* {e(star_note(data, short=True))}</p>
-      <p class="bm-caption">\u2020 {e(paid_note(data))} <a href="/benchmark#paid">What others measured</a></p>
+{paid_captions(data, "/benchmark#paid")}
       <div class="bm-charts">
 {wait_figure(data, CHARTS[0])}
 {size_figure(data)}
@@ -731,6 +767,7 @@ def page(data):
     head = ("".join(f'<th class="bm-num">{GROUP_SHORT[group]}</th>' for group in groups)
             + '<th class="bm-num">Average</th><th class="bm-num">Faster<br>than speech</th>')
 
+    about_paid = paid_points(data)
     paid_table = "".join(
         f'        <thead><tr><th><a href="{e(source["url"])}" target="_blank" rel="noopener">{e(source["title"])}</a></th>'
         f'<th class="bm-num">Latency</th><th class="bm-num">Words wrong</th></tr></thead>\n        <tbody>'
@@ -778,8 +815,8 @@ def page(data):
     {score_table(data)}
     <p class="bm-caption">{e(score_note(data))}</p>
     <p class="bm-caption">* {e(star_note(data, short=True))}</p>
-    <p class="bm-caption">\u2020 {e(paid_note(data))} <a href="#paid">What others measured</a></p>
-    <p class="bm-own-note">We make WhisperMax, one of the six apps we measured. So that you do not have to take our word for it, the recordings are public, the scripts are in the repository, and every number we measured can be traced to a raw result.</p>
+{paid_captions(data, "#paid")}
+    <p class="bm-own-note">We make WhisperMax, one of the six apps we measured. So that you do not have to take our word for it, the recordings are public, the scripts are in the repository, and every number from them can be traced to a raw result.</p>
 
     <section class="wm-section">
       <h2>Latency after dictation</h2>
@@ -832,12 +869,14 @@ def page(data):
 
     <section class="wm-section" id="paid">
       <h2>Paid apps</h2>
-      <p>{e(paid_points()[0])}</p>
+      <p>{e(about_paid[0])}</p>
+      <p>{e(about_paid[1])}</p>
+      <p>{e(about_paid[2])}</p>
       <div class="bm-table-wrap"><table class="bm-table bm-narrow">
 {paid_table}
       </table></div>
-      <p>{e(paid_points()[1])}</p>
-      <p>{e(paid_points()[2])} (<a href="https://wisprflow.ai/canto-1-results" target="_blank" rel="noopener">Wispr Flow's own account</a>)</p>
+      <p>{e(about_paid[3])}</p>
+      <p>{e(about_paid[4])} (<a href="https://wisprflow.ai/canto-1-results" target="_blank" rel="noopener">Wispr Flow's own account</a>)</p>
     </section>
 
     <section class="wm-section" id="method">
@@ -884,7 +923,7 @@ def readme_section(data):
     """The part of the top-level README between the two "benchmark:" comments."""
     group = CHARTS[0]
     return f"""Measured against five other free, open-source dictation apps for Mac, on the same recordings and the
-same Mac. Two paid apps are below them, with figures others have published.
+same Mac. Two paid apps are below them, timed in other ways.
 
 {score_github(data)}
 
@@ -892,7 +931,7 @@ same Mac. Two paid apps are below them, with figures others have published.
 
 \\* {star_note(data, short=True)}
 
-\u2020 {paid_note(data)} [What others measured](bench/RESULTS.md#paid-apps).
+{paid_captions_github(data, "bench/RESULTS.md#paid-apps")}
 
 {picture(WAIT_CHART, f"Bar chart: latency after a {GROUP_HYPHEN[group]} dictation (time until the text is ready), for six free Mac dictation apps", "bench/charts")}
 
@@ -938,7 +977,7 @@ def results(data):
         "| App | How | Latency | Words wrong |\n| --- | --- | ---: | ---: |\n"
         + "\n".join(f"| {row['name']} | {row['detail']} | {row['latency']} | {row['wrong']} |" for row in source["rows"])
         for source in data["published"]["sources"])
-    about_paid = paid_points()
+    about_paid = paid_points(data)
     load = [value for app in apps for value in (app["timing"]["load"] or [])]
     group = CHARTS[0]
 
@@ -953,7 +992,7 @@ same recordings on the same Mac. The same results as a web page are at <{SITE}>.
 
 \\* {star_note(data, short=True)}
 
-\u2020 {paid_note(data)} [What others measured](#paid-apps).
+{paid_captions_github(data, "#paid-apps")}
 
 We make WhisperMax, one of the six we measured. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`.
@@ -1017,11 +1056,17 @@ All 23 engine settings that were scored, with confidence ranges and the score pe
 
 {about_paid[0]}
 
+{about_paid[1]} The medians are in
+[`results/summary/wispr-flow-history.json`](results/summary/wispr-flow-history.json), worked out by
+[`tools/flow_history.py`](tools/flow_history.py), which reads only the timing columns.
+
+{about_paid[2]}
+
 {paid_tables}
 
-{about_paid[1]}
+{about_paid[3]}
 
-{about_paid[2]} ([Wispr Flow's own account](https://wisprflow.ai/canto-1-results))
+{about_paid[4]} ([Wispr Flow's own account](https://wisprflow.ai/canto-1-results))
 
 ## How this was measured
 
@@ -1104,7 +1149,7 @@ def main():
     for app, cells in rows:
         print(f"{app['name']:12s} " + "  ".join(f"{text + ('*' if best else ''):>9s}" for text, best in cells))
     for app, cells in paid_rows(data):
-        print(f"{app['name']:12s} " + "  ".join(f"{text:>9s}" for text in cells) + "  (paid, published by others)")
+        print(f"{app['name']:12s} " + "  ".join(f"{text:>9s}" for text in cells) + "  (paid)")
     print("Columns: " + ", ".join(plain for _, _, plain in columns) + " (a star after a number = best)")
     print("Wrote docs/benchmark.html, .css and .js, the summary in docs/index.html and README.md, RESULTS.md, "
           "charts/ and results/summary/speed.json")

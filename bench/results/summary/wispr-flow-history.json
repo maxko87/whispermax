@@ -1,0 +1,52 @@
+{
+ "note": "Medians from Wispr Flow's own history on the test Mac, written by tools/flow_history.py. Everyday dictations, not the benchmark's recordings. Seconds.",
+ "since": "2026-11-21",
+ "until": "2026-12-21",
+ "spans": {
+  "5": [
+   4,
+   7
+  ],
+  "10": [
+   8,
+   15
+  ],
+  "20": [
+   15,
+   25
+  ],
+  "30": [
+   25,
+   40
+  ],
+  "60": [
+   45,
+   75
+  ]
+ },
+ "groups": {
+  "5": {
+   "median": 0.471,
+   "dictations": 27
+  },
+  "10": {
+   "median": 0.547,
+   "dictations": 46
+  },
+  "20": {
+   "median": 0.727,
+   "dictations": 33
+  },
+  "30": {
+   "median": 0.661,
+   "dictations": 37
+  },
+  "60": {
+   "median": 0.871,
+   "dictations": 23
+  }
+ },
+ "dictations": 166,
+ "average": 0.6554,
+ "whole_history_ten_seconds": 0.473
+}
