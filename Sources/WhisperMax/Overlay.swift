@@ -52,10 +52,11 @@ final class OverlayController {
     func show(_ mode: OverlayModel.Mode) {
         hideWorkItem?.cancel()
         if case .listening = model.mode, case .listening = mode {} else if case .listening = mode { model.resetLevels() }
-        // Appearing from nothing is quick, so the pill is on screen within a frame or two of the key
-        // press; changes between visible states keep the softer spring.
-        let appearing = model.mode == .hidden
-        withAnimation(appearing ? .easeOut(duration: 0.08) : .spring(response: 0.28, dampingFraction: 0.8)) { model.mode = mode }
+        // Appearing, and turning into the hands-free pill on a double tap, are quick, so the pill is
+        // on screen within a frame or two of the key press. Other changes keep the softer spring.
+        var quick = model.mode == .hidden
+        if case .listening = model.mode, case .listening = mode { quick = true }
+        withAnimation(quick ? .easeOut(duration: 0.08) : .spring(response: 0.28, dampingFraction: 0.8)) { model.mode = mode }
         if case .listening(let handsFree) = mode {
             panel.ignoresMouseEvents = !handsFree
         } else {
