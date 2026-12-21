@@ -54,10 +54,14 @@ enum MicTest {
             let dead = CommandLine.arguments.contains("--dead") && run % 3 == 0
             if dead {
                 recorder.stalledStartsForTesting = 100
-                length = 5
+                // The recorder gives up after about 6 s on the built-in microphone and 12 s on
+                // others. Hold longer than that; the loop below ends as soon as the error arrives.
+                length = 15
                 note = "  (microphone made to stay silent)"
             } else if CommandLine.arguments.contains("--stall"), run % 2 == 0 {
                 recorder.stalledStartsForTesting = 1
+                // Long enough for the recorder to notice the silence (1.5 to 3 s) and restart.
+                length = max(length, 5)
                 note = "  (microphone made to stall once)"
             }
             let started = Date()
@@ -68,7 +72,7 @@ enum MicTest {
             }
             var firstAudio: Double?
             var soundPlayed = false
-            while Date().timeIntervalSince(started) < length {
+            while Date().timeIntervalSince(started) < length, !(dead && startError != nil) {
                 let t = Date().timeIntervalSince(started)
                 if !soundPlayed, t >= 0.12 { soundPlayed = true; Sounds.start() }
                 if firstAudio == nil, recorder.sampleCount > 0 { firstAudio = t }

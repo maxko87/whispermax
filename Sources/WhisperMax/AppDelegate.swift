@@ -313,11 +313,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             print(String(format: "Speech model ready after %.0fs.", Date().timeIntervalSince(launched)))
             controller.stalledMicrophoneStartsForTesting = stalledStarts
             let key = controller.monitor
-            key.onHotkeyDown?()
             if handsFree {
-                await pause(0.08); key.onHotkeyUp?()
-                await pause(0.12); key.onHotkeyDown?()
-                await pause(0.08); key.onHotkeyUp?()
+                // A double tap only counts when both taps are short and close together, and on a
+                // busy Mac these pauses overrun. So check that the recording stayed on, and tap
+                // again if it did not.
+                var locked = false
+                for attempt in 1...5 where !locked {
+                    key.onHotkeyDown?()
+                    await pause(0.08); key.onHotkeyUp?()
+                    await pause(0.12); key.onHotkeyDown?()
+                    await pause(0.08); key.onHotkeyUp?()
+                    await pause(0.7)
+                    locked = controller.isRecording
+                    if !locked {
+                        print("Double tap \(attempt) did not register; trying again.")
+                        await pause(0.5)
+                    }
+                }
+                guard locked else { print("The simulated double tap never registered."); exit(1) }
+            } else {
+                key.onHotkeyDown?()
             }
             print("LISTENING")
             await pause(seconds)
