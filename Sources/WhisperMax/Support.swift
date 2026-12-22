@@ -139,6 +139,9 @@ final class History: ObservableObject {
         let latency: Double
         /// Which speech model produced it. Missing in entries from before 1.0.2.
         var model: String? = nil
+        /// True for a dictation cancelled with Escape or the X, so it was never typed. False once
+        /// that was undone. Missing for all others.
+        var cancelled: Bool? = nil
     }
 
     @Published private(set) var entries: [Entry] = []
@@ -150,19 +153,31 @@ final class History: ObservableObject {
         }
     }
 
-    var last: Entry? { entries.first }
+    /// The last dictation that was typed, for pasting it again.
+    var last: Entry? { entries.first { $0.cancelled != true } }
 
     /// Typical time from letting go of the key to the text being ready, over the last 20
-    /// dictations with this model, once there are at least 3.
+    /// dictations with this model, once there are at least 3. Cancelled ones don't count, since
+    /// nobody waited for them.
     func typicalLatency(model: String) -> (seconds: Double, count: Int)? {
-        let recent = entries.lazy.filter { $0.model == model }.prefix(20).map(\.latency).sorted()
+        let recent = entries.lazy.filter { $0.model == model && $0.cancelled == nil }.prefix(20).map(\.latency).sorted()
         guard recent.count >= 3 else { return nil }
         return (recent[recent.count / 2], recent.count)
     }
 
-    func add(_ text: String, audioSeconds: Double, latency: Double, model: String?) {
-        entries.insert(Entry(text: text, date: Date(), audioSeconds: audioSeconds, latency: latency, model: model), at: 0)
+    @discardableResult
+    func add(_ text: String, audioSeconds: Double, latency: Double, model: String?, cancelled: Bool? = nil) -> Entry.ID {
+        let entry = Entry(text: text, date: Date(), audioSeconds: audioSeconds, latency: latency, model: model, cancelled: cancelled)
+        entries.insert(entry, at: 0)
         if entries.count > 100 { entries.removeLast(entries.count - 100) }
+        save()
+        return entry.id
+    }
+
+    /// A cancelled dictation was typed after all.
+    func undoCancel(_ id: Entry.ID) {
+        guard let i = entries.firstIndex(where: { $0.id == id }) else { return }
+        entries[i].cancelled = false
         save()
     }
 

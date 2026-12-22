@@ -138,7 +138,7 @@ struct SettingsView: View {
                      ? "Talk, then let go. The text is copied, so press ⌘V to paste it."
                      : "Talk, then let go. The text is pasted where your cursor is.")
             HowToRow(keys: "Double-tap \(settings.hotkey.shortName)", text: "Hands-free: keeps listening until you press \(settings.hotkey.shortName) again.")
-            HowToRow(keys: "esc", text: "Cancel the current recording.")
+            HowToRow(keys: "esc", text: "Cancel. You can undo for 10 seconds, and the text stays in Recent dictations.")
             if settings.hotkey == .fn, Distribution.isAppStore {
                 HowToRow(keys: "Tip", text: "In System Settings, Keyboard, set “Press 🌐 key to” Do Nothing, and under Dictation set Shortcut to anything but “Press 🌐 Twice”. Otherwise fn also opens the emoji picker or Apple's own dictation.")
             }
@@ -358,7 +358,7 @@ private struct HistoryRow: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.text).lineLimit(3).textSelection(.enabled)
-                Text("\(entry.date.formatted(date: .omitted, time: .shortened)) · \(String(format: "%.1f", entry.audioSeconds))s of audio · ready in \(String(format: "%.2f", entry.latency))s")
+                Text("\(entry.date.formatted(date: .omitted, time: .shortened)) · \(String(format: "%.1f", entry.audioSeconds))s of audio · \(entry.cancelled == true ? "cancelled" : "ready in \(String(format: "%.2f", entry.latency))s")")
                     .font(.caption2).foregroundStyle(.secondary)
             }
             Spacer()
