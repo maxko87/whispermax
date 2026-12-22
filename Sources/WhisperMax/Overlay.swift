@@ -7,7 +7,7 @@ final class OverlayModel: ObservableObject {
         case hidden
         case listening(handsFree: Bool)
         case transcribing
-        /// The recording was just cancelled, with a button to undo that.
+        /// The recording was just cancelled, with buttons to undo that or to close the offer.
         case cancelled
         case message(String)
     }
@@ -18,6 +18,7 @@ final class OverlayModel: ObservableObject {
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
     var onUndo: (() -> Void)?
+    var onDismissUndo: (() -> Void)?
 
     func push(level: Float) {
         levels.removeFirst()
@@ -132,8 +133,9 @@ struct OverlayView: View {
                 }
             case .cancelled:
                 pill {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 8) {
                         label("Cancelled")
+                            .padding(.trailing, 2)
                         Button { model.onUndo?() } label: {
                             label("Undo")
                                 .padding(.horizontal, 10)
@@ -142,6 +144,9 @@ struct OverlayView: View {
                         }
                         .buttonStyle(.plain)
                         .help("Bring this dictation back")
+                        // On the right: the recording pill's X is on the left, so a double click on
+                        // that one can't close this too.
+                        circleButton(systemName: "xmark", tint: .white.opacity(0.18), help: "Close (Esc)") { model.onDismissUndo?() }
                     }
                     .padding(.leading, 14)
                     .padding(.trailing, 6)

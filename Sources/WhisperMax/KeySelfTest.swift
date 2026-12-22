@@ -10,7 +10,8 @@ enum KeySelfTest {
         monitor.onHotkeyDown = { log.append("down") }
         monitor.onHotkeyUp = { log.append("up") }
         monitor.onOtherKeyDown = { code, _ in log.append("key\(code)"); return code == 49 }
-        monitor.onEscape = { log.append("esc"); return true }
+        var escapeTaken = true
+        monitor.onEscape = { log.append("esc"); return escapeTaken }
 
         func flags(_ keyCode: CGKeyCode, _ flags: CGEventFlags, raw: UInt64 = 0) -> CGEvent {
             let e = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true)!
@@ -62,6 +63,14 @@ enum KeySelfTest {
         check("escape goes to the escape handler", ["esc"], swallowed: [true]) {
             [monitor.handle(type: .keyDown, event: key(53)) == nil]
         }
+        func heldEscape() -> [Bool] {
+            let again = key(53)
+            again.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+            return [key(53), again, again].map { monitor.handle(type: .keyDown, event: $0) == nil }
+        }
+        check("holding escape is one escape, so it can't cancel and then close Undo", ["esc"], swallowed: [true, true, true], heldEscape)
+        escapeTaken = false
+        check("holding an escape we don't need reaches the app in front", ["esc"], swallowed: [false, false, false], heldEscape)
         check("our own pasted ⌘V is ignored", [], swallowed: [false]) {
             let e = key(9, .maskCommand)
             e.setIntegerValueField(.eventSourceUserData, value: HotkeyMonitor.syntheticEventMarker)

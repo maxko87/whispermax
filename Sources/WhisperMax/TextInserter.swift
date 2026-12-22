@@ -9,11 +9,18 @@ enum TextInserter {
         case copiedOnly
     }
 
+    /// keepOnClipboard leaves the text there afterwards, like a normal copy, instead of what was there before.
     @discardableResult
-    static func insert(_ text: String) -> Outcome {
+    static func insert(_ text: String, keepOnClipboard: Bool = false) -> Outcome {
         if Distribution.isAppStore {
             copy(text)
             return .copiedOnly
+        }
+        if keepOnClipboard {
+            copy(text)
+            guard AXIsProcessTrusted() else { return .copiedOnly }
+            postCommandV()
+            return .pasted
         }
         let pb = NSPasteboard.general
         let saved = snapshot(pb)

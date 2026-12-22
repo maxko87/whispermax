@@ -23,6 +23,8 @@ final class HotkeyMonitor {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private(set) var isHotkeyDown = false
+    /// Whether the Escape press being held down was swallowed, so that its repeats are too.
+    private var escapeSwallowed = false
 
     var isRunning: Bool { tap != nil }
 
@@ -84,7 +86,10 @@ final class HotkeyMonitor {
                 return hidesFnFromSystem ? nil : Unmanaged.passUnretained(event)
             }
             if keyCode == 53 { // Escape
-                return (onEscape?() ?? false) ? nil : Unmanaged.passUnretained(event)
+                // Holding Escape repeats it. One press is one Escape: a repeat must not go on to close
+                // the Undo that the press just brought up, nor reach the app in front.
+                if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 { escapeSwallowed = onEscape?() ?? false }
+                return escapeSwallowed ? nil : Unmanaged.passUnretained(event)
             }
             if event.getIntegerValueField(.keyboardEventAutorepeat) != 0, isHotkeyDown {
                 return Unmanaged.passUnretained(event)

@@ -80,6 +80,7 @@ final class DictationController {
             self.cancelWithUndo()
         }
         overlay.model.onUndo = { [weak self] in self?.undoCancel() }
+        overlay.model.onDismissUndo = { [weak self] in self?.dismissUndo() }
 
         monitor.onHotkeyDown = { [weak self] in
             MainActor.assumeIsolated { self?.hotkeyDown() }
@@ -119,6 +120,11 @@ final class DictationController {
     }
 
     private func escape() -> Bool {
+        // Escape again, while Undo is on offer, closes that.
+        if !isRecording, undoable != nil, overlay.model.mode == .cancelled {
+            dismissUndo()
+            return true
+        }
         let result = machine.escape()
         apply(result.actions)
         return result.swallow
@@ -349,8 +355,8 @@ final class DictationController {
     }
 
     /// Pastes the text, or copies it in the App Store build.
-    private func insert(_ text: String) {
-        let outcome = TextInserter.insert(settings.addTrailingSpace ? text + " " : text)
+    private func insert(_ text: String, keepOnClipboard: Bool = false) {
+        let outcome = TextInserter.insert(settings.addTrailingSpace ? text + " " : text, keepOnClipboard: keepOnClipboard)
         Telemetry.shared.dictated()
         if outcome == .copiedOnly {
             overlay.show(.message("Copied. Press ⌘V to paste"))
@@ -377,8 +383,7 @@ final class DictationController {
         overlay.show(.cancelled)
         DispatchQueue.main.asyncAfter(deadline: .now() + CancelledDictation.undoSeconds) { [weak self] in
             guard let self, self.undoable === cancelled else { return }
-            self.undoable = nil
-            if self.overlay.model.mode == .cancelled { self.overlay.hide() }
+            self.dismissUndo()
         }
 
         let language = settings.languageCode
@@ -392,6 +397,12 @@ final class DictationController {
             if cancelled.awaited { self.transcriptionDone() }
         }
         onStateChange?()
+    }
+
+    /// Time ran out, Escape again, or the X next to Undo. The text stays in the recent dictations.
+    private func dismissUndo() {
+        undoable = nil
+        if overlay.model.mode == .cancelled { overlay.hide() }
     }
 
     private func undoCancel() {
@@ -411,7 +422,8 @@ final class DictationController {
                                                 model: transcriber.readyModelID, cancelled: true)
                 NSLog("WhisperMax: \(String(format: "%.1f", cancelled.audioSeconds))s of audio, cancelled and kept in the recent dictations")
             case .type(let text):
-                insert(text)
+                // Also left on the clipboard, in case the cursor has moved since.
+                insert(text, keepOnClipboard: true)
                 if let id = cancelled.entryID { history.undoCancel(id) }
             case .showTranscribing:
                 cancelled.awaited = true
