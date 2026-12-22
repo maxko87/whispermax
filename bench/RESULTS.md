@@ -1,17 +1,17 @@
 # MicDrop Bench
 
-You stop talking. How long until your words show up?
+Which Mac dictation app is the best? Eight apps, compared on speed, accuracy and size. WhisperMax leads on speed and size, Handy on accuracy.
 
-**The wait after a 10-second dictation**
+**Speed: the wait after a 10-second dictation**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/micdrop-dark.svg">
   <img alt="Bar chart: how long eight dictation apps make you wait after a 10-second dictation, with a blink for scale" src="charts/micdrop-light.svg" width="760">
 </picture>
 
-- **1 blink is all the free apps need.** All six have your text ready 103 to 168 ms after a 10-second dictation. A blink takes 100 to 400 ms.
-- **5x longer with the $15/mo app.** Wispr Flow took 547 ms in our own daily use, against 103 ms for WhisperMax. Your voice goes to a server and comes back cleaned up, and that trip takes time.
-- **4 of 5 is not a clean sweep.** WhisperMax is the fastest at four of the five lengths we timed, but fifth of six at 30 seconds. Handy also gets fewer words wrong: 5.0% against 6.1%.
+- **Speed: 5x faster than the $15/mo app.** WhisperMax has your text ready in 103 ms, Wispr Flow in 547 ms in our own daily use. WhisperMax is the fastest free app at four of the five lengths we timed, but fifth of six at 30 seconds.
+- **Accuracy: 5.0% of words wrong: Handy wins.** WhisperMax gets 6.1% wrong on the same dictated messages. The worst of the six free apps gets 7.0%.
+- **Size: 3.5 MB is the smallest download.** That is WhisperMax. The other free apps are 15 to 374 MB. All six then add a speech model of 464 to 802 MB.
 
 <table>
 <thead>

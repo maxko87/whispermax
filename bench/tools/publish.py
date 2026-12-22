@@ -39,7 +39,8 @@ from speed_report import read_rows, summarize, wait_text as wait  # noqa: E402
 REPO = "https://github.com/maxko87/whispermax"
 SITE = "https://whispermax.app/micdrop"
 NAME = "MicDrop Bench"
-ASK = "You stop talking. How long until your words show up?"
+ASK = "Which Mac dictation app is the best?"
+HOW = "Eight apps, compared on speed, accuracy and size."
 GROUP_NAMES = {"5": "5 seconds", "10": "10 seconds", "20": "20 seconds", "30": "30 seconds", "60": "1 minute"}
 GROUP_SHORT = {"5": "5 s", "10": "10 s", "20": "20 s", "30": "30 s", "60": "1 min"}
 GROUP_HYPHEN = {"5": "5-second", "10": "10-second", "20": "20-second", "30": "30-second", "60": "1-minute"}
@@ -220,40 +221,62 @@ def sentences(data):
 
 
 def takeaways(data):
-    """The three findings shown as headlines: [(big text, headline, sentence)], worked out from the numbers."""
+    """The three findings shown as headlines, one per thing measured: [(measure, big text, headline, sentence)]."""
     apps = data["apps"]
     ours = next(app for app in apps if app.get("ours"))
+    others = [app for app in apps if app is not ours]
 
     def at(app, group):
         return app["timing"]["groups"][group]["median"]
 
-    waits = sorted(at(app, RACE) for app in apps)
-    if waits[-1] * 1000 > BLINK[1]:
-        sys.exit("Not every free app is done within a blink any more: rewrite the first finding.")
+    def wrong(app):
+        return app["words_wrong"]["by_source"]["dictation"]
+
     flow = data["history"]["groups"][RACE]["median"]
-    if flow <= waits[-1]:
-        sys.exit("Wispr Flow is no longer slower than the free apps: rewrite the second finding.")
+    if at(ours, RACE) > min(at(app, RACE) for app in apps) or flow <= max(at(app, RACE) for app in apps):
+        sys.exit("WhisperMax is no longer the fastest, or Wispr Flow no longer the slowest: rewrite the finding about speed.")
+    if ours["download_mb"] > min(app["download_mb"] for app in apps):
+        sys.exit("WhisperMax is no longer the smallest download: rewrite the finding about size.")
     groups = list(data["config"]["groups"])
     ranks = {group: sorted(apps, key=lambda app: at(app, group)).index(ours) + 1 for group in groups}
     won = [group for group in groups if ranks[group] == 1]
     worst = max(groups, key=lambda group: ranks[group])
     ordinals = {2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "last"}
-    accurate = min(apps, key=lambda app: app["words_wrong"]["by_source"]["dictation"])
-    wrong = {app["name"]: f"{app['words_wrong']['by_source']['dictation']:.1f}%" for app in (accurate, ours)}
+    accurate = min(apps, key=wrong)
+    if accurate is ours:
+        sys.exit("WhisperMax is now the most accurate: rewrite the finding about accuracy.")
     count = WORDS.get(len(apps), len(apps))
     price = next(app["price"] for app in data["published"]["paid"] if app.get("history"))
+    models = sorted(app["model_mb"] for app in apps)
     return [
-        ("1 blink", "is all the free apps need",
-         f"All {count} have your text ready {waits[0] * 1000:.0f} to {waits[-1] * 1000:.0f} ms after a 10-second dictation. "
-         f"A blink takes {BLINK[0]} to {BLINK[1]} ms."),
-        (f"{flow / at(ours, RACE):.0f}x", f"longer with the {price} app",
-         f"Wispr Flow took {wait(flow)} in our own daily use, against {wait(at(ours, RACE))} for WhisperMax. Your voice goes to a "
-         "server and comes back cleaned up, and that trip takes time."),
-        (f"{len(won)} of {len(groups)}", "is not a clean sweep",
-         f"WhisperMax is the fastest at {WORDS[len(won)]} of the {WORDS[len(groups)]} lengths we timed, but {ordinals[ranks[worst]]} of "
-         f"{count} at {GROUP_NAMES[worst]}. {accurate['name']} also gets fewer words wrong: {wrong[accurate['name']]} against "
-         f"{wrong['WhisperMax']}."),
+        ("Speed", f"{flow / at(ours, RACE):.0f}x", f"faster than the {price} app",
+         f"WhisperMax has your text ready in {wait(at(ours, RACE))}, Wispr Flow in {wait(flow)} in our own daily use. WhisperMax is the "
+         f"fastest free app at {WORDS[len(won)]} of the {WORDS[len(groups)]} lengths we timed, but {ordinals[ranks[worst]]} of {count} "
+         f"at {GROUP_NAMES[worst]}."),
+        ("Accuracy", f"{wrong(accurate):.1f}%", f"of words wrong: {accurate['name']} wins",
+         f"WhisperMax gets {wrong(ours):.1f}% wrong on the same dictated messages. The worst of the {count} free apps gets "
+         f"{max(wrong(app) for app in apps):.1f}%."),
+        ("Size", megabytes(ours["download_mb"]), "is the smallest download",
+         f"That is WhisperMax. The other free apps are {min(app['download_mb'] for app in others):.0f} to "
+         f"{max(app['download_mb'] for app in others):.0f} MB. All {count} then add a speech model of {models[0]:.0f} to "
+         f"{models[-1]:.0f} MB."),
     ]
+
+
+def verdict(data):
+    """Who leads each part of the leaderboard, in one line. Counts the free apps only: they had the same test."""
+    columns, rows = scorecard(data)
+    leaders = {}
+    for index, (group, _, _) in enumerate(columns):
+        for app, cells in rows:
+            if cells[index][1]:
+                leaders.setdefault(group, set()).add(app["name"])
+    if any(len(names) != 1 for names in leaders.values()):
+        sys.exit("A part of the leaderboard has more than one leader: rewrite the verdict.")
+    speed, accuracy, size = (next(iter(leaders[group])) for group in (LATENCY, ACCURACY, "Size"))
+    if speed != size or speed == accuracy:
+        sys.exit("The leaders have changed: rewrite the verdict.")
+    return f"{speed} leads on speed and size, {accuracy} on accuracy."
 
 
 LATENCY = "Latency after a dictation of"
@@ -531,7 +554,8 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
 .md-hero { position: relative; padding: 74px 0 34px; }
 .md-hero h1 { font-size: 84px; font-weight: 800; letter-spacing: -0.045em; line-height: 0.95; margin: 0 0 20px; }
 .md-hero h1 span { color: var(--md-ours); }
-.md-ask { font-size: 23px; line-height: 1.35; letter-spacing: -0.01em; margin: 0; max-width: 460px; color: var(--md-ink); }
+.md-ask { font-size: 23px; line-height: 1.4; letter-spacing: -0.01em; margin: 0; max-width: 560px; color: var(--md-ink); }
+.md-ask span { color: var(--md-soft); }
 .md-mic { position: absolute; right: 30px; bottom: 0; width: 176px; height: auto; transform-origin: 50% 60%; }
 .md-race { margin: 0; padding: 22px 26px 20px; border-radius: 18px; background: rgba(255,255,255,0.055); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
 .md-race figcaption { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; font-size: 16px; font-weight: 650; }
@@ -554,6 +578,7 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
 .md-main { max-width: 860px; padding-top: 56px; }
 .md-finds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 34px; margin: 0 0 58px; }
 .md-finds h2 { font-size: 17px; font-weight: 650; line-height: 1.3; margin: 0 0 8px; }
+.md-finds h2 small { display: block; font-size: 14px; font-weight: 600; color: var(--wm-muted); margin: 0 0 4px; }
 .md-finds h2 b { display: block; font-size: 42px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; color: var(--wm-accent); }
 .md-finds p { font-size: 15px; color: var(--wm-muted); margin: 0; }
 .md-main > h2, .md-fine h2 { font-size: 26px; font-weight: 750; letter-spacing: -0.02em; margin: 0 0 14px; }
@@ -726,7 +751,7 @@ def race(rows, title, foot="", button="Drop the mic again"):
             + (f'\n<p class="md-foot">{foot}</p>' if foot else "") + "</figure>")
 
 
-RACE_TITLE = f"The wait after a {GROUP_HYPHEN[RACE]} dictation"
+RACE_TITLE = f"Speed: the wait after a {GROUP_HYPHEN[RACE]} dictation"
 
 
 def main_race(data, more="#paid", button="Drop the mic again"):
@@ -773,8 +798,8 @@ def score_table(data):
 def home_section(data):
     """The part of the home page between the two "benchmark:" comments."""
     return f"""    <section class="wm-section" id="compare">
-      <h2>How fast is it?</h2>
-      <p>{e(ASK)} We timed it for eight dictation apps and called it <a href="/micdrop">{e(NAME)}</a>.</p>
+      <h2>How it compares</h2>
+      <p>{e(ASK)} <a href="/micdrop">{e(NAME)}</a> compares eight on speed, accuracy and size.</p>
       <div class="md-stage md-home">
 {main_race(data, "/micdrop#paid", "Replay")}
       </div>
@@ -866,7 +891,7 @@ def card(data, kind):
 .md-url {{ position: absolute; right: 64px; top: 44px; font-size: 18px; font-weight: 600; color: var(--md-soft); }}
 </style></head>
 <body class="md-body"><div class="md-stage md-card-{kind}"><div class="md-wrap"><span class="md-url">whispermax.app/micdrop</span>
-<div class="md-hero"><h1>{title}</h1><p class="md-ask">{e(ASK)}</p>{MIC if kind in ("race", "film") else ""}</div>
+<div class="md-hero"><h1>{title}</h1><p class="md-ask">{e(ASK if kind != "lost" else "Speed, on 30-second dictations")}</p>{MIC if kind in ("race", "film") else ""}</div>
 {body}</div></div></body></html>
 """
 
@@ -914,13 +939,13 @@ def page(data):
         for source in data["published"]["sources"])
     method = "".join(f"<div><dt>{e(title)}</dt><dd>{e(text)}</dd></div>" for title, text in method_points(data))
     limit_items = "".join(f"<li>{e(text)}</li>" for text in limits())
-    finds = "\n".join(f"<div><h2><b>{e(big)}</b>{e(headline)}</h2><p>{e(text)}</p></div>" for big, headline, text in takeaways(data))
-    description = f"{ASK} Eight Mac dictation apps, one clock."
+    finds = "\n".join(f"<div><h2><small>{e(label)}</small><b>{e(big)}</b>{e(headline)}</h2><p>{e(text)}</p></div>" for label, big, headline, text in takeaways(data))
+    description = f"{ASK} {HOW}"
 
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
-{head(NAME + ": how long does your dictation app make you wait?", description)}
+{head(NAME + ": which Mac dictation app is the best?", description)}
 </head>
 <body class="md-body">
   <div class="md-stage">
@@ -932,7 +957,7 @@ def page(data):
       </div>
       <div class="md-hero">
         <h1>MicDrop <span>Bench</span></h1>
-        <p class="md-ask">{e(ASK)}</p>
+        <p class="md-ask">{e(ASK)}<br><span>{e(HOW)}</span></p>
         {MIC}
       </div>
 {main_race(data)}
@@ -945,6 +970,7 @@ def page(data):
     </div>
 
     <h2>The leaderboard</h2>
+    <p>{e(verdict(data))}</p>
     {score_table(data)}
     <p class="bm-caption">{e(score_note(data))} {e(paid_note(data))}</p>
 
@@ -952,7 +978,7 @@ def page(data):
       <h2>Check our work</h2>
       <p>We make WhisperMax, so do not take our word for it. The recordings, the scripts and every raw result are <a href="{REPO}/tree/main/bench" target="_blank" rel="noopener">public</a>.</p>
 
-      <details id="method"><summary>How we timed it</summary><div>
+      <details id="method"><summary>How we measured it</summary><div>
         <dl class="bm-method">{method}</dl>
       </div></details>
 
@@ -1032,7 +1058,7 @@ CHART_ALT = f"Bar chart: how long eight dictation apps make you wait after a {GR
 
 def readme_section(data):
     """The part of the top-level README between the two "benchmark:" comments."""
-    return f"""{ASK} [{NAME}]({SITE}) times it.
+    return f"""{ASK} [{NAME}]({SITE}) compares eight on speed, accuracy and size. {verdict(data)}
 
 **{RACE_TITLE}**
 
@@ -1087,10 +1113,10 @@ def results(data):
     about_paid = paid_points(data)
     load = [value for app in apps for value in (app["timing"]["load"] or [])]
 
-    finds = "\n".join(f"- **{big} {headline}.** {text}" for big, headline, text in takeaways(data))
+    finds = "\n".join(f"- **{label}: {big} {headline}.** {text}" for label, big, headline, text in takeaways(data))
     return f"""# {NAME}
 
-{ASK}
+{ASK} {HOW} {verdict(data)}
 
 **{RACE_TITLE}**
 

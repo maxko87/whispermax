@@ -28,9 +28,9 @@ MIT licensed, see [LICENSE](LICENSE).
 ## How it compares
 
 <!-- benchmark:start (written by bench/tools/publish.py, do not edit by hand) -->
-You stop talking. How long until your words show up? [MicDrop Bench](https://whispermax.app/micdrop) times it.
+Which Mac dictation app is the best? [MicDrop Bench](https://whispermax.app/micdrop) compares eight on speed, accuracy and size. WhisperMax leads on speed and size, Handy on accuracy.
 
-**The wait after a 10-second dictation**
+**Speed: the wait after a 10-second dictation**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="bench/charts/micdrop-dark.svg">

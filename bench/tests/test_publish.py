@@ -107,7 +107,11 @@ class PageTest(unittest.TestCase):
             self.assertEqual(label.endswith("*"), kind == "paid", name)
 
     def test_the_findings_name_the_length_where_we_do_badly(self):
-        self.assertIn("fifth of six at 30 seconds", " ".join(text for _, _, text in publish.takeaways(self.data)))
+        self.assertIn("fifth of six at 30 seconds", " ".join(text for _, _, _, text in publish.takeaways(self.data)))
+
+    def test_there_is_a_finding_for_each_thing_measured_and_a_verdict(self):
+        self.assertEqual([label for label, _, _, _ in publish.takeaways(self.data)], ["Speed", "Accuracy", "Size"])
+        self.assertEqual(publish.verdict(self.data), "WhisperMax leads on speed and size, Handy on accuracy.")
 
     def test_the_page_says_who_made_it_and_links_only_to_sections_it_has(self):
         text = publish.page(self.data)
