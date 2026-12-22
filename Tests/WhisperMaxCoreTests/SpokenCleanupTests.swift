@@ -136,4 +136,14 @@ final class SpokenCleanupTests: XCTestCase {
         check("That's what they get, get over it.", "That's what they get, get over it.")
         check("Let it be, be patient.", "Let it be, be patient.")
     }
+
+    func testSpokenEllipsis() {
+        XCTAssertEqual(TextCleanup.clean("I was thinking, dot dot dot, maybe we should wait."), "I was thinking... maybe we should wait.")
+        XCTAssertEqual(TextCleanup.clean("Well, dot, dot, dot."), "Well...")
+        XCTAssertEqual(TextCleanup.clean("Dot dot dot and then nothing."), "...and then nothing.")
+        XCTAssertEqual(TextCleanup.clean("Loading dot dot dot"), "Loading...")
+        XCTAssertEqual(TextCleanup.clean("Put a dot. Then another dot."), "Put a dot. Then another dot.")
+        XCTAssertEqual(SpokenCleanup.clean(TextCleanup.clean("I was thinking dot dot dot maybe we wait.")), "I was thinking... maybe we wait.")
+        XCTAssertEqual(SpokenCleanup.clean(TextCleanup.clean("Run cd dot dot slash dot dot slash assets.")), "Run cd ../../assets.")
+    }
 }

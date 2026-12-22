@@ -30,6 +30,8 @@ enum WrittenForms {
         out = Rewrite.sub(#"\b([a-z0-9]+(?:\s+dash\s+[a-z0-9]+)+)(?=\s+dot\s+(?:"# + ext + #")\b)"#, out) { joined($0[1]).lowercased() }
         out = Rewrite.sub(#"\blocalhost\s+colon\s+(\d+)((?:\s+slash\s+[a-z0-9_-]+)*)"#, out) { "localhost:" + $0[1] + slashed($0[2]).lowercased() }
         out = Rewrite.sub(#"\bslash\s+((?:var|etc|usr|tmp|home|opt|users|api|dev|bin)(?:\s+slash\s+[a-z0-9_.-]+)*)"#, out) { "/" + slashed($0[1]).lowercased() }
+        // cd dot dot slash source
+        out = Rewrite.sub(#"\b(?:dot dot slash\s+)+"#, out) { String(repeating: "../", count: $0[0].components(separatedBy: "slash").count - 1) }
         // src slash components slash button
         out = Rewrite.sub(#"\b(source|src|app|api|lib|docs|etc|usr|var|tmp|bin|packages|tests?|components|utils|services|public|assets|scripts|config)((?:\s+slash\s+[a-z0-9_.-]+)+)"#, out) {
             $0[1].lowercased() + slashed($0[2])

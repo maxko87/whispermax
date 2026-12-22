@@ -20,7 +20,7 @@ public enum SpokenCleanup {
         out = FalseStarts.settle(out)
         out = dropOpeners(out)
         out = Rewrite.sub(#"[ \t]{2,}"#, " ", out)
-        out = Rewrite.sub(#"\s+([,.!?;:])(?!\w)"#, "$1", out)
+        out = Rewrite.sub(#"\s+([,.!?;:])(?![\w/]|\./)"#, "$1", out)
         out = out.trimmingCharacters(in: .whitespaces)
         // Never turn something into nothing.
         return out.contains(where: { $0.isLetter || $0.isNumber }) ? out : line

@@ -17,17 +17,21 @@ public enum TextCleanup {
         text = text.replacingOccurrences(of: #"\[[^\]]*\]|\([^)]*\b(music|applause|laughs?|laughter|silence|inaudible|coughs?|sighs?)\b[^)]*\)|\*[^*]+\*"#,
                                          with: " ", options: [.regularExpression, .caseInsensitive])
         text = removeFillers(text)
+        // "dot dot dot" said aloud is an ellipsis. It is put in at the end, so that no rule below takes it for noise.
+        if text.range(of: "dot", options: .caseInsensitive) != nil {
+            text = Rewrite.sub(#"(?:^|[,.]?\s+)dot(?:[,.]?\s+dot){2,}\b(?!\s+(?:slash|com|org|net|io)\b)[,.]?"#, "\u{3}", text)
+        }
         text = text.split(separator: "\n", omittingEmptySubsequences: false).map { collapseRepeats(String($0)) }.joined(separator: "\n")
         // Collapse whitespace on each line and tidy space before punctuation.
         text = text.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression)
-        text = text.replacingOccurrences(of: #" +([,.!?;:])(?!\w)"#, with: "$1", options: .regularExpression)
+        text = text.replacingOccurrences(of: #" +([,.!?;:])(?![\w/]|\./)"#, with: "$1", options: .regularExpression)
         text = text.replacingOccurrences(of: #"^[\s,.;:-]+"#, with: "", options: .regularExpression)
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Leading "..." that Whisper adds when a clip starts mid-word.
         while text.hasPrefix("...") || text.hasPrefix("…") {
             text = String(text.drop(while: { $0 == "." || $0 == "…" })).trimmingCharacters(in: .whitespaces)
         }
-        return capitalizeFirst(text)
+        return capitalizeFirst(Rewrite.sub(#"^\x{3}\s*"#, "...", text).replacingOccurrences(of: "\u{3}", with: "..."))
     }
 
     /// Removes standalone "um", "uh", "erm" and friends, keeping sentence capitalization intact.
@@ -52,7 +56,7 @@ public enum TextCleanup {
     /// Words people double on purpose ("very very", "no no", "had had"), never collapsed.
     static let deliberateDoubles: Set<String> = [
         "had", "that", "very", "no", "so", "bye", "ha", "haha", "really", "knock", "yeah", "yes", "go", "is",
-        "please", "many", "way", "far", "long", "never", "wait", "okay", "hey", "there", "now", "again", "more",
+        "dot", "please", "many", "way", "far", "long", "never", "wait", "okay", "hey", "there", "now", "again", "more",
     ]
 
     static let spokenNumbers: Set<String> = [
