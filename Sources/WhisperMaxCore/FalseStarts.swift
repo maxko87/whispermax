@@ -11,7 +11,7 @@ enum FalseStarts {
 
     static func settle(_ text: String) -> String {
         // A filler between two copies is gone by now: "get, you know, get".
-        var out = TextCleanup.collapseRepeats(text)
+        var out = dropLongRepeats(TextCleanup.collapseRepeats(text))
         if hasRepeat(out) { out = dropRepeats(out) }
         // "we've we're going", "I've, I'm": two short forms of the same word never follow each other.
         out = Rewrite.sub(#"\b(i|we|you|they|he|she|it)'(?:ve|ll|d|re|m|s)"# + "(?:" + between + #"|\s+)(?=\1'(?:ve|ll|d|re|m|s)\s+[\w'])"#, out) { m in capital(from: m[1]) }
@@ -25,6 +25,30 @@ enum FalseStarts {
         out = Rewrite.sub(lead + #"i was (?:going to|gonna|about to)"# + between + #"(?=(?:do|did|are|would|should|will|could) (?:you|we|i|they)\b)"#, out, fresh)
         out = Rewrite.sub(lead + #"(?:i wanted to|i'm going to|we should|we could|can you|could you|let me|i think we|maybe we|do you|did you)"# + between + afresh, out, fresh)
         return heardWrong(out)
+    }
+
+    /// Four or more words said again right away are always a new start: "is it true that if we is it true
+    /// that if we wait". After a full stop it is a sentence said twice, and stays.
+    private static func dropLongRepeats(_ text: String) -> String {
+        var words = text.split(separator: " ").map(String.init)
+        guard words.count >= 9 else { return text }
+        var bare = words.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+        var dropped = false
+        var i = 0
+        while i + 8 <= words.count {
+            let longest = min(14, (words.count - i) / 2)
+            let n = stride(from: longest, through: 4, by: -1).first { n in
+                bare[i] == bare[i + n] && bare[i..<(i + n)] == bare[(i + n)..<(i + 2 * n)]
+                    && !words[i..<(i + n)].contains { $0.hasSuffix(".") || $0.hasSuffix("!") }
+                    && i + 2 * n < words.count
+                    && bare[i..<(i + n)].contains { $0.contains(where: \.isLetter) && !TextCleanup.spokenNumbers.contains($0) }
+            }
+            guard let n else { i += 1; continue }
+            if words[i].first?.isUppercase == true { words[i + n] = words[i + n].prefix(1).uppercased() + words[i + n].dropFirst() }
+            words.removeSubrange(i..<(i + n)); bare.removeSubrange(i..<(i + n))
+            dropped = true
+        }
+        return dropped ? words.joined(separator: " ") : text
     }
 
     /// Whether a word comes back within four words of a comma, dash, dots or question mark. The rules

@@ -22,6 +22,11 @@ public struct LookAhead: Equatable, Sendable {
 
     public init() {}
 
+    /// Whether a recording ends in a gap long enough not to be inside a word.
+    public static func isPause(_ recent: [Float]) -> Bool {
+        Double(AudioAnalysis.quietTail(recent)) >= pauseSeconds * Double(AudioAnalysis.sampleRate)
+    }
+
     /// Whether the newest pass still holds everything said since `committed`.
     public func isCurrent(committed: Int, recent: [Float], total: Int) -> Bool {
         guard let covered, covered.lowerBound == committed, covered.upperBound >= total - AudioAnalysis.quietTail(recent) else { return false }

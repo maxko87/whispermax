@@ -123,7 +123,11 @@ final class SpokenCleanupTests: XCTestCase {
         check("It leaks a lot. Could you could someone take a look?", "It leaks a lot. Could someone take a look?")
         check("It's Megan. I kind of. I wanted to ask about the bike.", "It's Megan. I wanted to ask about the bike.")
         check("They bought library books, and you know, the rest went to the playground.", "They bought library books, and the rest went to the playground.")
+        check("Is it true that if we go is it true that if we go early the line is short?", "Is it true that if we go early the line is short?")
+        check("So I was going to say that, I was going to say that we could wait.", "I was going to say that we could wait.")
         // Meant.
+        check("We are not going back. We are not going back there.", "We are not going back. We are not going back there.")
+        check("Dial one two three four one two three four five.", "Dial one two three four one two three four five.")
         check("I know, I know it's late.", "I know, I know it's late.")
         check("It works, it works really well.", "It works, it works really well.")
         check("I love it so, so much.", "I love it so, so much.")

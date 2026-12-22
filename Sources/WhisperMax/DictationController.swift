@@ -358,7 +358,9 @@ final class DictationController {
             startPass(session, recent: recent, upTo: total)
         }
         let playsStopSound = startSoundPlayed
-        recorder.stop(tail: tail) { [weak self] samples in
+        // They can end sooner: a gap this long is not inside a word. Bluetooth audio comes late, so not there.
+        let canEndEarly = settings.inputDeviceUID.isEmpty
+        recorder.stop(tail: tail, isDone: { canEndEarly && LookAhead.isPause($0) }) { [weak self] samples in
             guard let self else { return }
             // Not before the recording has ended, or the microphone would pick it up. Text that takes
             // longer than this is not worth waiting for in silence.

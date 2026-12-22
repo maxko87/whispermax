@@ -2,6 +2,7 @@ import AudioToolbox
 import AVFoundation
 import CoreAudio
 import Foundation
+import WhisperMaxCore
 
 /// Captures microphone audio as 16 kHz mono floats, the format Whisper expects.
 ///
@@ -122,9 +123,10 @@ final class AudioRecorder {
         }
     }
 
-    /// Keeps recording for `tail` seconds (people often let go of the key on their last syllable),
-    /// then stops and hands back everything captured. A recording started meanwhile is unaffected.
-    func stop(tail: TimeInterval, completion: @escaping ([Float]) -> Void) {
+    /// Keeps recording for `tail` seconds (people often let go of the key on their last syllable), or
+    /// until `isDone` says of the end of the recording that it is enough. Then stops and hands back
+    /// everything captured. A recording started meanwhile is unaffected.
+    func stop(tail: TimeInterval, isDone: (@Sendable ([Float]) -> Bool)? = nil, completion: @escaping ([Float]) -> Void) {
         guard let capture = detach() else {
             DispatchQueue.main.async { completion([]) }
             return
@@ -139,11 +141,17 @@ final class AudioRecorder {
             DispatchQueue.main.async { completion(out) }
             close(capture)
         }
-        if tail > 0 {
-            queue.asyncAfter(deadline: .now() + tail, execute: finish)
-        } else {
-            queue.async(execute: finish)
+        guard tail > 0 else { return queue.async(execute: finish) }
+        let end = DispatchTime.now() + tail
+        func wait() {
+            queue.asyncAfter(deadline: min(end, .now() + 0.02)) { [self] in
+                lock.lock()
+                let recent = Array(capture.samples.suffix(LookAhead.contextSamples))
+                lock.unlock()
+                if DispatchTime.now() >= end || isDone?(recent) == true { finish() } else { wait() }
+            }
         }
+        wait()
     }
 
     /// Stops right away and hands back what was captured so far.
