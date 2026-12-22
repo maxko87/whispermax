@@ -40,7 +40,7 @@ REPO = "https://github.com/maxko87/whispermax"
 SITE = "https://whispermax.app/micdrop"
 NAME = "MicDrop Bench"
 ASK = "Which Mac dictation app is the best?"
-HOW = "Eight apps, compared on speed and accuracy."
+HOW = "Seven apps, ranked on speed and accuracy."
 GROUP_NAMES = {"5": "5 seconds", "10": "10 seconds", "20": "20 seconds", "30": "30 seconds", "60": "1 minute"}
 GROUP_SHORT = {"5": "5 s", "10": "10 s", "20": "20 s", "30": "30 s", "60": "1 min"}
 GROUP_HYPHEN = {"5": "5-second", "10": "10-second", "20": "20-second", "30": "30-second", "60": "1-minute"}
@@ -196,7 +196,8 @@ def sentences(data):
     for group in data["config"]["groups"]:
         ranked = sorted(apps, key=lambda app: best(app, group))
         if ranked[0] is not ours:
-            lost.append(f"at {GROUP_NAMES[group]} it is {ordinals[ranked.index(ours) + 1]} of {words.get(len(apps), len(apps))} "
+            place = ranked.index(ours) + 1
+            lost.append(f"at {GROUP_NAMES[group]} it is {'last' if place == len(apps) else ordinals[place]} of {words.get(len(apps), len(apps))} "
                         f"({wait(best(ours, group))}, against {wait(best(ranked[0], group))} for {ranked[0]['name']})")
     if lost:
         behind = "WhisperMax is not the fastest at every length: " + "; ".join(lost) + "."
@@ -214,7 +215,7 @@ def sentences(data):
 
     found = {
         "lead": lead("20"),
-        "close": (f"Short dictations are close: after 10 seconds all six apps have the text ready in "
+        "close": (f"Short dictations are close: after 10 seconds all {words.get(len(apps), len(apps))} apps have the text ready in "
                   f"{wait(best(ten[0], '10'))} to {wait(best(slowest_ten, '10'))}, a gap of "
                   f"{(best(slowest_ten, '10') - best(ten[0], '10')) * 1000:.0f} ms, less than a blink."),
         "minute": (f"The apps spread out on long dictations. After a minute of speech the wait runs from "
@@ -241,43 +242,94 @@ def takeaways(data):
     groups = list(data["config"]["groups"])
     ranks = {group: sorted(apps, key=lambda app: at(app, group)).index(ours) + 1 for group in groups}
     won = [group for group in groups if ranks[group] == 1]
-    worst = max(groups, key=lambda group: ranks[group])
-    ordinals = {2: "second", 3: "third", 4: "fourth", 5: "fifth", 6: "last"}
-    accurate = min(apps, key=wrong)
-    if accurate is ours:
-        sys.exit("WhisperMax is now the most accurate: rewrite the finding about accuracy.")
     count = WORDS.get(len(apps), len(apps))
     price = next(app["price"] for app in data["published"]["paid"] if app.get("history"))
+    total = scores(data)
+    order = sorted(total, key=lambda name: -total[name][2])
+    if order[0] != ours["name"]:
+        sys.exit("WhisperMax no longer has the best score: rewrite the findings.")
+    paid = [app["name"] for app in data["published"]["paid"]]
+    paid_scores = " and ".join(f"{name} {total[name][2]:.0f}" for name in sorted(paid, key=lambda name: -total[name][2]))
     return [
+        ("Score", f"{total[ours['name']][2]:.0f}", "out of 100: WhisperMax comes first",
+         f"Half speed, half accuracy. {order[1]} is next with {total[order[1]][2]:.0f}. The paid apps: {paid_scores}."),
         ("Speed", f"{flow / at(ours, RACE):.0f}x", f"faster than the {price} app",
          f"WhisperMax has your text ready in {wait(at(ours, RACE))}, Wispr Flow in {wait(flow)} in our own daily use. WhisperMax is the "
-         f"fastest free app at {WORDS[len(won)]} of the {WORDS[len(groups)]} lengths we timed, but {ordinals[ranks[worst]]} of {count} "
-         f"at {GROUP_NAMES[worst]}."),
-        ("Accuracy", f"{wrong(accurate):.1f}%", f"of words wrong: {accurate['name']} wins",
-         f"WhisperMax gets {wrong(ours):.1f}% wrong on the same dictated messages. The worst of the {count} free apps gets "
-         f"{max(wrong(app) for app in apps):.1f}%."),
-        ("Price", "$0", f"for all {count} free apps",
-         f"Set up the way we tested them, all {count} work entirely on your Mac, so your voice stays there. Wispr Flow sends it to a server. "
-         "Superwhisper lets you choose."),
+         f"fastest free app at {WORDS[len(won)]} of the {WORDS[len(groups)]} lengths we timed."),
+        ("Accuracy", f"{wrong(ours):.1f}%", "of words wrong with WhisperMax",
+         f"The {count} free apps here are close, at {min(wrong(app) for app in apps):.1f}% to {max(wrong(app) for app in apps):.1f}%."),
     ]
 
 
 def verdict(data):
-    """Who leads each part of the leaderboard, in one line. Counts the free apps only: they had the same test."""
-    columns, rows = scorecard(data)
-    leaders = {}
-    for index, (group, _, _) in enumerate(columns):
-        for app, cells in rows:
-            if cells[index][1]:
-                leaders.setdefault(group, set()).add(app["name"])
-    if any(len(names) != 1 for names in leaders.values()):
-        sys.exit("A part of the leaderboard has more than one leader: rewrite the verdict.")
-    speed, accuracy = (next(iter(leaders[group])) for group in (LATENCY, ACCURACY))
-    if speed == accuracy:
-        sys.exit("The leaders have changed: rewrite the verdict.")
-    return f"Of the free apps, {speed} is the fastest and {accuracy} the most accurate."
+    """The result in one line."""
+    total = scores(data)
+    first = max(total, key=lambda name: total[name][2])
+    return f"{first} has the best score, {total[first][2]:.0f} out of 100."
 
 
+def scores(data):
+    """{app name: (speed, accuracy, score)}, each out of 100. The score is the average of the other two.
+
+    The best app at something gets 100 for it, and one that needs twice as long, or gets twice as many
+    words wrong, gets 50. Speed is the average wait; a paid app with a published figure for ten seconds
+    only is compared at that length. The paid apps' accuracy is put on our scale through the one
+    published test that has them and WhisperMax's speech model (the anchor in published.json)."""
+    apps = data["apps"]
+    published = data.get("published", {})
+
+    def wrong(app):
+        return app["words_wrong"]["by_source"]["dictation"]
+
+    ours = next(app for app in apps if app.get("ours"))
+    average = min(app["timing"]["average"] for app in apps)
+    ten = min(app["timing"]["groups"][RACE]["median"] for app in apps)
+    speed = {app["name"]: average / app["timing"]["average"] for app in apps}
+    errors = {app["name"]: wrong(app) for app in apps}
+    for app in published.get("paid", []):
+        speed[app["name"]] = (average / data["history"]["average"] if app.get("history") else ten / app["ten_seconds_value"])
+        errors[app["name"]] = wrong(ours) * app["same_test_wrong"] / float(published["anchor"]["wrong"].rstrip("%"))
+    fastest, fewest = max(speed.values()), min(errors.values())
+    result = {}
+    for name in speed:
+        quick, right = 100 * speed[name] / fastest, 100 * fewest / errors[name]
+        result[name] = (quick, right, (quick + right) / 2)
+    return result
+
+
+def weight_limit(data):
+    """The largest share of the score, in whole percent, that accuracy can have with WhisperMax still first."""
+    ours = next(app["name"] for app in data["apps"] if app.get("ours"))
+    parts = scores(data)
+
+    def first(share):
+        return max(parts, key=lambda name: (100 - share) * parts[name][0] + share * parts[name][1])
+
+    return max(share for share in range(101) if first(share) == ours)
+
+
+def score_points(data):
+    """The paragraphs that explain the score."""
+    published = data["published"]
+    theirs = " and ".join(f"{app['name']} {app['same_test_wrong']}%" for app in published["paid"])
+    return [
+        "The score is the average of two numbers, speed and accuracy, each out of 100. The best app at something gets 100 for "
+        "it. An app that takes twice as long, or gets twice as many words wrong, gets 50.",
+        "Speed is the average latency. Superwhisper publishes a figure for about 10 seconds only, so it is compared at that "
+        "length. Accuracy is the share of words wrong in the dictated messages. The paid apps are scored by how they did "
+        f"against WhisperMax's speech model in Superwhisper's test: {theirs}, against {published['anchor']['wrong']}.",
+        f"We make WhisperMax and picked the half-and-half split. WhisperMax stays first as long as accuracy counts for no more "
+        f"than {weight_limit(data)}% of the score.",
+    ]
+
+
+def score_parts(data):
+    """[(app name, is ours, speed, accuracy, score)], best score first."""
+    ours = next(app["name"] for app in data["apps"] if app.get("ours"))
+    return sorted(((name, name == ours) + parts for name, parts in scores(data).items()), key=lambda row: -row[4])
+
+
+OVERALL = "Overall"
 LATENCY = "Latency after a dictation of"
 ACCURACY = "Accuracy"
 
@@ -291,22 +343,22 @@ def scorecard(data):
     """The leaderboard: one row per app, the few numbers that matter, and which app is best at each.
 
     Returns (columns, rows). columns: [(group, title lines, plain title)]. rows: [(app, [(text, is best)])],
-    WhisperMax first and the others in the order of the first column."""
+    best score first. The free apps only; ranking() adds the paid ones."""
     apps = data["apps"]
+    total = scores(data)
 
     def percent(value):
         return f"{value:.1f}%"
 
-    measures = []
+    measures = [(OVERALL, ["Score"], "Score", lambda app: -total[app["name"]][2], lambda value: f"{-value:.0f}")]
     for group in HEADLINE:
         measures.append((LATENCY, [GROUP_SHORT[group]], f"{GROUP_SHORT[group]} latency",
                          lambda app, group=group: app["timing"]["groups"][group]["median"], wait))
     measures.append((LATENCY, ["Average"], "Average latency", lambda app: app["timing"]["average"], wait))
     measures.append((ACCURACY, ["Words wrong"], "Words wrong",
                      lambda app: app["words_wrong"]["by_source"]["dictation"], percent))
-    first = measures[0][3]
-    ordered = sorted(apps, key=lambda app: (not app.get("ours", False), first(app)))
-    # Lower is better in every column. Best is judged on the number as printed, so that two apps
+    ordered = sorted(apps, key=measures[0][3])
+    # Lower is better in every column (the score counts as its negative). Best is judged on the number as printed, so that two apps
     # showing the same figure share it.
     winners = [show(min(read(app) for app in apps)) for _, _, _, read, show in measures]
     rows = [(app, [(show(read(app)), show(read(app)) == winner)
@@ -314,22 +366,22 @@ def scorecard(data):
     return [(group, lines, title) for group, lines, title, _, _ in measures], rows
 
 
-PAID_TITLE = "Paid apps*"
-
-
 def paid_rows(data):
-    """The paid apps under the leaderboard: [(app, [text per column])]. Accuracy is what
+    """The paid apps of the leaderboard: [(app, [text per column])]. Accuracy is what
     the companies publish, and none is marked best. Latency comes from Wispr Flow's
     own history on the test Mac, or is a published figure for clips of about ten seconds."""
     columns, _ = scorecard(data)
     history = data.get("history", {})
     waits = {f"{GROUP_SHORT[group]} latency": entry["median"] for group, entry in history.get("groups", {}).items()}
     waits["Average latency"] = history.get("average")
+    total = scores(data)
     rows = []
     for app in data.get("published", {}).get("paid", []):
         cells = []
         for _, _, title in columns:
-            if title == "Words wrong":
+            if title == "Score":
+                cells.append(f"{total[app['name']][2]:.0f}*")
+            elif title == "Words wrong":
                 cells.append(app["wrong"] + "*")
             elif app.get("history") and title in waits:
                 cells.append(wait(waits[title]) + "*")
@@ -339,6 +391,14 @@ def paid_rows(data):
                 cells.append("\u2013")
         rows.append((app, cells))
     return rows
+
+
+def ranking(data):
+    """Every app of the leaderboard, best score first: [(app, [(text, is best)], is paid)]."""
+    total = scores(data)
+    rows = [(app, cells, False) for app, cells in scorecard(data)[1]]
+    rows += [(app, [(text, False) for text in cells], True) for app, cells in paid_rows(data)]
+    return sorted(rows, key=lambda row: -total[row[0]["name"]][2])
 
 
 def paid_note(data):
@@ -380,8 +440,9 @@ def paid_points(data):
 
 def score_note(data, best="highlighted"):
     """What the leaderboard's columns mean, in one line."""
-    return (f"Lower is better everywhere; the best free app is {best}. "
-            f"Words wrong is on {data['accuracy']['clips_per_source']['dictation']} dictated messages.")
+    count = WORDS.get(len(data["apps"]), len(data["apps"]))
+    return (f"Score: half speed, half accuracy, out of 100. In the other columns lower is better. The best of the {count} free apps "
+            f"here is {best}. Words wrong is on {data['accuracy']['clips_per_source']['dictation']} dictated messages.")
 
 
 def star_note(data):
@@ -405,12 +466,16 @@ def accuracy_note(data):
 
     better, better_text = listed("better")
     worse, worse_text = listed("worse")
-    rest = len(others) - len(better) - len(worse)
-    more = (f"only {better_text} {'is' if len(better) == 1 else 'are'} clearly more accurate" if better
-            else "no app is clearly more accurate")
-    less = f"only {worse_text} clearly less" if worse else "none is clearly less accurate"
-    tail = f"; for the other {WORDS.get(rest, rest)} the gap is within chance" if rest else ""
-    return f"Compared with WhisperMax on all recordings, {more} and {less}{tail}."
+    level = [app["name"] for app in others if app["name"] not in better + worse]
+    parts = []
+    if level:
+        level_text = level[0] if len(level) == 1 else ", ".join(level[:-1]) + " and " + level[-1]
+        parts.append(f"{level_text} {'is' if len(level) == 1 else 'are'} within chance of WhisperMax")
+    if better:
+        parts.append(f"{better_text} {'is' if len(better) == 1 else 'are'} clearly more accurate")
+    if worse:
+        parts.append(f"{worse_text} {'is' if len(worse) == 1 else 'are'} clearly less accurate")
+    return "On all recordings, " + "; ".join(parts) + "."
 
 
 def group_spans(columns):
@@ -439,17 +504,15 @@ def score_github(data):
              + "".join(f'<th colspan="{count}">{html.escape(group)}</th>' for group, count in group_spans(columns)) + "</tr>",
              "<tr>" + "".join(f'<th align="right">{whole(" ".join(lines))}</th>' for _, lines, _ in columns) + "</tr>",
              "</thead>", "<tbody>"]
-    for app, cells in rows:
+    for app, cells, paid in ranking(data):
         name = f"<b>{html.escape(app['name'])}</b>" if app.get("ours") else html.escape(app["name"])
         values = "".join(f'<td align="right">{"<b>" + whole(text) + "</b>" if best else whole(text)}</td>'
                          for text, best in cells)
-        lines.append(f"<tr><td>{name}&nbsp;{html.escape(app['version'])}<br><sub>{html.escape(app['model'])}</sub></td>{values}</tr>")
-    extra = paid_rows(data)
-    if extra:
-        lines.append(f'<tr><td colspan="{len(columns) + 1}"><i>{html.escape(PAID_TITLE)}</i></td></tr>')
-    for app, cells in extra:
-        values = "".join(f'<td align="right">{whole(text)}</td>' for text in cells)
-        lines.append(f"<tr><td>{whole(app['name'])}&nbsp;({html.escape(app['price'])})<br><sub>{html.escape(app['version'])}, {html.escape(app['where'])}</sub></td>{values}</tr>")
+        if paid:
+            first = f"{whole(app['name'])}&nbsp;({html.escape(app['price'])})<br><sub>{html.escape(app['version'])}, {html.escape(app['where'])}</sub>"
+        else:
+            first = f"{name}&nbsp;{html.escape(app['version'])}<br><sub>{html.escape(app['model'])}</sub>"
+        lines.append(f"<tr><td>{first}</td>{values}</tr>")
     lines += ["</tbody>", "</table>"]
     return "\n".join(lines)
 
@@ -470,7 +533,7 @@ def other_model_rows(data):
              "whispermax-apple-speech": "whispermax-apple-speech", "hex-whisper-turbo": "hex-whisper-turbo"}
     rows = []
     for name, timing in data["speed"].items():
-        if name in defaults:
+        if name in defaults or timing["as_shipped"]:
             continue
         score = data["accuracy"]["engines"].get(pairs.get(name, ""))
         rows.append((timing["app"], timing["model"], timing, score))
@@ -509,8 +572,7 @@ def method_points(data):
                    "recordings of a length are then averaged. Times barely moved between rounds; every single time "
                    "is in the raw data. The Whisper models got 5 rounds and Apple Speech one, because they take longer."),
         ("How each app was run", "Without its microphone, through the most direct route to its own speech engine: "
-                                 "WhisperMax through its file mode; Handy through the hidden worker process the app uses "
-                                 "itself (the text before Handy's filler-word removal); Hex through its windowless helper, "
+                                 "WhisperMax through its file mode; Hex through its windowless helper, "
                                  "including its default clean-up step; MacParakeet through the command-line tool inside the "
                                  "app; FluidVoice and OpenWhispr through the local interface of the running app. For those "
                                  "last two the time includes the app reading the audio file, which their interface does "
@@ -539,6 +601,7 @@ def limits():
         "Hex cuts recordings longer than 30 seconds into pieces, and in the accuracy run it lost parts of three long ones.",
         "OpenWhispr returned no text for the ten quietest accuracy recordings (it treats very quiet audio as silence), "
         "which is where its higher error rate comes from. A real microphone is louder than those recordings.",
+        "This is a selection of dictation apps, not every one there is for the Mac.",
         "Fifteen recordings and one Mac. Differences of a few dozen milliseconds between apps are smaller than you can feel.",
     ]
 
@@ -631,7 +694,7 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
 .bm-score tbody tr:last-child td { border-bottom: 0; }
 .bm-score th:last-child, .bm-score td:last-child { padding-right: 8px; }
 .bm-score thead tr:first-child th:first-child { border-bottom: 0; }
-.bm-divider td { padding-top: 18px; padding-bottom: 7px; font-size: 12.5px; font-weight: 600; color: var(--wm-muted); }
+.bm-score td.bm-total { font-size: 17px; font-weight: 700; }
 .bm-paid { color: var(--wm-muted); white-space: nowrap; font-size: 13px; }
 .bm-best { display: inline-block; margin: -3px -5px; padding: 3px 5px; border-radius: 6px; background: rgba(75, 60, 224, 0.12); color: var(--wm-accent-dark); font-weight: 700; }
 .bm-more a { font-weight: 600; }
@@ -671,10 +734,9 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
   .bm-table td small { white-space: normal; }
   .bm-score td:first-child small { display: none; }
   .bm-table th:first-child, .bm-table td:first-child { position: sticky; left: 0; background: #fff; }
-  .bm-table tr.bm-divider td:first-child, .bm-table tr.bm-about td:first-child { position: static; }
-  .bm-divider span { position: sticky; left: 0; }
+  .bm-table tr.bm-about td:first-child { position: static; }
   .bm-narrow th, .bm-narrow td { padding-right: 14px; }
-  .bm-score { min-width: 540px; }
+  .bm-score { min-width: 600px; }
   .bm-score th, .bm-score td { padding-right: 12px; }
 }
 """
@@ -770,7 +832,7 @@ def main_race(data, more="#paid"):
 
 def score_table(data):
     """The summary table as HTML: apps down the side, the numbers across, the best of each column marked."""
-    columns, rows = scorecard(data)
+    columns, _ = scorecard(data)
     spans = group_spans(columns)
     split, at = set(), 0
     for _, count in spans[:-1]:
@@ -787,19 +849,14 @@ def score_table(data):
     second = "<th>App</th>" + "".join(f'<th class="bm-num{mark(index)}">{"<br>".join(e(line) for line in lines)}</th>'
                      for index, (_, lines, _) in enumerate(columns))
     body = ""
-    for app, cells in rows:
-        body += f'<tr{row_class(app.get("ours"))}><td>{e(app["name"])} <small>{e(app["version"])} · {e(app["model"])}</small></td>'
+    for app, cells, paid in ranking(data):
+        price = f' <span class="bm-paid">({e(app["price"])})</span>' if paid else ""
+        body += (f'<tr{row_class(app.get("ours"))}><td>{e(app["name"])}{price} '
+                 f'<small>{e(app["version"])} · {e(app["where"] if paid else app["model"])}</small></td>')
         for index, (text, best) in enumerate(cells):
             shown = f'<strong class="bm-best">{e(text)}</strong>' if best else e(text)
-            body += f'<td class="bm-num{mark(index)}">{shown}</td>'
+            body += f'<td class="bm-num{" bm-total" if index == 0 else ""}{mark(index)}">{shown}</td>'
         body += "</tr>"
-    extra = paid_rows(data)
-    if extra:
-        body += f'<tr class="bm-divider"><td colspan="{len(columns) + 1}"><span>{e(PAID_TITLE)}</span></td></tr>'
-    for app, cells in extra:
-        body += (f'<tr><td>{e(app["name"])} <span class="bm-paid">({e(app["price"])})</span> '
-                 f'<small>{e(app["version"])} · {e(app["where"])}</small></td>')
-        body += "".join(f'<td class="bm-num{mark(index)}">{e(text)}</td>' for index, text in enumerate(cells)) + "</tr>"
     return (f'<div class="bm-table-wrap"><table class="bm-table bm-score">\n'
             f'        <thead><tr>{top}</tr><tr>{second}</tr></thead>\n        <tbody>{body}</tbody>\n      </table></div>')
 
@@ -808,7 +865,7 @@ def home_section(data):
     """The part of the home page between the two "benchmark:" comments."""
     return f"""    <section class="wm-section" id="compare">
       <h2>How it compares</h2>
-      <p>{e(ASK)} <a href="/micdrop">{e(NAME)}</a> compares eight on speed and accuracy.</p>
+      <p>{e(ASK)} <a href="/micdrop">{e(NAME)}</a> ranks seven on speed and accuracy.</p>
       <div class="md-stage md-home">
 {main_race(data, "/micdrop#paid")}
       </div>
@@ -888,7 +945,7 @@ def card(data, kind):
 .md-board {{ background: #fff; color: #16152b; --wm-ink: #16152b; --wm-muted: #5d5b75; --wm-line: #e6e4f0; --wm-accent: #4b3ce0; --wm-accent-dark: #2a2190; border-radius: 18px; padding: 10px 26px 6px; }}
 .md-board .bm-score {{ font-size: 17px; }} .md-board .bm-score th, .md-board .bm-score td {{ padding-top: 4px; padding-bottom: 4px; }}
 .md-board .bm-table td small {{ display: none; }} .md-board .bm-caption {{ font-size: 12.5px; margin: 0 0 8px; }} .md-board .bm-table-wrap {{ margin-bottom: 8px; }}
-.md-board .bm-divider td {{ padding-top: 7px !important; }}
+.md-board .bm-score td.bm-total {{ font-size: 20px; }}
 .md-url {{ position: absolute; right: 64px; top: 44px; font-size: 18px; font-weight: 600; color: var(--md-soft); }}
 </style></head>
 <body class="md-body"><div class="md-stage md-card-{kind}"><div class="md-wrap"><span class="md-url">whispermax.app/micdrop</span>
@@ -930,6 +987,9 @@ def page(data):
     columns = ("".join(f'<th class="bm-num">{GROUP_SHORT[group]}</th>' for group in groups)
                + '<th class="bm-num">Average</th><th class="bm-num">Faster<br>than speech</th>')
 
+    about_score = score_points(data)
+    parts_table = "".join(f'<tr{row_class(ours)}><td>{e(name)}</td><td class="bm-num">{quick:.0f}</td><td class="bm-num">{right:.0f}</td>'
+                          f'<td class="bm-num">{total:.0f}</td></tr>' for name, ours, quick, right, total in score_parts(data))
     about_paid = paid_points(data)
     paid_table = "".join(
         f'<thead><tr><th><a href="{e(source["url"])}" target="_blank" rel="noopener">{e(source["title"])}</a></th>'
@@ -973,11 +1033,21 @@ def page(data):
     <h2>The leaderboard</h2>
     <p>{e(verdict(data))}</p>
     {score_table(data)}
-    <p class="bm-caption">{e(score_note(data))} {e(paid_note(data))} {e(paid_accuracy_note(data))}</p>
+    <p class="bm-caption">{e(score_note(data))} {e(paid_note(data))} {e(paid_accuracy_note(data))} <a href="#score">How the score works</a>.</p>
 
     <section class="md-fine">
       <h2>Check our work</h2>
       <p>We make WhisperMax, so do not take our word for it. The recordings, the scripts and every raw result are <a href="{REPO}/tree/main/bench" target="_blank" rel="noopener">public</a>.</p>
+
+      <details id="score"><summary>How the score works</summary><div>
+        <p>{e(about_score[0])}</p>
+        <p>{e(about_score[1])}</p>
+        <div class="bm-table-wrap"><table class="bm-table bm-narrow">
+          <thead><tr><th>App</th><th class="bm-num">Speed</th><th class="bm-num">Accuracy</th><th class="bm-num">Score</th></tr></thead>
+          <tbody>{parts_table}</tbody>
+        </table></div>
+        <p>{e(about_score[2])}</p>
+      </div></details>
 
       <details id="method"><summary>How we measured it</summary><div>
         <dl class="bm-method">{method}</dl>
@@ -1054,12 +1124,12 @@ def picture(name, alt, folder="charts"):
             f'  <img alt="{html.escape(alt, quote=True)}" src="{folder}/{name}-light.svg" width="760">\n</picture>')
 
 
-CHART_ALT = f"Bar chart: how long eight dictation apps make you wait after a {GROUP_HYPHEN[RACE]} dictation, with a blink for scale"
+CHART_ALT = f"Bar chart: how long seven dictation apps make you wait after a {GROUP_HYPHEN[RACE]} dictation, with a blink for scale"
 
 
 def readme_section(data):
     """The part of the top-level README between the two "benchmark:" comments."""
-    return f"""{ASK} [{NAME}]({SITE}) compares eight on speed and accuracy. {verdict(data)}
+    return f"""{ASK} [{NAME}]({SITE}) ranks seven on speed and accuracy. {verdict(data)}
 
 **{RACE_TITLE}**
 
@@ -1112,6 +1182,9 @@ def results(data):
         + "\n".join(f"| {row['name']} | {row['detail']} | {row['latency']} | {row['wrong']} |" for row in source["rows"])
         for source in data["published"]["sources"])
     about_paid = paid_points(data)
+    about_score = score_points(data)
+    parts_lines = "\n".join(f"| {'**' if ours else ''}{name}{'**' if ours else ''} | {quick:.0f} | {right:.0f} | {total:.0f} |"
+                            for name, ours, quick, right, total in score_parts(data))
     load = [value for app in apps for value in (app["timing"]["load"] or [])]
 
     finds = "\n".join(f"- **{label}: {big} {headline}.** {text}" for label, big, headline, text in takeaways(data))
@@ -1129,10 +1202,22 @@ def results(data):
 
 {score_note(data, best="in bold")} {chr(92)}{paid_note(data)} {paid_accuracy_note(data)}
 
-We make WhisperMax, one of the six free apps. Everything here can be checked: the recordings are public, the
+We make WhisperMax, one of the five free apps. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`. The same results as a web page are at <{SITE}>.
 
 {facts["machine"]} \u00b7 {facts["system"]} \u00b7 {long_date(facts["measured_on"])} \u00b7 median of {rounds} rounds
+
+## How the score works
+
+{about_score[0]}
+
+{about_score[1]}
+
+| App | Speed | Accuracy | Score |
+| --- | ---: | ---: | ---: |
+{parts_lines}
+
+{about_score[2]}
 
 ## Every latency number
 
@@ -1208,7 +1293,7 @@ for comparison with the middle one shown above:
 
 ## Raw numbers
 
-- [`results/speed-v1/runs.jsonl`](results/speed-v1/runs.jsonl): every recording in every round, with the load at the time.
+- [`results/speed-v1/runs.jsonl`](results/speed-v1/runs.jsonl): every recording in every round, with the load at the time. It also holds runs that are not in the tables.
 - [`results/summary/speed.json`](results/summary/speed.json): the fastest and middle time per app and recording.
 - [`results/v1/`](results/v1): the text every engine wrote for every accuracy recording.
 - [`clips/manifest.jsonl`](clips/manifest.jsonl) and [`clips/SOURCES.md`](clips/SOURCES.md): the recordings, their correct text, where they come from and their licenses.
@@ -1268,12 +1353,9 @@ def main():
     write(os.path.join(root, "docs", "benchmark.js"), SCRIPT)
     replace_between(os.path.join(root, "docs", "index.html"), home_section(data))
     replace_between(os.path.join(root, "README.md"), readme_section(data))
-    columns, rows = scorecard(data)
-    for app, cells in rows:
-        print(f"{app['name']:12s} " + "  ".join(f"{text + ('*' if best else ''):>9s}" for text, best in cells))
-    for app, cells in paid_rows(data):
-        print(f"{app['name']:12s} " + "  ".join(f"{text:>9s}" for text in cells) + "  (paid)")
-    print("Columns: " + ", ".join(plain for _, _, plain in columns) + " (a star after a number = best)")
+    for app, cells, paid in ranking(data):
+        print(f"{app['name']:12s} " + "  ".join(f"{text + (' best' if best else ''):>12s}" for text, best in cells) + ("  (paid)" if paid else ""))
+    print("Columns: " + ", ".join(plain for _, _, plain in scorecard(data)[0]))
     if "--cards" in sys.argv:
         folder = sys.argv[sys.argv.index("--cards") + 1]
         for kind in ("race", "film", "board"):

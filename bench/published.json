@@ -1,5 +1,5 @@
 {
-  "note": "Paid apps, read by tools/publish.py. Latency and accuracy are copied by hand on 2026-12-21 from the published tests named under sources, each with its own recordings and Macs. download_mb is the size of the installer Homebrew fetches, measured the same day the same way as the free apps. history: the summary table shows this app's latency from results/summary/wispr-flow-history.json (see tools/flow_history.py).",
+  "note": "Paid apps, read by tools/publish.py. Latency and accuracy are copied by hand on 2026-12-21 from the published tests named under sources, each with its own recordings and Macs. download_mb is the size of the installer Homebrew fetches, measured the same day the same way as the free apps. history: the summary table shows this app's latency from results/summary/wispr-flow-history.json (see tools/flow_history.py). same_test_wrong: words wrong in Superwhisper's test, the one that also has the anchor model; used for the score.",
   "checked_on": "2026-12-21",
   "paid": [
     {
@@ -11,7 +11,8 @@
       "url": "https://wisprflow.ai",
       "download_mb": 334.8,
       "history": true,
-      "wrong": "2.7 to 8.7%"
+      "wrong": "2.7 to 8.7%",
+      "same_test_wrong": 8.7
     },
     {
       "name": "Superwhisper",
@@ -22,7 +23,8 @@
       "url": "https://superwhisper.com",
       "download_mb": 37.7,
       "ten_seconds_value": 0.41,
-      "wrong": "6.6%"
+      "wrong": "6.6%",
+      "same_test_wrong": 6.6
     }
   ],
   "sources": [

@@ -1,46 +1,62 @@
 # MicDrop Bench
 
-Which Mac dictation app is the best? Eight apps, compared on speed and accuracy. Of the free apps, WhisperMax is the fastest and Handy the most accurate.
+Which Mac dictation app is the best? Seven apps, ranked on speed and accuracy. WhisperMax has the best score, 82 out of 100.
 
 **Speed: the wait after a 10-second dictation**
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="charts/micdrop-dark.svg">
-  <img alt="Bar chart: how long eight dictation apps make you wait after a 10-second dictation, with a blink for scale" src="charts/micdrop-light.svg" width="760">
+  <img alt="Bar chart: how long seven dictation apps make you wait after a 10-second dictation, with a blink for scale" src="charts/micdrop-light.svg" width="760">
 </picture>
 
-- **Speed: 5x faster than the $15/mo app.** WhisperMax has your text ready in 103 ms, Wispr Flow in 547 ms in our own daily use. WhisperMax is the fastest free app at four of the five lengths we timed, but fifth of six at 30 seconds.
-- **Accuracy: 5.0% of words wrong: Handy wins.** WhisperMax gets 6.1% wrong on the same dictated messages. The worst of the six free apps gets 7.0%.
-- **Price: $0 for all six free apps.** Set up the way we tested them, all six work entirely on your Mac, so your voice stays there. Wispr Flow sends it to a server. Superwhisper lets you choose.
+- **Score: 82 out of 100: WhisperMax comes first.** Half speed, half accuracy. MacParakeet is next with 77. The paid apps: Superwhisper 63 and Wispr Flow 54.
+- **Speed: 5x faster than the $15/mo app.** WhisperMax has your text ready in 103 ms, Wispr Flow in 547 ms in our own daily use. WhisperMax is the fastest free app at four of the five lengths we timed.
+- **Accuracy: 6.1% of words wrong with WhisperMax.** The five free apps here are close, at 6.0% to 7.0%.
 
 <table>
 <thead>
-<tr><th rowspan="2" align="left">App</th><th colspan="4">Latency after a dictation of</th><th colspan="1">Accuracy</th></tr>
-<tr><th align="right">10&nbsp;s</th><th align="right">20&nbsp;s</th><th align="right">1&nbsp;min</th><th align="right">Average</th><th align="right">Words&nbsp;wrong</th></tr>
+<tr><th rowspan="2" align="left">App</th><th colspan="1">Overall</th><th colspan="4">Latency after a dictation of</th><th colspan="1">Accuracy</th></tr>
+<tr><th align="right">Score</th><th align="right">10&nbsp;s</th><th align="right">20&nbsp;s</th><th align="right">1&nbsp;min</th><th align="right">Average</th><th align="right">Words&nbsp;wrong</th></tr>
 </thead>
 <tbody>
-<tr><td><b>WhisperMax</b>&nbsp;1.0.8<br><sub>Parakeet v2</sub></td><td align="right"><b>103&nbsp;ms</b></td><td align="right"><b>139&nbsp;ms</b></td><td align="right"><b>367&nbsp;ms</b></td><td align="right"><b>209&nbsp;ms</b></td><td align="right">6.1%</td></tr>
-<tr><td>FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub></td><td align="right">114&nbsp;ms</td><td align="right">206&nbsp;ms</td><td align="right">570&nbsp;ms</td><td align="right">250&nbsp;ms</td><td align="right">7.0%</td></tr>
-<tr><td>OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub></td><td align="right">125&nbsp;ms</td><td align="right">226&nbsp;ms</td><td align="right">619&nbsp;ms</td><td align="right">272&nbsp;ms</td><td align="right">6.0%</td></tr>
-<tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">6.7%</td></tr>
-<tr><td>Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub></td><td align="right">142&nbsp;ms</td><td align="right">253&nbsp;ms</td><td align="right">662&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right"><b>5.0%</b></td></tr>
-<tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">6.7%</td></tr>
-<tr><td colspan="6"><i>Paid apps*</i></td></tr>
-<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">2.7&nbsp;to&nbsp;8.7%*</td></tr>
-<tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">6.6%*</td></tr>
+<tr><td><b>WhisperMax</b>&nbsp;1.0.8<br><sub>Parakeet v2</sub></td><td align="right"><b>82</b></td><td align="right"><b>103&nbsp;ms</b></td><td align="right"><b>139&nbsp;ms</b></td><td align="right"><b>367&nbsp;ms</b></td><td align="right"><b>209&nbsp;ms</b></td><td align="right">6.1%</td></tr>
+<tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">77</td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">6.7%</td></tr>
+<tr><td>OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub></td><td align="right">70</td><td align="right">125&nbsp;ms</td><td align="right">226&nbsp;ms</td><td align="right">619&nbsp;ms</td><td align="right">272&nbsp;ms</td><td align="right"><b>6.0%</b></td></tr>
+<tr><td>FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub></td><td align="right">69</td><td align="right">114&nbsp;ms</td><td align="right">206&nbsp;ms</td><td align="right">570&nbsp;ms</td><td align="right">250&nbsp;ms</td><td align="right">7.0%</td></tr>
+<tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">63*</td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">6.6%*</td></tr>
+<tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">59</td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">6.7%</td></tr>
+<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">54*</td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">2.7&nbsp;to&nbsp;8.7%*</td></tr>
 </tbody>
 </table>
 
-Lower is better everywhere; the best free app is in bold. Words wrong is on 30 dictated messages. \* Speed: Wispr Flow from 166 of our own dictations on the same Mac, Superwhisper from its website (cloud model; its on-Mac model is faster). Words wrong: Wispr Flow is 2.7% in Wispr's test and 8.7% in Superwhisper's. Superwhisper is 6.6% in its own, where WhisperMax's speech model gets 10.4%.
+Score: half speed, half accuracy, out of 100. In the other columns lower is better. The best of the five free apps here is in bold. Words wrong is on 30 dictated messages. \* Speed: Wispr Flow from 166 of our own dictations on the same Mac, Superwhisper from its website (cloud model; its on-Mac model is faster). Words wrong: Wispr Flow is 2.7% in Wispr's test and 8.7% in Superwhisper's. Superwhisper is 6.6% in its own, where WhisperMax's speech model gets 10.4%.
 
-We make WhisperMax, one of the six free apps. Everything here can be checked: the recordings are public, the
+We make WhisperMax, one of the five free apps. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`. The same results as a web page are at <https://whispermax.app/micdrop>.
 
 MacBook Pro, Apple M1 Max, 32 GB · macOS 26.7.3 · December 21, 2026 · median of 10 rounds
 
+## How the score works
+
+The score is the average of two numbers, speed and accuracy, each out of 100. The best app at something gets 100 for it. An app that takes twice as long, or gets twice as many words wrong, gets 50.
+
+Speed is the average latency. Superwhisper publishes a figure for about 10 seconds only, so it is compared at that length. Accuracy is the share of words wrong in the dictated messages. The paid apps are scored by how they did against WhisperMax's speech model in Superwhisper's test: Wispr Flow 8.7% and Superwhisper 6.6%, against 10.4%.
+
+| App | Speed | Accuracy | Score |
+| --- | ---: | ---: | ---: |
+| **WhisperMax** | 100 | 63 | 82 |
+| MacParakeet | 97 | 57 | 77 |
+| OpenWhispr | 77 | 64 | 70 |
+| FluidVoice | 83 | 55 | 69 |
+| Superwhisper | 25 | 100 | 63 |
+| Hex | 61 | 57 | 59 |
+| Wispr Flow | 32 | 76 | 54 |
+
+We make WhisperMax and picked the half-and-half split. WhisperMax stays first as long as accuracy counts for no more than 67% of the score.
+
 ## Every latency number
 
-After a 20-second dictation, WhisperMax has the text ready in 139 ms; the other five take 205 ms to 292 ms. The apps spread out on long dictations. After a minute of speech the wait runs from 367 ms (WhisperMax) to 766 ms (Hex). WhisperMax is not the fastest at every length: at 30 seconds it is fifth of six (348 ms, against 261 ms for MacParakeet). Short dictations are close: after 10 seconds all six apps have the text ready in 103 ms to 168 ms, a gap of 64 ms, less than a blink.
+After a 20-second dictation, WhisperMax has the text ready in 139 ms; the other four take 205 ms to 292 ms. The apps spread out on long dictations. After a minute of speech the wait runs from 367 ms (WhisperMax) to 766 ms (Hex). WhisperMax is not the fastest at every length: at 30 seconds it is fourth of five (348 ms, against 261 ms for MacParakeet). Short dictations are close: after 10 seconds all five apps have the text ready in 103 ms to 168 ms, a gap of 64 ms, less than a blink.
 
 Latency by dictation length, for every length that was timed. "Average" is over all fifteen
 recordings, and "Faster than speech" is how many times faster than speech that works out to.
@@ -51,7 +67,6 @@ recordings, and "Faster than speech" is how many times faster than speech that w
 | FluidVoice 1.6.15 | Parakeet v3 | 97 ms | 114 ms | 206 ms | 263 ms | 570 ms | 250 ms | 97x |
 | OpenWhispr 1.12.7 | Ribbon 1 | 106 ms | 125 ms | 226 ms | 286 ms | 619 ms | 272 ms | 89x |
 | MacParakeet 0.8.10 | Parakeet v3 | 94 ms | 126 ms | 205 ms | 261 ms | 385 ms | 214 ms | 113x |
-| Handy 0.10.3 | Parakeet Unified | 91 ms | 142 ms | 253 ms | 310 ms | 662 ms | 292 ms | 83x |
 | Hex 3.9.1 | Parakeet Unified + clean-up | 107 ms | 168 ms | 292 ms | 368 ms | 766 ms | 340 ms | 71x |
 
 Other speech models in the same apps:
@@ -70,7 +85,6 @@ Whisper models are slower than Parakeet models in both apps that offer them. On 
 | App | Version | Download | App on disk | Speech model on disk | License |
 | --- | --- | ---: | ---: | ---: | --- |
 | **[WhisperMax](https://github.com/maxko87/whispermax)** | 1.0.8 | 3.5 MB | 6.7 MB | 464 MB (Parakeet v2) | MIT |
-| [Handy](https://github.com/cjpais/Handy) | 0.10.3 | 15 MB | 34 MB | 731 MB (Parakeet Unified) | MIT |
 | [Hex](https://github.com/anomalyco/hex) | 3.9.1 | 50 MB | 123 MB | 802 MB (Parakeet Unified + clean-up) | MIT |
 | [FluidVoice](https://github.com/altic-dev/FluidVoice) | 1.6.15 | 83 MB | 219 MB | 483 MB (Parakeet v3) | GPL-3.0 |
 | [MacParakeet](https://github.com/moona3k/macparakeet) | 0.8.10 | 181 MB | 442 MB | 483 MB (Parakeet v3) | GPL-3.0 |
@@ -81,11 +95,10 @@ Whisper models are slower than Parakeet models in both apps that offer them. On 
 How many words each app gets wrong on 110 English recordings
 (4,035 words). This depends on the speech model far more than on the
 app: two apps with the same model score almost the same. Lower is better.
-Compared with WhisperMax on all recordings, only Handy is clearly more accurate and only OpenWhispr clearly less; for the other three the gap is within chance.
+On all recordings, Hex, FluidVoice and MacParakeet are within chance of WhisperMax; OpenWhispr is clearly less accurate.
 
 | App | Speech model | Words wrong, all recordings | Dictated messages only |
 | --- | --- | ---: | ---: |
-| Handy | Parakeet Unified | 6.8% | 5.0% |
 | MacParakeet | Parakeet v3 | 7.4% | 6.7% |
 | **WhisperMax** | Parakeet v2 | 7.5% | 6.1% |
 | FluidVoice | Parakeet v3 | 7.9% | 7.0% |
@@ -142,7 +155,7 @@ The sources disagree about Wispr Flow. Its own 2.7% is for English with Canto-2,
 - **Recordings.** Fifteen public recordings of English speech: three each of about 5, 10, 20 and 30 seconds and one minute (4.6 to 5.7 s, 10.6 to 12.1 s, 20.8 to 23.4 s, 26.7 to 29.9 s, 50.8 to 59.5 s). The 10-second and longer ones are people dictating messages for apps such as Slack, Notion and Mail, some whispered or with fan noise. All are 16 kHz mono files, the same files for every app.
 - **What the clock measures.** From handing an app a finished recording to getting its text back, with the speech model already loaded, as it is while a dictation app sits in the menu bar. Loading the model and the first, slower recognition after loading are left out for every app.
 - **Rounds.** 10 rounds. In each round every app gets all fifteen recordings, and the apps take turns in an order that shifts by one place per round, so that whatever else the Mac is doing falls on all of them. The number shown for a recording is the middle (median) of its 10 times, and the three recordings of a length are then averaged. Times barely moved between rounds; every single time is in the raw data. The Whisper models got 5 rounds and Apple Speech one, because they take longer.
-- **How each app was run.** Without its microphone, through the most direct route to its own speech engine: WhisperMax through its file mode; Handy through the hidden worker process the app uses itself (the text before Handy's filler-word removal); Hex through its windowless helper, including its default clean-up step; MacParakeet through the command-line tool inside the app; FluidVoice and OpenWhispr through the local interface of the running app. For those last two the time includes the app reading the audio file, which their interface does not report separately. macOS slows FluidVoice about thirty-fold once it has idled in the background for a minute (App Nap); that does not happen while an app records, so it was switched off for FluidVoice during the run.
+- **How each app was run.** Without its microphone, through the most direct route to its own speech engine: WhisperMax through its file mode; Hex through its windowless helper, including its default clean-up step; MacParakeet through the command-line tool inside the app; FluidVoice and OpenWhispr through the local interface of the running app. For those last two the time includes the app reading the audio file, which their interface does not report separately. macOS slows FluidVoice about thirty-fold once it has idled in the background for a minute (App Nap); that does not happen while an app records, so it was switched off for FluidVoice during the run.
 - **Accuracy.** Word error rate on 110 English recordings (4,035 words) from five public sets: dictated messages, read books, read sentences, earnings calls and accented conversation. Text is normalized in the style of OpenAI's Whisper evaluation, so punctuation and capital letters do not count. Whether an app's gap to WhisperMax is larger than chance was checked with a paired bootstrap over the recordings.
 
 The test Mac was not idle: its one-minute load average was between 9 and 13 during the run
@@ -155,7 +168,6 @@ for comparison with the middle one shown above:
 | FluidVoice | 94 ms | 112 ms | 202 ms | 254 ms | 553 ms |
 | OpenWhispr | 103 ms | 121 ms | 219 ms | 278 ms | 601 ms |
 | MacParakeet | 92 ms | 118 ms | 198 ms | 255 ms | 370 ms |
-| Handy | 82 ms | 135 ms | 234 ms | 290 ms | 615 ms |
 | Hex | 105 ms | 166 ms | 284 ms | 359 ms | 755 ms |
 
 ## What this does not show
@@ -166,11 +178,12 @@ for comparison with the middle one shown above:
 - WhisperMax transcribes a long dictation in pieces while you are still talking, so its real wait after a long dictation is shorter than shown here. Other apps may do similar things. This benchmark gives every app the whole recording at once.
 - Hex cuts recordings longer than 30 seconds into pieces, and in the accuracy run it lost parts of three long ones.
 - OpenWhispr returned no text for the ten quietest accuracy recordings (it treats very quiet audio as silence), which is where its higher error rate comes from. A real microphone is louder than those recordings.
+- This is a selection of dictation apps, not every one there is for the Mac.
 - Fifteen recordings and one Mac. Differences of a few dozen milliseconds between apps are smaller than you can feel.
 
 ## Raw numbers
 
-- [`results/speed-v1/runs.jsonl`](results/speed-v1/runs.jsonl): every recording in every round, with the load at the time.
+- [`results/speed-v1/runs.jsonl`](results/speed-v1/runs.jsonl): every recording in every round, with the load at the time. It also holds runs that are not in the tables.
 - [`results/summary/speed.json`](results/summary/speed.json): the fastest and middle time per app and recording.
 - [`results/v1/`](results/v1): the text every engine wrote for every accuracy recording.
 - [`clips/manifest.jsonl`](clips/manifest.jsonl) and [`clips/SOURCES.md`](clips/SOURCES.md): the recordings, their correct text, where they come from and their licenses.

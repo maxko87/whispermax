@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 404" width="760" height="404" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
-<line x1="214" y1="2" x2="214" y2="398" stroke="#d6d3e4" stroke-width="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" width="760" height="360" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img">
+<line x1="214" y1="2" x2="214" y2="354" stroke="#d6d3e4" stroke-width="1"/>
 <text x="202" y="24.0" text-anchor="end" font-size="14" font-weight="700" fill="#16152b">WhisperMax</text>
 <text x="202" y="39.0" text-anchor="end" font-size="11" fill="#5d5b75">free</text>
 <path d="M214 17.0 h80.9 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-80.9 z" fill="#4b3ce0"/>
@@ -16,24 +16,20 @@
 <text x="202" y="171.0" text-anchor="end" font-size="11" fill="#5d5b75">free</text>
 <path d="M214 149.0 h99.4 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-99.4 z" fill="#b4b2c5"/>
 <text x="325.4" y="163.0" font-size="14" font-weight="600" fill="#16152b">126 ms</text>
-<text x="202" y="200.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">Handy</text>
+<text x="202" y="200.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">Hex</text>
 <text x="202" y="215.0" text-anchor="end" font-size="11" fill="#5d5b75">free</text>
-<path d="M214 193.0 h112.8 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-112.8 z" fill="#b4b2c5"/>
-<text x="338.8" y="207.0" font-size="14" font-weight="600" fill="#16152b">142 ms</text>
-<text x="202" y="244.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">Hex</text>
-<text x="202" y="259.0" text-anchor="end" font-size="11" fill="#5d5b75">free</text>
-<path d="M214 237.0 h133.9 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-133.9 z" fill="#b4b2c5"/>
-<text x="359.9" y="251.0" font-size="14" font-weight="600" fill="#16152b">168 ms</text>
-<text x="202" y="288.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">One blink</text>
-<text x="202" y="303.0" text-anchor="end" font-size="11" fill="#5d5b75">of an eye</text>
-<path d="M214 281.0 h325.1 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-325.1 z" fill="#e6e4f0"/>
-<text x="551.1" y="295.0" font-size="14" font-weight="600" fill="#16152b">100 to 400 ms</text>
-<text x="202" y="332.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">Superwhisper</text>
-<text x="202" y="347.0" text-anchor="end" font-size="11" fill="#5d5b75">$8.49/mo</text>
-<path d="M214 325.0 h333.3 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-333.3 z" fill="#b4b2c5"/>
-<text x="559.3" y="339.0" font-size="14" font-weight="600" fill="#16152b">410 ms*</text>
-<text x="202" y="376.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">Wispr Flow</text>
-<text x="202" y="391.0" text-anchor="end" font-size="11" fill="#5d5b75">$15/mo</text>
-<path d="M214 369.0 h446.0 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-446.0 z" fill="#b4b2c5"/>
-<text x="672.0" y="383.0" font-size="14" font-weight="600" fill="#16152b">547 ms*</text>
+<path d="M214 193.0 h133.9 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-133.9 z" fill="#b4b2c5"/>
+<text x="359.9" y="207.0" font-size="14" font-weight="600" fill="#16152b">168 ms</text>
+<text x="202" y="244.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">One blink</text>
+<text x="202" y="259.0" text-anchor="end" font-size="11" fill="#5d5b75">of an eye</text>
+<path d="M214 237.0 h325.1 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-325.1 z" fill="#e6e4f0"/>
+<text x="551.1" y="251.0" font-size="14" font-weight="600" fill="#16152b">100 to 400 ms</text>
+<text x="202" y="288.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">Superwhisper</text>
+<text x="202" y="303.0" text-anchor="end" font-size="11" fill="#5d5b75">$8.49/mo</text>
+<path d="M214 281.0 h333.3 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-333.3 z" fill="#b4b2c5"/>
+<text x="559.3" y="295.0" font-size="14" font-weight="600" fill="#16152b">410 ms*</text>
+<text x="202" y="332.0" text-anchor="end" font-size="14" font-weight="600" fill="#16152b">Wispr Flow</text>
+<text x="202" y="347.0" text-anchor="end" font-size="11" fill="#5d5b75">$15/mo</text>
+<path d="M214 325.0 h446.0 a4.0 4.0 0 0 1 4.0 4.0 v10.0 a4.0 4.0 0 0 1 -4.0 4.0 h-446.0 z" fill="#b4b2c5"/>
+<text x="672.0" y="339.0" font-size="14" font-weight="600" fill="#16152b">547 ms*</text>
 </svg>
