@@ -67,20 +67,6 @@ public enum AudioAnalysis {
 }
 
 extension AudioAnalysis {
-    /// True when the last `seconds` of a recording hold no speech, judged against the recording's
-    /// own noise floor. People often stop talking a moment before they let go of the key; then the
-    /// extra audio recorded after release can't add anything and need not be waited for.
-    public static func endsQuietly(_ samples: [Float], seconds: Double = 0.3) -> Bool {
-        let rms = frameRMS(samples)
-        let tailFrames = Int(seconds / 0.03)
-        guard rms.count > tailFrames * 2 else { return false }
-        let noiseFloor = rms.sorted()[rms.count / 10]
-        let threshold = max(0.006, noiseFloor * 2.5)
-        return rms.suffix(tailFrames).allSatisfy { $0 <= threshold }
-    }
-}
-
-extension AudioAnalysis {
     /// Why a finished recording had nothing in it to type.
     public enum EmptyReason: Equatable, Sendable {
         /// A press too short to mean anything, most likely a slip of the finger. Not worth a message.

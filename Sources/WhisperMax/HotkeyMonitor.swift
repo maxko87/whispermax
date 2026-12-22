@@ -19,12 +19,29 @@ final class HotkeyMonitor {
     /// Return true to swallow the key event.
     var onOtherKeyDown: ((_ keyCode: Int64, _ flags: CGEventFlags) -> Bool)?
     var onEscape: (() -> Bool)?
+    /// Whether the hotkey is held on the keyboard itself, whatever this tap has seen. The self-test
+    /// replaces it.
+    var isPhysicallyDown: (HotkeyChoice) -> Bool = { choice in
+        let key: CGKeyCode
+        switch choice {
+        case .fn: key = 63
+        case .rightOption: key = 61
+        case .rightCommand: key = 54
+        }
+        // Either sign that it is held is enough: ending a dictation early is worse than late.
+        return CGEventSource.keyState(.hidSystemState, key: key)
+            || (choice == .fn && CGEventSource.flagsState(.hidSystemState).contains(.maskSecondaryFn))
+    }
 
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private(set) var isHotkeyDown = false
     /// Whether the Escape press being held down was swallowed, so that its repeats are too.
     private var escapeSwallowed = false
+    /// When the key event being handled happened, on the systemUptime clock; nil between events.
+    /// Events wait while the main thread is busy, and a quick tap handled late must still count as
+    /// quick, or a double tap turns into two separate presses.
+    private(set) var eventTime: TimeInterval?
 
     var isRunning: Bool { tap != nil }
 
@@ -70,8 +87,16 @@ final class HotkeyMonitor {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // macOS turns taps off if a callback is slow; turn it straight back on.
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            // Keys released while the tap was off are never reported. Without this the recording
+            // would run on until the next press.
+            if isHotkeyDown, !isPhysicallyDown(hotkey) {
+                isHotkeyDown = false
+                onHotkeyUp?()
+            }
             return Unmanaged.passUnretained(event)
         case .flagsChanged:
+            eventTime = Self.time(of: event)
+            defer { eventTime = nil }
             let isFnKey = handleFlags(event)
             return isFnKey && hotkey == .fn && hidesFnFromSystem ? nil : Unmanaged.passUnretained(event)
         case .keyDown:
@@ -99,6 +124,13 @@ final class HotkeyMonitor {
         default:
             return Unmanaged.passUnretained(event)
         }
+    }
+
+    /// Falls back to nil (the time now) when an event carries no believable time.
+    private static func time(of event: CGEvent) -> TimeInterval? {
+        guard let time = NSEvent(cgEvent: event)?.timestamp else { return nil }
+        let age = ProcessInfo.processInfo.systemUptime - time
+        return age >= 0 && age < 5 ? time : nil
     }
 
     /// Returns true when the event is the fn/Globe key itself.

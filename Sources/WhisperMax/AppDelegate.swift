@@ -14,7 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var statusItem: NSStatusItem!
     private var settingsWindow: NSWindow?
+    private var settingsClosed: AnyCancellable?
     private var monitorRetry: Timer?
+    /// The symbol and tooltip in the menu bar right now.
+    private var shownStatus: [String] = []
     private var bag = Set<AnyCancellable>()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -61,6 +64,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.$hotkey.dropFirst().sink { [weak self] _ in
             DispatchQueue.main.async { self?.controller.applyHotkeySetting() }
         }.store(in: &bag)
+        // Both publish right away as well, which does it at launch.
+        settings.$inputDeviceUID.combineLatest(permissions.$microphone).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.controller.keepMicrophoneReady() }
+        }.store(in: &bag)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification).sink { [weak self] _ in
+            self?.controller.macDidWake()
+        }.store(in: &bag)
         permissions.accessibilityGranted.sink { [weak self] in self?.startMonitor() }.store(in: &bag)
         permissions.$microphone.combineLatest(permissions.$accessibility).sink { [weak self] _ in
             DispatchQueue.main.async { self?.updateIcon() }
@@ -82,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        history.finishSaving()
 #if !APPSTORE
         AppleDictationShortcut.restore()
 #endif
@@ -167,10 +178,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             symbol = "arrow.down.circle"
         }
+        // This runs on every key press in any app. Setting even the same image again makes macOS
+        // redraw the menu bar item, about 10 ms of work, so only do it when something changed.
+        let status = [symbol, statusLine]
+        guard status != shownStatus else { return }
+        shownStatus = status
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "WhisperMax")
         image?.isTemplate = true
         button.image = image
-        button.toolTip = statusLine
+        button.toolTip = status[1]
     }
 
     private var statusLine: String {
@@ -242,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Writes a PNG of each pill state, for checking the design without a live recording.
     private func renderOverlays(to folder: String) {
         let model = OverlayModel()
-        model.levels = [0.1, 0.25, 0.5, 0.8, 0.6, 0.9, 1.0, 0.7, 0.85, 0.55, 0.4, 0.6, 0.3, 0.15]
+        model.waveform.levels = [0.1, 0.25, 0.5, 0.8, 0.6, 0.9, 1.0, 0.7, 0.85, 0.55, 0.4, 0.6, 0.3, 0.15]
         let states: [(String, OverlayModel.Mode)] = [
             ("listening", .listening(handsFree: false)),
             ("handsfree", .listening(handsFree: true)),
@@ -257,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             model.mode = mode
             // Transparent background, so the pills can be placed on App Store screenshots.
             let size = OverlayController.size(for: mode)
-            let view = OverlayView(model: model).frame(width: size.width, height: size.height).padding(24)
+            let view = OverlayView(model: model, asPicture: true).frame(width: size.width, height: size.height).padding(24)
             let renderer = ImageRenderer(content: view)
             renderer.scale = 3
             if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
@@ -312,6 +328,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 await pause(0.2)
             }
             print(String(format: "Speech model ready after %.0fs.", Date().timeIntervalSince(launched)))
+            controller.keepMicrophoneReady()
+            await pause(0.5)
             controller.stalledMicrophoneStartsForTesting = stalledStarts
             let key = controller.monitor
             if handsFree {
@@ -383,6 +401,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.isReleasedWhenClosed = false
             window.center()
             settingsWindow = window
+            // A closed window would keep redrawing itself after every dictation.
+            settingsClosed = NotificationCenter.default.publisher(for: NSWindow.willCloseNotification, object: window)
+                .sink { [weak self] _ in DispatchQueue.main.async { self?.settingsWindow = nil } }
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)

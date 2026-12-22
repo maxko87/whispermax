@@ -121,7 +121,8 @@ Mac's built-in microphone at 48 kHz; when macOS reported that change after the e
 the engine stopped itself and the recording stayed empty while the pill was still up (about one
 dictation in seven with AirPods, up to 1.0.7). Opening the wanted device directly avoids that,
 never wakes the headset's microphone, and brings the first audio in after about 0.1 s rather than
-0.3 s.
+0.3 s. The built-in microphone is also set up ahead of time, but not switched on, so the next
+dictation only has to start it (`--mic-test 30 --ahead` compares the two).
 
 If audio stops arriving anyway, a watchdog restarts the microphone (after 1.5 s without audio from
 the built-in microphone, 3 s from others), and after three restarts the recording ends with
@@ -162,10 +163,18 @@ Word errors are counted after normalizing case, punctuation and number spellings
 | Same model, `..._626MB` build (the default through 1.0.5) | 1.1 to 1.8 s | 5.4 s | 0.4% (identical text) |
 | Whisper Small, English (`openai_whisper-small.en_217MB`) | 0.4 to 1.2 s | 3.7 s | 0.8% |
 
-In the app, Parakeet's text appears about 0.2 to 0.3 s after you let go: the app keeps recording
-0.15 s after release unless you had already stopped talking, and it runs a tiny warm-up pass while
-you talk, because the Neural Engine is about 0.08 s slower after even a few seconds idle. Parakeet
-writes stutters down as spoken; the cleanup step drops repeated words ("I I would"). Long dictations
+In the app, Parakeet doesn't wait for you to let go. Each time you pause, it transcribes everything
+since the last cut (`LookAhead`), and if nothing more is said that text is pasted. In a test on five
+recordings the text was ready in under 0.06 s when the key was let go 0.2 s after the last word, and
+in about 0.16 s when it was let go right on it: then the app keeps recording 0.15 s more, in case
+you were still talking. Before this, both took 0.25 to 0.3 s. The price is two to three times the
+computing while you talk. A tiny warm-up pass each second keeps the Neural Engine awake, which is
+about 0.08 s slower after even a few seconds idle.
+
+Parakeet hears 15 seconds at a time, and in longer recordings it can skip a phrase. With Parakeet v2,
+`MissedSpeech` looks for sound without words and listens to that part once more. FluidAudio's own
+search listens up to five times to every hesitation, which made some 30 second dictations take
+0.6 s. Parakeet writes stutters down as spoken; the cleanup step drops repeated words ("I I would"). Long dictations
 are split at pauses after 20 seconds and transcribed while you keep talking. Splitting at every
 pause would bring Whisper down to about 0.6 to 1.2 s but breaks capitals and punctuation at the cuts.
 

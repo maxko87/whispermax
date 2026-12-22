@@ -39,6 +39,11 @@ let package = Package(
             dependencies: ["WhisperMaxCore"],
             path: "Tests/WhisperMaxCoreTests"
         ),
+        .testTarget(
+            name: "WhisperMaxParakeetTests",
+            dependencies: ["WhisperMaxParakeet"],
+            path: "Tests/WhisperMaxParakeetTests"
+        ),
     ],
     swiftLanguageModes: [.v5]
 )

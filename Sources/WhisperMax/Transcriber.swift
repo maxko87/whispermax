@@ -317,10 +317,11 @@ final class Transcriber: ObservableObject {
         }
     }
 
-    func transcribe(_ samples: [Float], language: String?, vocabulary: String) async throws -> String {
+    /// `memory` makes transcribing a growing recording again cheaper (Parakeet only).
+    func transcribe(_ samples: [Float], language: String?, vocabulary: String, memory: ParakeetEngine.Memory? = nil) async throws -> String {
         if let parakeet {
             // Parakeet picks the language itself and has no prompt, so the vocabulary list doesn't apply.
-            return try await parakeet.transcribe(samples)
+            return try await parakeet.transcribe(samples, memory: memory)
         }
         guard let kit, let loadedID else { throw TranscriberError.notReady }
         let englishOnly = ModelOption.named(loadedID)?.englishOnly ?? loadedID.hasSuffix(".en")

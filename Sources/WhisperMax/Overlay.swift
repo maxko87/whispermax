@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// What the floating pill at the bottom of the screen shows.
@@ -13,21 +14,21 @@ final class OverlayModel: ObservableObject {
     }
 
     @Published var mode: Mode = .hidden
-    @Published var levels: [Float] = Array(repeating: 0, count: 14)
+    /// On its own, because it changes 30 times a second while the rest of the pill stays the same.
+    let waveform = WaveformModel()
 
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
     var onUndo: (() -> Void)?
     var onDismissUndo: (() -> Void)?
 
-    func push(level: Float) {
-        levels.removeFirst()
-        levels.append(level)
-    }
+    func push(level: Float) { waveform.levels = waveform.levels.dropFirst() + [level] }
+    func resetLevels() { waveform.levels = Array(repeating: 0, count: waveform.levels.count) }
+}
 
-    func resetLevels() {
-        levels = Array(repeating: 0, count: levels.count)
-    }
+/// The last loudness values, oldest first, each 0...1.
+final class WaveformModel: ObservableObject {
+    @Published var levels: [Float] = Array(repeating: 0, count: 14)
 }
 
 /// A small non-activating panel that never steals focus from the app you're typing in.
@@ -105,6 +106,8 @@ final class OverlayController {
 
 struct OverlayView: View {
     @ObservedObject var model: OverlayModel
+    /// Drawn into a picture (--render-overlays), where only pure SwiftUI views show up.
+    var asPicture = false
 
     var body: some View {
         ZStack {
@@ -117,8 +120,10 @@ struct OverlayView: View {
                         if handsFree {
                             circleButton(systemName: "xmark", tint: .white.opacity(0.18), help: "Cancel (Esc)") { model.onCancel?() }
                         }
-                        Waveform(levels: model.levels)
-                            .frame(width: handsFree ? 84 : 76, height: 22)
+                        Group {
+                            if asPicture { WaveformPicture(levels: model.waveform.levels) } else { Waveform(model: model.waveform) }
+                        }
+                        .frame(width: handsFree ? 84 : 76, height: 22)
                         if handsFree {
                             circleButton(systemName: "stop.fill", tint: Color(red: 0.95, green: 0.27, blue: 0.3), help: "Finish") { model.onStop?() }
                         }
@@ -194,26 +199,76 @@ struct OverlayView: View {
     }
 }
 
-struct Waveform: View {
+/// Where each bar of the waveform goes.
+private func waveformBars(_ levels: [Float], in size: CGSize) -> [CGRect] {
+    let count = CGFloat(levels.count)
+    let spacing: CGFloat = 2.5
+    let width = max(2, (size.width - spacing * (count - 1)) / count)
+    return levels.enumerated().map { i, level in
+        // Taper the ends so it reads as a waveform rather than a meter.
+        let taper = 1 - abs(CGFloat(i) - (count - 1) / 2) / count * 0.9
+        let height = max(3, CGFloat(level) * size.height * taper)
+        return CGRect(x: CGFloat(i) * (width + spacing), y: (size.height - height) / 2, width: width, height: height)
+    }
+}
+
+/// The moving waveform. Core Animation glides the bars from one level to the next, outside this
+/// process. Animated SwiftUI views would be laid out and drawn here again for every frame, which took
+/// about a sixth of a processor core for as long as a recording ran.
+struct Waveform: NSViewRepresentable {
+    let model: WaveformModel
+
+    func makeNSView(context: Context) -> WaveformView { WaveformView(model: model) }
+    func updateNSView(_ view: WaveformView, context: Context) {}
+}
+
+final class WaveformView: NSView {
+    private let model: WaveformModel
+    private let bars: [CALayer]
+    private var changes: AnyCancellable?
+
+    init(model: WaveformModel) {
+        self.model = model
+        bars = model.levels.map { _ in CALayer() }
+        super.init(frame: .zero)
+        wantsLayer = true
+        for bar in bars {
+            bar.backgroundColor = CGColor(gray: 1, alpha: 0.92)
+            layer?.addSublayer(bar)
+        }
+        changes = model.$levels.sink { [weak self] in self?.show($0, animated: true) }
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layout() {
+        super.layout()
+        show(model.levels, animated: false)
+    }
+
+    private func show(_ levels: [Float], animated: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(!animated)
+        CATransaction.setAnimationDuration(0.06)
+        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .linear))
+        for (bar, frame) in zip(bars, waveformBars(levels, in: bounds.size)) {
+            bar.cornerRadius = min(frame.width, frame.height) / 2
+            bar.position = CGPoint(x: frame.midX, y: frame.midY)
+            bar.bounds.size = frame.size
+        }
+        CATransaction.commit()
+    }
+}
+
+/// The same bars standing still, for pictures of the pill.
+private struct WaveformPicture: View {
     let levels: [Float]
 
     var body: some View {
-        GeometryReader { geo in
-            let count = levels.count
-            let spacing: CGFloat = 2.5
-            let barWidth = max(2, (geo.size.width - spacing * CGFloat(count - 1)) / CGFloat(count))
-            HStack(alignment: .center, spacing: spacing) {
-                ForEach(0..<count, id: \.self) { i in
-                    // Taper the ends so it reads as a waveform rather than a meter.
-                    let taper = 1 - abs(CGFloat(i) - CGFloat(count - 1) / 2) / CGFloat(count) * 0.9
-                    let h = max(3, CGFloat(levels[i]) * geo.size.height * taper)
-                    Capsule()
-                        .fill(Color.white.opacity(0.92))
-                        .frame(width: barWidth, height: h)
-                }
+        Canvas { context, size in
+            for bar in waveformBars(levels, in: size) {
+                context.fill(Capsule().path(in: bar), with: .color(.white.opacity(0.92)))
             }
-            .frame(width: geo.size.width, height: geo.size.height)
-            .animation(.linear(duration: 0.06), value: levels)
         }
     }
 }

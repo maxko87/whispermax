@@ -71,6 +71,17 @@ enum KeySelfTest {
         check("holding escape is one escape, so it can't cancel and then close Undo", ["esc"], swallowed: [true, true, true], heldEscape)
         escapeTaken = false
         check("holding an escape we don't need reaches the app in front", ["esc"], swallowed: [false, false, false], heldEscape)
+        check("a release missed while macOS had the tap off is noticed", ["down", "up"]) {
+            monitor.isPhysicallyDown = { _ in false }
+            return [monitor.handle(type: .flagsChanged, event: flags(63, .maskSecondaryFn)) == nil,
+                    monitor.handle(type: .tapDisabledByTimeout, event: flags(63, [])) == nil]
+        }
+        check("a key still held when the tap comes back keeps recording", ["down", "up"]) {
+            monitor.isPhysicallyDown = { _ in true }
+            return [monitor.handle(type: .flagsChanged, event: flags(63, .maskSecondaryFn)) == nil,
+                    monitor.handle(type: .tapDisabledByTimeout, event: flags(63, .maskSecondaryFn)) == nil,
+                    monitor.handle(type: .flagsChanged, event: flags(63, [])) == nil]
+        }
         check("our own pasted ⌘V is ignored", [], swallowed: [false]) {
             let e = key(9, .maskCommand)
             e.setIntegerValueField(.eventSourceUserData, value: HotkeyMonitor.syntheticEventMarker)
@@ -84,6 +95,25 @@ enum KeySelfTest {
         check("left option does nothing when the hotkey is fn", [], swallowed: [false]) {
             [monitor.handle(type: .flagsChanged, event: flags(58, .maskAlternate, raw: 0x20)) == nil]
         }
+
+        // Key events handled late, because the main thread was busy, keep the time they happened at.
+        var times: [TimeInterval] = []
+        monitor.onHotkeyDown = { log.append("down"); times.append(monitor.eventTime ?? -1) }
+        monitor.onHotkeyUp = { log.append("up"); times.append(monitor.eventTime ?? -1) }
+        check("a 0.1 s tap handled 0.3 s late still lasts 0.1 s", ["down", "up"]) {
+            let down = flags(63, .maskSecondaryFn), up = flags(63, [])
+            let now = ProcessInfo.processInfo.systemUptime
+            down.timestamp = CGEventTimestamp((now - 0.5) * 1_000_000_000)
+            up.timestamp = CGEventTimestamp((now - 0.4) * 1_000_000_000)
+            let results = [monitor.handle(type: .flagsChanged, event: down) == nil]
+            Thread.sleep(forTimeInterval: 0.3)
+            return results + [monitor.handle(type: .flagsChanged, event: up) == nil]
+        }
+        let length = times.count == 2 ? times[1] - times[0] : -1
+        print("\(abs(length - 0.1) < 0.005 ? "ok  " : "FAIL") measured \(String(format: "%.3f", length))s")
+        if abs(length - 0.1) >= 0.005 { failures += 1 }
+        monitor.onHotkeyDown = { log.append("down") }
+        monitor.onHotkeyUp = { log.append("up") }
 
         monitor.hotkey = .rightOption
         check("right option press and release reaches macOS", ["down", "up"], swallowed: [false, false]) {

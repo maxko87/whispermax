@@ -146,6 +146,9 @@ final class History: ObservableObject {
 
     @Published private(set) var entries: [Entry] = []
     private let url = Transcriber.baseFolder.appendingPathComponent("history.json")
+    /// Saving happens here, one save after another. The main thread has just sent ⌘V, and that key
+    /// press passes through our own keyboard tap, which only runs once the main thread is free.
+    private let saving = DispatchQueue(label: "WhisperMax.history", qos: .utility)
 
     init() {
         if let data = try? Data(contentsOf: url), let decoded = try? JSONDecoder().decode([Entry].self, from: data) {
@@ -187,8 +190,13 @@ final class History: ObservableObject {
     }
 
     private func save() {
-        if let data = try? JSONEncoder().encode(entries) { try? data.write(to: url, options: .atomic) }
+        saving.async { [entries, url] in
+            if let data = try? JSONEncoder().encode(entries) { try? data.write(to: url, options: .atomic) }
+        }
     }
+
+    /// Waits for saves still under way. Called when the app quits.
+    func finishSaving() { saving.sync {} }
 }
 
 /// Checks whispermax.app for a newer build once a day.

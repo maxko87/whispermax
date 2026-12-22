@@ -1,6 +1,47 @@
 import XCTest
 @testable import WhisperMaxCore
 
+final class DictationPiecesTests: XCTestCase {
+    private struct Failed: Error {}
+
+    func testFailedPieceIsTriedAgainInItsPlace() async {
+        var p = DictationPieces()
+        p.add("one")
+        p.addFailed([2])
+        p.add("three")
+        let r = await p.finish(rest: [4]) { $0 == [2] ? "two" : "four" }
+        XCTAssertEqual(r.texts, ["one", "two", "three", "four"])
+        XCTAssertTrue(r.complete)
+    }
+
+    func testOneFailedPassDoesNotLoseTheEnd() async {
+        var tries = 0
+        let r = await DictationPieces().finish(rest: [1]) { _ in
+            tries += 1
+            if tries == 1 { throw Failed() }
+            return "text"
+        }
+        XCTAssertEqual(r.texts, ["text"])
+        XCTAssertTrue(r.complete)
+    }
+
+    func testTextThatIsReadyIsNotTranscribedAgain() async {
+        var p = DictationPieces()
+        p.add("one")
+        let r = await p.finish(ready: "two", rest: [2]) { _ in XCTFail("not needed"); return "" }
+        XCTAssertEqual(r.texts, ["one", "two"])
+        XCTAssertTrue(r.complete)
+    }
+
+    func testTheRestSurvivesAPieceThatKeepsFailing() async {
+        var p = DictationPieces()
+        p.add("one")
+        let r = await p.finish(rest: [2]) { _ in throw Failed() }
+        XCTAssertEqual(r.texts, ["one"], "earlier text must not be lost with the end")
+        XCTAssertFalse(r.complete)
+    }
+}
+
 final class DictationStateMachineTests: XCTestCase {
     func testHoldIsPushToTalk() {
         var m = DictationStateMachine()
@@ -248,10 +289,34 @@ final class AudioAnalysisTests: XCTestCase {
         XCTAssertEqual(AudioAnalysis.emptyReason(room, heldSeconds: 0.4), .slip)
     }
 
-    func testEndsQuietly() {
-        XCTAssertTrue(AudioAnalysis.endsQuietly(silence(0.5) + tone(2) + silence(0.5)))
-        XCTAssertFalse(AudioAnalysis.endsQuietly(silence(0.5) + tone(2)), "still talking at release")
-        XCTAssertFalse(AudioAnalysis.endsQuietly(silence(0.5) + tone(2) + silence(0.1)), "pause too short to trust")
+    func testQuietTail() {
+        XCTAssertEqual(AudioAnalysis.quietTail(silence(0.5) + tone(2) + silence(0.5)), 8_000, accuracy: 480)
+        XCTAssertEqual(AudioAnalysis.quietTail(silence(0.5) + tone(2)), 0, "still talking")
+        // Whispering after a loud start, or a distant microphone, is not silence.
+        let whisper = tone(1).map { $0 * 0.2 }
+        XCTAssertEqual(AudioAnalysis.quietTail(silence(0.5) + tone(2) + silence(0.2) + whisper), 0)
+        XCTAssertEqual(AudioAnalysis.quietTail(silence(0.5) + tone(2).map { $0 * 0.01 }), 0)
+    }
+
+    func testLookAheadTextIsUsedOnlyWhenNothingWasSaidSince() {
+        var ahead = LookAhead()
+        func due(_ s: [Float], committed: Int = 0) -> Bool { ahead.isDue(committed: committed, recent: s, total: s.count) }
+        func current(_ s: [Float], committed: Int = 0) -> Bool { ahead.isCurrent(committed: committed, recent: s, total: s.count) }
+        let talk = silence(0.5) + tone(2)
+        XCTAssertFalse(due(talk), "talking")
+        XCTAssertFalse(due(talk + silence(0.06)), "a gap inside a word")
+        let paused = talk + silence(0.21)
+        XCTAssertTrue(due(paused))
+        ahead.started(committed: 0, recent: paused, total: paused.count)
+        XCTAssertTrue(current(paused + silence(0.5)))
+        XCTAssertFalse(due(paused + silence(0.5)), "one pass per pause")
+        XCTAssertTrue(due(paused + silence(1.2)), "but look again after a second")
+        XCTAssertFalse(current(paused + tone(0.5)), "more was said since")
+        XCTAssertFalse(current(paused, committed: 16_000), "a piece was cut off since")
+        // A last word far below the usual loudness, but above the pause itself.
+        let murmur = tone(0.3).map { $0 * 0.012 }
+        XCTAssertGreaterThan(AudioAnalysis.quietTail(paused + murmur + silence(0.3)), 8_000, "too soft to count as speech")
+        XCTAssertFalse(current(paused + murmur + silence(0.3)), "but not lost")
     }
 
     func testPiecePolicyCutsAtPause() {

@@ -74,7 +74,9 @@ public final class ParakeetEngine: @unchecked Sendable {
                 if case .downloading = update.phase { progress?(update.fractionCompleted) }
             }
         )
-        let manager = AsrManager(config: .default)
+        // For v2, WhisperMax looks for skipped speech itself (see MissedSpeech). v3 writes "uh" down,
+        // so FluidAudio's own search rarely has anything to do there.
+        let manager = AsrManager(config: ASRConfig(seamGapRepair: variant != .englishV2))
         try await manager.loadModels(models)
         let engine = ParakeetEngine(variant: variant, manager: manager, decoderLayers: await manager.decoderLayerCount)
         // The first run after loading is slow; do it now instead of on the first dictation.
@@ -82,17 +84,86 @@ public final class ParakeetEngine: @unchecked Sendable {
         return engine
     }
 
+    /// What was already decoded of a recording that is still growing. Transcribing it again with the
+    /// same memory only costs the part that is new: audio past 15 seconds is decoded in overlapping
+    /// windows, and those that have not changed are not decoded twice. The text is the same either way.
+    public final class Memory: @unchecked Sendable {
+        fileprivate let windows = BatchWindowReuseContext(maximumEntries: 8)
+        private let lock = NSLock()
+        private var listens: [Range<Int>: ASRResult] = [:]
+        public init() {}
+
+        /// What a second listen to these samples gave. They don't change as the recording grows.
+        fileprivate func listened(to part: Range<Int>) -> ASRResult? { lock.withLock { listens[part] } }
+        fileprivate func keep(_ result: ASRResult, for part: Range<Int>) { lock.withLock { listens[part] = result } }
+    }
+
     /// 16 kHz mono samples in, text out (with punctuation and capitals).
-    public func transcribe(_ samples: [Float]) async throws -> String {
+    public func transcribe(_ samples: [Float], memory: Memory? = nil) async throws -> String {
         // The model needs at least 0.3 s; pad very short clips with silence.
         let minimum = 8_000
         let audio = samples.count >= minimum ? samples : samples + [Float](repeating: 0, count: minimum - samples.count)
         let manager = manager
         let layers = decoderLayers
+        // Up to 15 seconds is a single pass, which FluidAudio doesn't check for skipped speech either.
+        let checks = variant == .englishV2 && audio.count > Self.windowSamples
         return try await serial.run {
             var state = TdtDecoderState.make(decoderLayers: layers)
-            return try await manager.transcribe(audio, decoderState: &state).text
+            let result = try await manager.transcribe(audio, decoderState: &state, reuse: memory?.windows)
+            guard checks else { return result.text }
+            return await Self.addMissedSpeech(to: result, audio: audio) { part in
+                if let known = memory?.listened(to: part) { return known }
+                var state = TdtDecoderState.make(decoderLayers: layers)
+                let heard = try await manager.transcribe(Array(audio[part]), decoderState: &state)
+                memory?.keep(heard, for: part)
+                return heard
+            }
         }
+    }
+
+    /// The most audio the model takes in one pass.
+    private static let windowSamples = ASRConstants.maxModelSamples
+
+    /// Listens again to stretches of a long recording that have sound but no words. Costs one short
+    /// pass (about 0.08 s) when there is such a stretch, up to four when much is missing, nothing otherwise.
+    private static func addMissedSpeech(
+        to result: ASRResult, audio: [Float], listen: @escaping @Sendable (Range<Int>) async throws -> ASRResult
+    ) async -> String {
+        func pieces(_ result: ASRResult?, from offset: Double = 0) -> [MissedSpeech.Piece] {
+            (result?.tokenTimings ?? []).map {
+                .init(text: $0.token, start: $0.startTime + offset, end: $0.endTime + offset, confidence: $0.confidence)
+            }
+        }
+        let sound = MissedSpeech.soundSteps(audio)
+        let original = pieces(result)
+        var text = original
+        var tried: Set<[Double]> = []
+        // Again after an addition, in case it filled only part of a hole.
+        for _ in 0..<3 {
+            let holes = MissedSpeech.holes(in: text, sound: sound).filter { tried.insert([$0.start, $0.end]).inserted }
+            let current = text
+            var found = await withTaskGroup(of: (hole: MissedSpeech.Hole, words: [MissedSpeech.Piece]).self) { group in
+                for hole in holes {
+                    group.addTask {
+                        for part in MissedSpeech.tries(for: hole, count: audio.count, limit: windowSamples) {
+                            let start = Double(part.lowerBound) / MissedSpeech.sampleRate
+                            let heard = pieces(try? await listen(part), from: start)
+                            let cutOff = Double(part.upperBound) / MissedSpeech.sampleRate < hole.end - MissedSpeech.step
+                            let words = MissedSpeech.words(from: heard, in: hole, of: current, cutOff: cutOff)
+                            if !words.isEmpty { return (hole, words) }
+                        }
+                        return (hole, [])
+                    }
+                }
+                var found: [(hole: MissedSpeech.Hole, words: [MissedSpeech.Piece])] = []
+                for await one in group where !one.words.isEmpty { found.append(one) }
+                return found
+            }
+            if found.isEmpty { break }
+            found.sort { $0.hole.index > $1.hole.index }  // from the end, so the earlier places stay right
+            for (hole, words) in found { text.insert(contentsOf: words, at: hole.index) }
+        }
+        return text == original ? result.text : text.map(\.text).joined().trimmingCharacters(in: .whitespaces)
     }
 
     /// A throwaway pass over half a second of silence (about 0.05 s of work). The Neural Engine

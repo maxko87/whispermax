@@ -14,6 +14,11 @@ import Foundation
 ///
 /// A watchdog restarts the microphone if audio stops arriving, and reports an error if that
 /// doesn't bring it back.
+///
+/// Setting a unit up takes longer than starting it: macOS checks the microphone permission four
+/// times on the way, about 16 ms each, and three of those come before the start. So `keepReady` sets
+/// up the built-in microphone's next unit ahead of time. That unit is stopped: the microphone is off
+/// and its indicator stays dark until a recording starts.
 final class AudioRecorder {
     static let target = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false)!
 
@@ -26,6 +31,13 @@ final class AudioRecorder {
     /// The recording in progress. Guarded by `lock`.
     private var current: Capture?
     private var stalledStarts = 0
+
+    /// The next recording's unit, set up but not running. Recorder queue only, like the rest here.
+    private var ready: InputUnit?
+    /// Picks the microphone to keep ready. nil until `keepReady` is called.
+    private var readyDevice: (() -> AudioDeviceID?)?
+    private var readyRequest = 0
+    private var listening = false
 
     /// Test hook (see MicTest): this many of the next microphone starts deliver no audio, the way
     /// a stalled microphone behaves, so the watchdog can be exercised.
@@ -49,10 +61,14 @@ final class AudioRecorder {
         var quietTicks = 0
         /// Watchdog ticks without audio before the microphone is restarted.
         var patienceTicks = 4
+        /// The unit was set up ahead of time and has given no audio yet.
+        var unprovenReadyUnit = false
         var restarts = 0
         var ended = false
         var levelSum: Float = 0
         var levelCount = 0
+        /// When the first sample was recorded, in host time. Guarded by the lock.
+        var firstSampleTime: UInt64 = 0
 
         init(device: @escaping () -> AudioDeviceID?, completion: @escaping (Error?) -> Void) {
             self.device = device
@@ -63,6 +79,13 @@ final class AudioRecorder {
     var sampleCount: Int {
         lock.lock(); defer { lock.unlock() }
         return current?.samples.count ?? 0
+    }
+
+    /// When the first sample of this recording was captured, in host time (for MicTest).
+    var firstSampleTime: UInt64? {
+        lock.lock(); defer { lock.unlock() }
+        guard let time = current?.firstSampleTime, time > 0 else { return nil }
+        return time
     }
 
     /// Copy of the audio captured so far, starting at `index`.
@@ -107,19 +130,14 @@ final class AudioRecorder {
             return
         }
         let finish = { [self] in
-            // Once the unit has stopped no more audio arrives, and whatever it delivered just before
-            // is already waiting on this queue. Collect the samples behind it.
-            capture.watchdog?.cancel()
-            capture.watchdog = nil
-            if let unit = capture.input?.unit { AudioOutputUnitStop(unit) }
-            queue.async { [self] in
-                close(capture)
-                lock.lock()
-                let out = capture.samples
-                capture.samples = []
-                lock.unlock()
-                DispatchQueue.main.async { completion(out) }
-            }
+            // Audio is stored on this queue, so everything the microphone has delivered is in.
+            // Hand it over before switching the microphone off, which takes a moment.
+            lock.lock()
+            let out = capture.samples
+            capture.samples = []
+            lock.unlock()
+            DispatchQueue.main.async { completion(out) }
+            close(capture)
         }
         if tail > 0 {
             queue.asyncAfter(deadline: .now() + tail, execute: finish)
@@ -150,26 +168,42 @@ final class AudioRecorder {
 
     private func open(_ capture: Capture) throws {
         guard let device = capture.device() ?? AudioDevices.defaultInputID() else { throw RecorderError.noMicrophone }
-        let input = try InputUnit(device: device)
+        if let input = takeReady(for: device) {
+            do {
+                try run(input, for: capture)
+                // It normally gives audio at once. If it doesn't, don't wait long to build a new one.
+                capture.unprovenReadyUnit = true
+                capture.patienceTicks = 3
+                return
+            } catch {
+                NSLog("WhisperMax: the microphone set up ahead of time did not start (\(error)), setting it up again")
+                input.shutDown()
+                stopKeepingReady()
+            }
+        }
+        try run(InputUnit(device: device), for: capture)
+        // Bluetooth, Continuity and other outside microphones can take a few seconds to wake up.
+        capture.patienceTicks = AudioDevices.isBuiltIn(device) ? 6 : 12
+    }
+
+    /// Starts `input` and sends its audio to `capture`.
+    private func run(_ input: InputUnit, for capture: Capture) throws {
         lock.lock()
         let stalled = stalledStarts > 0
         if stalled { stalledStarts -= 1 }
         lock.unlock()
         if !stalled {
-            input.deliver = { [weak self, weak capture, weak input] pcm in
+            input.deliver = { [weak self, weak capture, weak input] pcm, time in
                 // Called on the audio thread: hand the audio over and return at once.
                 self?.queue.async {
                     guard let self, let capture, let input, capture.input === input else { return }
-                    self.process(pcm, converter: input.converter, into: capture)
+                    self.process(pcm, recordedAt: time, converter: input.converter, into: capture)
                 }
             }
         }
         try input.start()
         capture.input = input
         capture.quietTicks = 0
-        // Bluetooth, Continuity and other outside microphones can take a few seconds to wake up.
-        let builtIn = AudioDevices.inputDevices().first { $0.id == device }?.isBuiltIn ?? false
-        capture.patienceTicks = builtIn ? 6 : 12
     }
 
     /// Stops the microphone for this recording, for good.
@@ -178,6 +212,89 @@ final class AudioRecorder {
         capture.watchdog?.cancel()
         capture.watchdog = nil
         shutDownInput(of: capture)
+        // A moment later, so it doesn't compete with transcribing what was just said, but soon enough
+        // for people who press the key again right away.
+        refreshReady(after: 0.3)
+    }
+
+    // MARK: - Keeping the next unit ready (recorder queue only, except the first two)
+
+    /// Sets up the microphone for the next recording ahead of time, now and after every recording,
+    /// and again when the audio devices change. Only the built-in microphone: others can come and go,
+    /// or change format. Call it only once the microphone permission is granted, because setting up
+    /// a unit would otherwise make macOS ask for it. Call it again when `device` would answer
+    /// differently, or with nil to stop.
+    func keepReady(device: (() -> AudioDeviceID?)?) {
+        queue.async { [self] in
+            readyDevice = device
+            if device == nil { dropReady() } else { listenForDeviceChanges() }
+            refreshReady(after: 0)
+        }
+    }
+
+    /// Throws away what was set up ahead and sets it up again, for example after the Mac slept.
+    func renewReady() {
+        queue.async { [self] in
+            dropReady()
+            refreshReady(after: 1)
+        }
+    }
+
+    private func refreshReady(after delay: TimeInterval) {
+        guard readyDevice != nil else { return }
+        readyRequest += 1
+        let request = readyRequest
+        queue.asyncAfter(deadline: .now() + delay) { [weak self] in
+            // Only the latest request counts, and never while recording: the end of that asks again.
+            guard let self, request == self.readyRequest, let pick = self.readyDevice, !self.isCapturing else { return }
+            guard let device = pick() ?? AudioDevices.defaultInputID(), AudioDevices.isBuiltIn(device) else {
+                self.dropReady()
+                return
+            }
+            if let ready = self.ready, ready.fits(device) { return }
+            self.dropReady()
+            do {
+                let input = try InputUnit(device: device)
+                try input.prepare()
+                self.ready = input
+            } catch {
+                NSLog("WhisperMax: could not set up the microphone ahead of time: \(error)")
+            }
+        }
+    }
+
+    private var isCapturing: Bool {
+        lock.lock(); defer { lock.unlock() }
+        return current != nil
+    }
+
+    /// The unit set up ahead of time, if it is for `device` and the device has not changed since.
+    private func takeReady(for device: AudioDeviceID) -> InputUnit? {
+        guard let input = ready else { return nil }
+        ready = nil
+        if input.fits(device) { return input }
+        queue.async { input.shutDown() }  // after the recording has started
+        return nil
+    }
+
+    private func dropReady() {
+        ready?.shutDown()
+        ready = nil
+    }
+
+    /// A unit set up ahead of time let us down. Do it the slower way until the app is restarted.
+    private func stopKeepingReady() {
+        readyDevice = nil
+        dropReady()
+    }
+
+    private func listenForDeviceChanges() {
+        guard !listening else { return }
+        listening = true
+        AudioDevices.onChange(queue: queue) { [weak self] audioSystemRestarted in
+            if audioSystemRestarted { self?.dropReady() }
+            self?.refreshReady(after: 1)
+        }
     }
 
     private func shutDownInput(of capture: Capture) {
@@ -204,6 +321,10 @@ final class AudioRecorder {
         if chunks != capture.seenChunks {
             capture.seenChunks = chunks
             capture.quietTicks = 0
+            if capture.unprovenReadyUnit {
+                capture.unprovenReadyUnit = false
+                capture.patienceTicks = 6
+            }
             return
         }
         capture.quietTicks += 1
@@ -216,6 +337,10 @@ final class AudioRecorder {
             return
         }
         capture.restarts += 1
+        if capture.unprovenReadyUnit {
+            capture.unprovenReadyUnit = false
+            stopKeepingReady()
+        }
         NSLog("WhisperMax: no audio from the microphone, restarting it (try \(capture.restarts))")
         shutDownInput(of: capture)
         capture.quietTicks = 0
@@ -227,7 +352,7 @@ final class AudioRecorder {
     }
 
     /// Converts one piece of microphone audio to 16 kHz mono and stores it.
-    private func process(_ pcm: AVAudioPCMBuffer, converter: AVAudioConverter, into capture: Capture) {
+    private func process(_ pcm: AVAudioPCMBuffer, recordedAt time: UInt64, converter: AVAudioConverter, into capture: Capture) {
         let ratio = Self.target.sampleRate / pcm.format.sampleRate
         let capacity = AVAudioFrameCount(Double(pcm.frameLength) * ratio) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: Self.target, frameCapacity: capacity) else { return }
@@ -248,6 +373,7 @@ final class AudioRecorder {
         lock.lock()
         capture.samples.append(contentsOf: chunk)
         capture.chunks += 1
+        if capture.firstSampleTime == 0 { capture.firstSampleTime = time }
         lock.unlock()
 
         // One loudness value for the waveform every 25 ms.
@@ -281,12 +407,14 @@ final class AudioRecorder {
 /// A HAL input unit reading from one audio device.
 private final class InputUnit {
     let unit: AudioUnit
+    let device: AudioDeviceID
+    private var isPrepared = false
     private var isShutDown = false
     /// What the unit hands over: the device's own sample rate, as floats, one buffer per channel.
     let format: AVAudioFormat
     let converter: AVAudioConverter
-    /// Called on the audio thread with each piece of audio.
-    var deliver: ((AVAudioPCMBuffer) -> Void)?
+    /// Called on the audio thread with each piece of audio and the host time of its first sample.
+    var deliver: ((AVAudioPCMBuffer, UInt64) -> Void)?
 
     init(device: AudioDeviceID) throws {
         var description = AudioComponentDescription(componentType: kAudioUnitType_Output,
@@ -332,6 +460,7 @@ private final class InputUnit {
             var maxFrames: UInt32 = 8192
             AudioUnitSetProperty(unit, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &maxFrames, flagSize)
             self.unit = unit
+            self.device = device
             self.format = format
             self.converter = converter
         } catch {
@@ -340,11 +469,23 @@ private final class InputUnit {
         }
     }
 
-    func start() throws {
+    /// Everything short of turning the microphone on.
+    func prepare() throws {
+        guard !isPrepared else { return }
         var callback = AURenderCallbackStruct(inputProc: inputCallback, inputProcRefCon: Unmanaged.passUnretained(self).toOpaque())
         try Self.check(AudioUnitSetProperty(unit, kAudioOutputUnitProperty_SetInputCallback, kAudioUnitScope_Global, 0,
                                             &callback, UInt32(MemoryLayout<AURenderCallbackStruct>.size)), "listen to the microphone")
         try Self.check(AudioUnitInitialize(unit), "prepare the microphone")
+        isPrepared = true
+    }
+
+    /// Whether this unit can still record from `device`: same device, still there, same sample rate.
+    func fits(_ device: AudioDeviceID) -> Bool {
+        device == self.device && AudioDevices.isAlive(device) && AudioDevices.sampleRate(device) == format.sampleRate
+    }
+
+    func start() throws {
+        try prepare()
         try Self.check(AudioOutputUnitStart(unit), "start the microphone")
     }
 
@@ -371,7 +512,7 @@ private let inputCallback: AURenderCallback = { refCon, flags, timeStamp, _, fra
     guard let pcm = AVAudioPCMBuffer(pcmFormat: input.format, frameCapacity: frames) else { return noErr }
     pcm.frameLength = frames
     let status = AudioUnitRender(input.unit, flags, timeStamp, 1, frames, pcm.mutableAudioBufferList)
-    if status == noErr { input.deliver?(pcm) }
+    if status == noErr { input.deliver?(pcm, timeStamp.pointee.mHostTime) }
     return status
 }
 

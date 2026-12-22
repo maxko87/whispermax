@@ -9,6 +9,9 @@ enum TextInserter {
         case copiedOnly
     }
 
+    /// The user's clipboard while our text is on it, and the change count of that text.
+    private static var borrowed: (saved: [[NSPasteboard.PasteboardType: Data]], change: Int)?
+
     /// keepOnClipboard leaves the text there afterwards, like a normal copy, instead of what was there before.
     @discardableResult
     static func insert(_ text: String, keepOnClipboard: Bool = false) -> Outcome {
@@ -23,7 +26,9 @@ enum TextInserter {
             return .pasted
         }
         let pb = NSPasteboard.general
-        let saved = snapshot(pb)
+        // If the last dictation is still on the clipboard, what the user had there is what was saved
+        // then. Saving the clipboard again now would put that dictation back instead.
+        let saved = borrowed.flatMap { $0.change == pb.changeCount ? $0.saved : nil } ?? snapshot(pb)
 
         pb.clearContents()
         pb.setString(text, forType: .string)
@@ -33,10 +38,12 @@ enum TextInserter {
 
         guard AXIsProcessTrusted() else { return .copiedOnly }
         let ourChange = pb.changeCount
+        borrowed = (saved, ourChange)
         postCommandV()
 
         // Give the target app time to read the clipboard before restoring it.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            if borrowed?.change == ourChange { borrowed = nil }
             guard pb.changeCount == ourChange else { return } // something else wrote to it since
             restore(saved, to: pb)
         }

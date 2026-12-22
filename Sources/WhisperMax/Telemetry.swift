@@ -6,7 +6,7 @@ import Foundation
 /// "active" at most once a day, after the first dictation of that day. Each carries a random install
 /// ID made on this Mac plus the app version, macOS version, chip, model, language and which build
 /// (website or App Store). Never audio, text, the vocabulary list or anything typed. Users can turn
-/// it off in Settings. Debug builds never send.
+/// it off in Settings. Debug builds and builds outside an app never send.
 @MainActor
 final class Telemetry {
     static let shared = Telemetry()
@@ -28,7 +28,8 @@ final class Telemetry {
 #if DEBUG
         return allowInDebug
 #else
-        return true
+        // Not a real install: the bare program from `swift build`, outside an app.
+        return Bundle.main.bundleIdentifier != nil
 #endif
     }
 

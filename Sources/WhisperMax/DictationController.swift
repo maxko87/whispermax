@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import WhisperMaxCore
+import WhisperMaxParakeet
 
 /// Ties the hotkey, microphone, model and paste together.
 @MainActor
@@ -21,6 +22,10 @@ final class DictationController {
     private var soundWork: DispatchWorkItem?
     /// Whether this recording's start sound has played (the stop sound only plays if it did).
     private var startSoundPlayed = false
+    /// The stop sound of the last recording, while it is still to come.
+    private var stopSound: DispatchWorkItem?
+    /// How many loudness values in a row, 25 ms apart, were quiet enough to be a pause.
+    private var quietLevels = 0
     private var session: Session?
     /// The dictation Undo would bring back, while that is on offer.
     private var undoable: Cancelled?
@@ -40,9 +45,14 @@ final class DictationController {
     /// One recording, plus the text of any pieces already transcribed while it was still going.
     private final class Session {
         var committed = 0
-        var partialTexts: [String] = []
+        var pieces = DictationPieces()
         var cancelled = false
         let started = Date()
+        /// Parakeet: the newest pass over everything said since `committed`, started at a pause.
+        var ahead = LookAhead()
+        var aheadText: Task<String?, Never>?
+        var aheadRunning = false
+        var memory = ParakeetEngine.Memory()
         /// Apple Speech streams while recording: the live session and how many samples it has been fed.
         var live: AnyObject?
         var liveStarting: Task<AnyObject?, Never>?
@@ -68,7 +78,10 @@ final class DictationController {
         self.history = history
         self.overlay = overlay
 
-        recorder.onLevel = { [weak overlay] level in overlay?.model.push(level: level) }
+        recorder.onLevel = { [weak self, weak overlay] level in
+            overlay?.model.push(level: level)
+            self?.heard(level: level)
+        }
         overlay.model.onStop = { [weak self] in
             guard let self, self.isRecording else { return }
             self.machine.reset()
@@ -100,8 +113,21 @@ final class DictationController {
 
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
-    private func hotkeyDown() { apply(machine.hotkeyDown(at: now)) }
-    private func hotkeyUp() { apply(machine.hotkeyUp(at: now)) }
+    private func hotkeyDown() { apply(machine.hotkeyDown(at: monitor.eventTime ?? now)) }
+    private func hotkeyUp() { apply(machine.hotkeyUp(at: monitor.eventTime ?? now)) }
+
+    /// No second tap came in time. If this runs late, the second tap may be waiting right behind it,
+    /// so let the key events in first.
+    private func tapTimeout(due: TimeInterval) {
+        guard now - due < 0.05 else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                guard let self else { return }
+                self.apply(self.machine.tapTimeout(at: self.now))
+            }
+            return
+        }
+        apply(machine.tapTimeout(at: now))
+    }
 
     private func otherKey(_ keyCode: Int64, _ flags: CGEventFlags) -> Bool {
         // ⌃⌘V pastes the last transcript again.
@@ -155,10 +181,8 @@ final class DictationController {
                 overlay.show(.listening(handsFree: true))
                 playStartSound()
             case .scheduleTapTimeout(let delay):
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay + 0.02) { [weak self] in
-                    guard let self else { return }
-                    self.apply(self.machine.tapTimeout(at: self.now))
-                }
+                let due = now + delay + 0.02
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay + 0.02) { [weak self] in self?.tapTimeout(due: due) }
             }
         }
         updateActivity()
@@ -187,7 +211,11 @@ final class DictationController {
         }
 
         isRecording = true
+        // The microphone would pick up the last recording's stop sound.
+        stopSound?.cancel()
+        stopSound = nil
         startSoundPlayed = false
+        quietLevels = 0
         let session = Session()
         self.session = session
         let preferredUID = settings.inputDeviceUID
@@ -228,7 +256,9 @@ final class DictationController {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.transcribeFinishedPieces()
-                    if self.transcriber.engine == .parakeet, self.queuedJobs == 0 { self.transcriber.warmUp() }
+                    // A pass in the last second kept the Neural Engine awake as well.
+                    let passed = session.ahead.covered.map { $0.upperBound > self.recorder.sampleCount - AudioAnalysis.sampleRate } ?? false
+                    if self.transcriber.engine == .parakeet, self.queuedJobs == 0, !session.aheadRunning, !passed { self.transcriber.warmUp() }
                 }
             }
         }
@@ -254,29 +284,92 @@ final class DictationController {
         Sounds.start()
     }
 
+    /// Plays the stop sound after a delay, in place of one still waiting. Starting a sound holds up
+    /// the main thread until the speakers are running, about 0.08 s for AirPods and 0.16 s for the
+    /// built-in ones, so it comes after the paste whenever the text is quick.
+    private func playStopSound(after delay: TimeInterval) {
+        stopSound?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.stopSound = nil
+            Sounds.stop()
+        }
+        stopSound = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// The dictation is done. ⌘V passes through our own event tap, on the main thread, so give it a
+    /// moment before the sound.
+    private func playPendingStopSound() {
+        if stopSound != nil { playStopSound(after: 0.03) }
+    }
+
+    private func heard(level: Float) {
+        // Levels up to 0.42 can be a pause; AudioAnalysis.quietTail decides. That looks at ten seconds
+        // of audio, so only ask it after 0.1 s of quiet, and then every 0.05 s.
+        quietLevels = level < 0.42 ? quietLevels + 1 : 0
+        if quietLevels >= 4, quietLevels % 2 == 0 { transcribeAhead() }
+    }
+
+    /// Parakeet, at a pause: transcribe everything said so far, in case nothing more comes.
+    private func transcribeAhead() {
+        // One at a time: a pass that is out of date by the time it runs would only be in the way.
+        guard isRecording, let session, transcriber.engine == .parakeet, !session.aheadRunning, queuedJobs == 0 else { return }
+        let total = recorder.sampleCount
+        let recent = recorder.samples(from: max(0, total - LookAhead.contextSamples), to: total)
+        guard session.ahead.isDue(committed: session.committed, recent: recent, total: total) else { return }
+        startPass(session, recent: recent, upTo: total)
+    }
+
+    private func startPass(_ session: Session, recent: [Float], upTo total: Int) {
+        let audio = recorder.samples(from: session.committed, to: total)
+        guard AudioAnalysis.hasSpeech(AudioAnalysis.summarize(audio)) else { return }
+        session.ahead.started(committed: session.committed, recent: recent, total: total)
+        session.aheadRunning = true
+        let memory = session.memory
+        let pass = Task(priority: .userInitiated) { try? await self.transcriber.transcribe(audio, language: nil, vocabulary: "", memory: memory) }
+        session.aheadText = pass
+        Task {
+            _ = await pass.value
+            if session.aheadText == pass { session.aheadRunning = false }
+        }
+    }
+
     private func finishRecording() {
         guard isRecording, let session else { return }
+        let releasedAt = Date()
         stopTimers()
         isRecording = false
         self.session = nil
         undoable = nil
-        if startSoundPlayed { Sounds.stop() }
         pendingTranscriptions += 1
-        overlay.show(.transcribing)
-        let releasedAt = Date()
         let held = releasedAt.timeIntervalSince(session.started)
 
         // People often let go of the key on their last syllable, so keep recording 0.15 s more,
-        // unless they had already stopped talking: then there is nothing more to catch.
-        let recent = recorder.samples(from: max(0, recorder.sampleCount - 10 * AudioAnalysis.sampleRate))
-        let tail = AudioAnalysis.endsQuietly(recent) ? 0 : 0.15
+        // unless they had already stopped talking: then there is nothing more to catch. A microphone
+        // picked by hand may be a Bluetooth one, which delivers its audio late.
+        let total = recorder.sampleCount
+        let recent = recorder.samples(from: max(0, total - LookAhead.contextSamples), to: total)
+        let enoughQuiet = settings.inputDeviceUID.isEmpty ? 0.18 : 0.3
+        let tail = Double(AudioAnalysis.quietTail(recent)) >= enoughQuiet * Double(AudioAnalysis.sampleRate) ? 0 : 0.15
+        // Don't sit out those 0.15 s: transcribe what is there. If they add nothing, that is the text.
+        let quick = transcriber.engine == .parakeet
+        if quick, !session.ahead.isCurrent(committed: session.committed, recent: recent, total: total) {
+            startPass(session, recent: recent, upTo: total)
+        }
+        let playsStopSound = startSoundPlayed
         recorder.stop(tail: tail) { [weak self] samples in
             guard let self else { return }
+            // Not before the recording has ended, or the microphone would pick it up. Text that takes
+            // longer than this is not worth waiting for in silence.
+            if playsStopSound, !self.isRecording { self.playStopSound(after: quick ? 0.25 : 0) }
             let summary = AudioAnalysis.summarize(samples)
             let language = self.settings.languageCode
             let vocabulary = self.settings.vocabulary
             self.enqueue {
-                defer { self.transcriptionDone() }
+                defer {
+                    self.playPendingStopSound()
+                    self.transcriptionDone()
+                }
                 guard AudioAnalysis.hasSpeech(summary) else {
                     self.dropLiveSession(session)
                     self.explainEmptyRecording(summary, held: held)
@@ -284,10 +377,11 @@ final class DictationController {
                 }
                 switch await self.transcribe(session, samples: samples, language: language, vocabulary: vocabulary) {
                 case .text(let text): self.deliver(text, summary: summary, releasedAt: releasedAt, held: held)
-                case .nothing(let why): self.overlay.show(.message(why))
+                case .nothing(let why): self.say(why)
                 }
             }
         }
+        overlay.show(.transcribing)
     }
 
     /// Transcribes a recording that has ended, or what is left of it if parts were done already.
@@ -301,17 +395,28 @@ final class DictationController {
             }
             return .text(TextCleanup.clean((try? await live.finish()) ?? ""))
         }
-        var parts = session.partialTexts
         let remainder = session.committed < samples.count ? Array(samples[session.committed...]) : []
-        if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(remainder)) {
+        let rest = AudioAnalysis.hasSpeech(AudioAnalysis.summarize(remainder)) ? remainder : nil
+        var ready: String?
+        if rest != nil, session.ahead.isCurrent(committed: session.committed, recent: Array(samples.suffix(LookAhead.contextSamples)), total: samples.count) {
+            // Nothing was said since the last pass, so its text is complete.
+            ready = await session.aheadText?.value
+        }
+        let result = await session.pieces.finish(ready: ready, rest: rest) { audio in
             do {
-                parts.append(try await transcriber.transcribe(remainder, language: language, vocabulary: vocabulary))
+                return try await self.transcriber.transcribe(audio, language: language, vocabulary: vocabulary, memory: session.memory)
             } catch {
                 NSLog("WhisperMax: transcription failed: \(error)")
-                return .nothing("Transcription failed")
+                throw error
             }
         }
-        return .text(TextCleanup.clean(TextCleanup.join(parts)))
+        let text = TextCleanup.clean(TextCleanup.join(result.texts))
+        if !result.complete {
+            guard !text.isEmpty else { return .nothing("Transcription failed") }
+            // The rest is still typed; say that something is missing from it.
+            if !isRecording { overlay.show(.message("Part of that could not be transcribed")) }
+        }
+        return .text(text)
     }
 
     private func dropLiveSession(_ session: Session) {
@@ -331,17 +436,24 @@ final class DictationController {
             break
         case .microphone:
             NSLog("WhisperMax: nothing typed: the microphone gave \(String(format: "%.1f", summary.duration))s of audio in \(String(format: "%.1f", held))s, loudest \(summary.peakRMS)")
-            overlay.show(.message(Self.microphoneFailedMessage))
+            say(Self.microphoneFailedMessage)
         case .noSpeech:
             NSLog("WhisperMax: nothing typed: no speech in \(String(format: "%.1f", summary.duration))s of audio, loudest \(summary.peakRMS)")
-            overlay.show(.message("Didn't hear anything"))
+            say("Didn't hear anything")
         }
+    }
+
+    /// Says how a finished dictation went, unless a new recording has started meanwhile: a message
+    /// would replace its pill and then hide it, with the microphone still on.
+    private func say(_ message: String) {
+        guard !isRecording else { return }
+        overlay.show(.message(message))
     }
 
     private func deliver(_ text: String, summary: AudioAnalysis.Summary, releasedAt: Date, held: TimeInterval) {
         guard !TextCleanup.isLikelyHallucination(text, speechSeconds: summary.speechSeconds) else {
             NSLog("WhisperMax: nothing typed: the speech model found no words in \(String(format: "%.1f", summary.duration))s of audio")
-            if held >= 0.7 { overlay.show(.message(Self.noWordsMessage)) }
+            if held >= 0.7 { say(Self.noWordsMessage) }
             return
         }
         if let deliverForTesting {
@@ -359,7 +471,7 @@ final class DictationController {
         let outcome = TextInserter.insert(settings.addTrailingSpace ? text + " " : text, keepOnClipboard: keepOnClipboard)
         Telemetry.shared.dictated()
         if outcome == .copiedOnly {
-            overlay.show(.message("Copied. Press ⌘V to paste"))
+            say("Copied. Press ⌘V to paste")
         }
     }
 
@@ -430,7 +542,7 @@ final class DictationController {
                 pendingTranscriptions += 1
                 overlay.show(.transcribing)
             case .say(let why):
-                overlay.show(.message(why))
+                say(why)
             }
         }
     }
@@ -453,6 +565,8 @@ final class DictationController {
             // A combo key or a stray tap: drop the pill at once rather than fading a flash out.
             overlay.hide(animated: startSoundPlayed)
         }
+        // Not every caller comes through `apply`: the X on the pill and a failed microphone don't.
+        updateActivity()
         onStateChange?()
     }
 
@@ -495,14 +609,16 @@ final class DictationController {
         guard let cut = policy.cut(pending) else { return }
         let piece = Array(pending[0..<cut])
         session.committed += cut
+        session.memory = ParakeetEngine.Memory()
         let language = settings.languageCode
         let vocabulary = settings.vocabulary
         enqueue {
             guard !session.cancelled, AudioAnalysis.hasSpeech(AudioAnalysis.summarize(piece)) else { return }
             do {
-                session.partialTexts.append(try await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary))
+                session.pieces.add(try await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary))
             } catch {
-                NSLog("WhisperMax: transcribing part of a long dictation failed: \(error)")
+                NSLog("WhisperMax: transcribing part of a long dictation failed, will try again at the end: \(error)")
+                session.pieces.addFailed(piece)
             }
         }
     }
@@ -520,6 +636,15 @@ final class DictationController {
     }
 
     // MARK: - Menu actions
+
+    /// Sets the microphone up for the next dictation, so it starts sooner. It stays off until then.
+    func keepMicrophoneReady() {
+        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { return }
+        let preferredUID = settings.inputDeviceUID
+        recorder.keepReady(device: { AudioDevices.deviceToUse(preferredUID: preferredUID) })
+    }
+
+    func macDidWake() { recorder.renewReady() }
 
     func pasteLast() {
         guard let last = history.last else { return }

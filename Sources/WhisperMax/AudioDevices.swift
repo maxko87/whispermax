@@ -7,14 +7,21 @@ struct InputDevice: Identifiable, Hashable {
     let name: String
     let transport: UInt32
 
-    var isBluetooth: Bool {
-        transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
-    }
+    var isBluetooth: Bool { AudioDevices.isBluetooth(transport) }
     var isBuiltIn: Bool { transport == kAudioDeviceTransportTypeBuiltIn }
 }
 
 enum AudioDevices {
     static func inputDevices() -> [InputDevice] {
+        deviceIDs().compactMap { id in
+            guard inputChannelCount(id) > 0 else { return nil }
+            return InputDevice(id: id, uid: string(id, kAudioDevicePropertyDeviceUID) ?? "\(id)",
+                               name: string(id, kAudioObjectPropertyName) ?? "Microphone",
+                               transport: uint32(id, kAudioDevicePropertyTransportType) ?? 0)
+        }
+    }
+
+    private static func deviceIDs() -> [AudioDeviceID] {
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDevices,
                                                  mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
@@ -22,12 +29,7 @@ enum AudioDevices {
         guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr else { return [] }
         var ids = [AudioDeviceID](repeating: 0, count: Int(size) / MemoryLayout<AudioDeviceID>.size)
         guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &ids) == noErr else { return [] }
-        return ids.compactMap { id in
-            guard inputChannelCount(id) > 0 else { return nil }
-            return InputDevice(id: id, uid: string(id, kAudioDevicePropertyDeviceUID) ?? "\(id)",
-                               name: string(id, kAudioObjectPropertyName) ?? "Microphone",
-                               transport: uint32(id, kAudioDevicePropertyTransportType) ?? 0)
-        }
+        return ids
     }
 
     static func defaultInputID() -> AudioDeviceID? {
@@ -43,15 +45,48 @@ enum AudioDevices {
     /// The device to record from. nil means "leave the system default alone".
     /// Automatic mode avoids Bluetooth mics: AirPods drop to low-quality call audio when their mic is used.
     static func deviceToUse(preferredUID: String) -> AudioDeviceID? {
-        let devices = inputDevices()
         if !preferredUID.isEmpty {
-            return devices.first { $0.uid == preferredUID }?.id
+            return inputDevices().first { $0.uid == preferredUID }?.id
         }
-        guard let def = defaultInputID(), let current = devices.first(where: { $0.id == def }) else { return nil }
-        if current.isBluetooth, let builtIn = devices.first(where: { $0.isBuiltIn }) {
-            return builtIn.id
+        // This runs between the key press and the recording, so ask only what the answer needs:
+        // describing every device takes several times as long.
+        guard let current = defaultInputID(), let transport = uint32(current, kAudioDevicePropertyTransportType),
+              isBluetooth(transport) else { return nil }
+        return deviceIDs().first { isBuiltIn($0) && inputChannelCount($0) > 0 }
+    }
+
+    static func isBuiltIn(_ id: AudioDeviceID) -> Bool {
+        uint32(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBuiltIn
+    }
+
+    static func isBluetooth(_ transport: UInt32) -> Bool {
+        transport == kAudioDeviceTransportTypeBluetooth || transport == kAudioDeviceTransportTypeBluetoothLE
+    }
+
+    static func isAlive(_ id: AudioDeviceID) -> Bool {
+        uint32(id, kAudioDevicePropertyDeviceIsAlive) == 1
+    }
+
+    static func sampleRate(_ id: AudioDeviceID) -> Double? {
+        var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyNominalSampleRate,
+                                                 mScope: kAudioObjectPropertyScopeGlobal,
+                                                 mElement: kAudioObjectPropertyElementMain)
+        var value = 0.0
+        var size = UInt32(MemoryLayout<Double>.size)
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &value) == noErr else { return nil }
+        return value
+    }
+
+    /// Calls `changed` on `queue` when a device comes or goes, the default microphone changes, or
+    /// (with true) the audio system itself was restarted, which makes everything set up before useless.
+    static func onChange(queue: DispatchQueue, _ changed: @escaping (_ audioSystemRestarted: Bool) -> Void) {
+        for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyServiceRestarted] {
+            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                                     mElement: kAudioObjectPropertyElementMain)
+            AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue) { _, _ in
+                changed(selector == kAudioHardwarePropertyServiceRestarted)
+            }
         }
-        return nil
     }
 
     private static func inputChannelCount(_ id: AudioDeviceID) -> Int {
