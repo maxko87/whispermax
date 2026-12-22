@@ -161,7 +161,7 @@ public final class ParakeetEngine: @unchecked Sendable {
             }
             if found.isEmpty { break }
             found.sort { $0.hole.index > $1.hole.index }  // from the end, so the earlier places stay right
-            for (hole, words) in found { text.insert(contentsOf: words, at: hole.index) }
+            for (hole, words) in found { MissedSpeech.insert(words, at: hole.index, into: &text) }
         }
         return text == original ? result.text : text.map(\.text).joined().trimmingCharacters(in: .whitespaces)
     }

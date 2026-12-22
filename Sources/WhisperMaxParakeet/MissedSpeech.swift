@@ -118,7 +118,7 @@ enum MissedSpeech {
         let isFirst = hole.index == 0, isLast = hole.index == pieces.count
         words = words.filter { word in
             let start = word[0].start
-            return (isFirst || start > hole.start + step / 2) && (isLast || start < hole.end - step * 1.5)
+            return (isFirst || start > hole.start - step / 2) && (isLast || start < hole.end - step * 1.5)
         }
         if let last = words.last, cutOff || (!isLast && last.contains { !$0.isMark && $0.start > hole.end - step / 2 }) { words.removeLast() }
 
@@ -143,5 +143,28 @@ enum MissedSpeech {
         if !isLast, pieces[hole.index].isClosingMark, found.last?.isClosingMark == true { found.removeLast() }
         guard !found.isEmpty, found.map(\.confidence).sorted()[found.count / 2] >= minimumConfidence else { return [] }
         return found
+    }
+
+    /// Puts the words that were found into the text, with capitals to suit: "gone. under the pot, By the
+    /// steps" becomes "gone. Under the pot, by the steps".
+    static func insert(_ words: [Piece], at index: Int, into pieces: inout [Piece]) {
+        var words = words
+        let isStart = index == 0 || pieces[..<index].last.map { $0.isMark && ".?!".contains($0.text.trimmingCharacters(in: .whitespaces)) } == true
+        if isStart { words[0].text = changeFirstLetter(words[0].text) { $0.uppercased() } }
+        if isStart, words.last?.isMark != true || words.last?.text.trimmingCharacters(in: .whitespaces) == ",",
+           index < pieces.count, pieces[index].startsWord {
+            let end = pieces[(index + 1)...].firstIndex { $0.startsWord || $0.isMark } ?? pieces.count
+            let next = pieces[index..<end].map(\.text).joined().trimmingCharacters(in: .whitespaces)
+            if small.contains(next.lowercased()) { pieces[index].text = changeFirstLetter(pieces[index].text) { $0.lowercased() } }
+        }
+        pieces.insert(contentsOf: words, at: index)
+    }
+
+    /// Words that only have a capital because they opened a sentence.
+    private static let small: Set<String> = ["the", "a", "an", "and", "but", "or", "so", "by", "in", "on", "at", "to", "for", "of", "with", "from", "because", "when", "if", "that", "this", "it", "we", "you", "he", "she", "they", "is", "are", "was", "were", "then", "my", "your", "our", "his", "her", "their"]
+
+    private static func changeFirstLetter(_ text: String, _ change: (Character) -> String) -> String {
+        guard let i = text.firstIndex(where: \.isLetter), text[..<i].allSatisfy(\.isWhitespace) else { return text }
+        return text[..<i] + change(text[i]) + text[text.index(after: i)...]
     }
 }

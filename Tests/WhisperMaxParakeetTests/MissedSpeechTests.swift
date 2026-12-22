@@ -113,4 +113,23 @@ final class MissedSpeechTests: XCTestCase {
         XCTAssertEqual(MissedSpeech.soundSteps(tone(4, 0.004) + tone(1, 0.0006)), [true, true, true, true, false], "quiet speech counts")
         XCTAssertEqual(MissedSpeech.soundSteps(tone(3, 0)), [false, false, false])
     }
+
+    func testFoundWordsGetTheRightCapitals() {
+        func filled(_ before: [(String, Double)], _ found: [(String, Double)], _ after: [(String, Double)]) -> String {
+            var text = pieces(before + after)
+            MissedSpeech.insert(pieces(found), at: before.count, into: &text)
+            return text.map(\.text).joined()
+        }
+        XCTAssertEqual(filled([(" gone", 3), (".", 3.3)], [(" un", 4), ("der", 4.1), (" it", 4.3), (",", 4.5)], [(" B", 6.8), ("y", 6.9), (" the", 7)]), " gone. Under it, by the")
+        XCTAssertEqual(filled([(" gone", 3), (".", 3.3)], [(" under", 4), (" it", 4.3), (".", 4.5)], [(" By", 6.8)]), " gone. Under it. By")
+        XCTAssertEqual(filled([(" to", 3)], [(" node", 4)], [(" and", 6.8)]), " to node and")
+        XCTAssertEqual(filled([(" gone", 3), (".", 3.3)], [(" with", 4)], [(" Megan", 6.8)]), " gone. With Megan")
+    }
+
+    func testAWordRightAtTheStartOfTheHoleIsKept() {
+        let text = pieces([(" contact", 4.96), (" priya", 6.48)])
+        let hole = MissedSpeech.Hole(index: 1, start: 5.28, end: 6.48, soundSeconds: 1)
+        XCTAssertEqual(words([(" contact", 4.96), (" Priya", 5.28), (" Raman", 5.7), (" at", 6.2)], in: hole, of: text), " Priya Raman at")
+        XCTAssertEqual(words([(" contact", 5.28), (" Raman", 5.7)], in: hole, of: text), " Raman")
+    }
 }

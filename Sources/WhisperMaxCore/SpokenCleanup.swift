@@ -91,6 +91,8 @@ public enum SpokenCleanup {
         out = sub(#"\b("# + someone + #"\s+(?:should|can|could|will|would|might|must|can't|won't|shouldn't|is|was|are|were|am|have|has|just)|i'd|i'll|we'd|we'll|they'll|they'd|he'll|she'll|it'll|it's|that's|he's|she's|i'm|we're|they're|let's|instead of|(?:is|was|are|were)(?<!\b(?:what|how|all|that)\s(?:is|was|are|were))),?\s+(?:you know|i mean),?\s+(?!(?:what|how|who|why|where|when|about|it[.,!?])\b)"#, "$1 ", out)
         out = sub(#"\b(for|until we|until i|but we|and we|because we|so we),?\s+you know,?\s+(?!(?:what|how|who|why|where|when|about|that|the|it)\b)"#, "$1 ", out)
         out = sub(#"\b(and|but|because|so),?\s+you know,?\s+(?=(?:nobody|maybe|probably|honestly|i'm|i'll|i've|half|if|then|we|there's|there)\b)"#, "$1 ", out)
+        // "and you know, the rest": the comma after it says it is a filler.
+        out = sub(#"\b(and|but|because|so),?\s+you know,\s+(?=[\w'])"#, "$1 ", out)
         // "but I mean we almost left"; "and I mean it" and "I mean the blue one" stay.
         out = Rewrite.sub(#"((?:^|[.!?]\s+)(?:(?:so|well|oh|okay|yeah),?\s+)?|\b(?:and|but|because|so|which)\s+)i mean,?\s+(?=(?:i|i'm|i'd|i'll|i've|we|we're|we've|he|he's|she|she's|they|they're|it's|that's|you|you're|nobody|if|maybe|my|there's|honestly)\b)"#, out) { m in
             let first = m[1].isEmpty || m[1].last(where: { !$0.isWhitespace }).map { ".!?".contains($0) } == true
@@ -125,15 +127,30 @@ public enum SpokenCleanup {
     private static let number = #"[$€£]?\d[\d,.:]*\d%?|\d%?|(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine|ten|fifteen|twenty|thirty|forty|fifty|hundred|thousand))*"#
     private static let cue = #"(?:oh\s+)?(?:no,?\s+wait|wait,?\s+no|oh wait|no,?\s+sorry|sorry|i mean|no,?\s+make (?:it|that)|make that|actually no|no,?\s+actually|scratch that)"#
 
+    /// A number, a date's day ("22nd") or a version ("2.14").
+    private static let amount = #"\d{1,2}(?:st|nd|rd|th)|"# + number
+    /// What says that a bare number replaces the one before it.
+    private static let again = #"(?:oh\s+)?(?:no,?\s+wait|wait,?\s+no|oh wait|no,?\s+sorry|sorry|(?:actually|no|sorry|wait),?\s+make (?:it|that)|make that|scratch that)"#
+
     /// Only when the same kind of thing is said again: a day for a day, a number for a number.
     private static func settleCorrections(_ text: String) -> String {
         var out = text
         let lead = #"(?:(?:on|at|by|for|in|to|until)\s+)?"#
         for kind in [day, month] {
-            out = sub(#"\b(?:"# + kind + #")[,.]?\s+"# + cue + #"[,.]?\s+"# + lead + #"("# + kind + #")\b"#, "$1", out)
+            out = sub(#"\b(?:"# + kind + #")[,.?]?\s+"# + cue + #"[,.]?\s+"# + lead + #"("# + kind + #")\b"#, "$1", out)
         }
         // "ten, sorry, eleven"; "two boxes, sorry, three boxes"; "10 AM, no wait, 11 AM".
         out = sub(#"(?<![\w.,$:])(?<!\bpoint )(?:"# + number + #")((?:\s+[a-z]+)?)[,.]?\s+"# + cue + #"[,.]?\s+"# + lead + #"("# + number + #")\1(?![\w:]| point\b)"#, "$2$1", out)
+        guard Rewrite.matches(cue + #"|\bwait\b|\bmake (?:it|that)\b"#, out) else { return out }
+        // The words in front are said again: "Node 20, sorry, Node 22"; "November 2nd. Sorry, November 3rd".
+        out = sub(#"(?<![\w.,$:'-])((?:[a-z][\w'&-]*\s+){1,3})(?:"# + amount + #")[,.?]?\s+(?:"# + cue + #")[,.]?\s+\1("# + amount + #")(?![\w:]| point\b)"#, "$1$2", out)
+        // Only the number is said again: "10 a.m. Sorry, ten thirty."; "15 seconds. Actually, make it 20."
+        let unit = #"((?:\s+(?!and\b|or\b|but\b|to\b|sorry\b|no\b|wait\b|make\b|actually\b)(?:[ap]\.m\.|[a-z]+)){1,3}?)"#
+        let ends = #"(?=\s*(?:[,;!?]|\.(?!\d)|$)|\s+(?:and|because|so|if|when|per|on|at|in|for|please|instead)\b)"#
+        out = sub(#"(?<![\w.,$:])(?<!\bpoint )(?:"# + number + #")"# + unit + #"[,.]?\s+(?:"# + again + #")[,.]?\s+("# + number + #")"# + ends, "$2$1", out)
+        out = sub(#"\b([ap]\.m\.)\."#, "$1", out)
+        // Versions: "2.14, wait 2.15".
+        out = sub(#"(?<![\w.])\d+(?:\.\d+)+,?\s+(?:no,?\s+)?wait,?\s+(?:no,?\s+)?(\d+(?:\.\d+)+)(?![\w])"#, "$1", out)
         return out
     }
 

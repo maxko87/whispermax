@@ -95,8 +95,41 @@ final class SpokenCleanupTests: XCTestCase {
         check("The call is at 10 AM, no wait, 11 AM.", "The call is at 11 AM.")
         check("It costs $7,000, wait no, $4,000.", "It costs $4,000.")
         check("Move it to March, I mean April.", "Move it to April.")
+        // The words in front, or the unit, are said only once or twice.
+        check("Upgrade the project to Node 20, sorry, Node 22, and update the config.", "Upgrade the project to Node 22, and update the config.")
+        check("It goes to review November 2nd. Sorry, November 3rd, because Monday is a holiday.", "It goes to review November 3rd, because Monday is a holiday.")
+        check("It's Saturday, starting at 9, sorry, starting at 10, at the garden.", "It's Saturday, starting at 10, at the garden.")
+        check("Bump the timeout to 15 seconds. Actually, make it 20. Then add a retry.", "Bump the timeout to 20 seconds. Then add a retry.")
+        check("Tuesday at 10 a.m. Sorry, ten thirty. The electrician is late.", "Tuesday at ten thirty a.m. The electrician is late.")
+        check("Limit it to 10 requests a minute. Make that 5 per user.", "Limit it to 5 requests a minute per user.")
+        check("It started with release 2.14, wait 2.15. Find the commit.", "It started with release 2.15. Find the commit.")
+        check("Want to grab brunch Sunday? No, wait, Saturday?", "Want to grab brunch Saturday?")
+        // Not corrections.
+        check("Cook it for 10 minutes, wait 5, and serve.", "Cook it for 10 minutes, wait 5, and serve.")
+        check("I was 10 minutes late. Sorry, 5 people were ahead of me.", "I was 10 minutes late. Sorry, 5 people were ahead of me.")
+        check("We need 20 chairs. Make it 2 rows of 10.", "We need 20 chairs. Make it 2 rows of 10.")
         // A different kind of thing is not a correction.
         check("Call me Tuesday, sorry, I was out.", "Call me Tuesday, sorry, I was out.")
         check("I have two dogs, sorry, three cats scared them.", "I have two dogs, sorry, three cats scared them.")
+    }
+
+    func testShortFalseStarts() {
+        check("I keep, I keep seeing it come up in interviews.", "I keep seeing it come up in interviews.")
+        check("It's still, it's still dripping all day.", "It's still dripping all day.")
+        check("Move the, move the budget section up.", "Move the budget section up.")
+        check("I'm so, I'm so proud of you.", "I'm so proud of you.")
+        check("We found out how large files get, get handled.", "We found out how large files get handled.")
+        check("It's next week, but we've we're actually out of town.", "It's next week, but we're actually out of town.")
+        check("It leaks a lot. Could you could someone take a look?", "It leaks a lot. Could someone take a look?")
+        check("It's Megan. I kind of. I wanted to ask about the bike.", "It's Megan. I wanted to ask about the bike.")
+        check("They bought library books, and you know, the rest went to the playground.", "They bought library books, and the rest went to the playground.")
+        // Meant.
+        check("I know, I know it's late.", "I know, I know it's late.")
+        check("It works, it works really well.", "It works, it works really well.")
+        check("I love it so, so much.", "I love it so, so much.")
+        check("Do what you can, can you?", "Do what you can, can you?")
+        check("If you could, would you help?", "If you could, would you help?")
+        check("That's what they get, get over it.", "That's what they get, get over it.")
+        check("Let it be, be patient.", "Let it be, be patient.")
     }
 }

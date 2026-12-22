@@ -13,6 +13,11 @@ enum FalseStarts {
         // A filler between two copies is gone by now: "get, you know, get".
         var out = TextCleanup.collapseRepeats(text)
         if hasRepeat(out) { out = dropRepeats(out) }
+        // "we've we're going", "I've, I'm": two short forms of the same word never follow each other.
+        out = Rewrite.sub(#"\b(i|we|you|they|he|she|it)'(?:ve|ll|d|re|m|s)"# + "(?:" + between + #"|\s+)(?=\1'(?:ve|ll|d|re|m|s)\s+[\w'])"#, out) { m in capital(from: m[1]) }
+        // "could you, could someone take a look"
+        out = Rewrite.sub(#"\b((?:could|can|would|will|should) (?:you|we|i|they|he|she))"# + "(?:" + between + #"|\s+)(?=(?:could|can|would|will|should) (?:someone|somebody|anyone|you|we|i|they|he|she) (?!not\b)[\w']+)"#, out) { m in capital(from: m[1]) }
+        out = Rewrite.sub(#"(^|[.!?,]\s+)i (?:kind|sort) of(?:[,.]|\.\.\.|…)\s+(?=i(?:'\w+)?\s)"#, out, fresh)
         // Begun, dropped, begun differently.
         let lead = #"(^|[.!?,]\s+|\b(?:and|but|so)\s+)"#
         let afresh = #"(?=(?:what if|can you|could you|let's|how about|maybe we|i (?:think|figured|guess|thought))\b)"#
@@ -49,6 +54,9 @@ enum FalseStarts {
             if joins.contains(before) || pairs.contains(m[3].lowercased()) { return m[0] }
             return m[1] + m[2] + capital(from: m[3])
         }
+        // Two to four words that cannot end a thought: "move the, move the budget", "it's still, it's still dripping".
+        out = again(#"((?:[\w']+\s+){1,3}(?:the|a|an|my|your|our|his|their|of|so|still|really|keep|kept|always|never|already|probably|only|even|got|get|gave|took|put|made|make|sent|tried))"# + between, out)
+        out = Rewrite.sub(#"\b(get|gets|getting|got)"# + between + #"(?=\1\s+[a-z]{3,}ed\b)|\blike"# + between + #"(?=like\s+(?:a|an|the|\d+)\b)"#, "", out)
         // Three or four words again, with the sentence going on: "keep your foot, keep your foot raised".
         // One or two are often meant ("thank you, thank you so much"), unless the break is a dash or dots.
         out = again(#"([\w']+(?:\s+[\w']+){2,3})"# + between, out)
