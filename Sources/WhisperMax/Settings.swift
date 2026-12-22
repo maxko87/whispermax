@@ -229,7 +229,7 @@ final class AppSettings: ObservableObject {
             "language": "en",
             "vocabulary": "",
             "addTrailingSpace": true,
-            "cleanUpSpeech": false,
+            "cleanUpSpeech": true,
             "playSounds": true,
             "inputDeviceUID": "",
             "pasteLastShortcut": true,
