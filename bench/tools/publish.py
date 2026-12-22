@@ -142,8 +142,8 @@ def svg_bars(rows, theme):
 
 def race_rows(data):
     """The main chart: [(name, detail, milliseconds, label, kind, tooltip)], shortest wait first, with a
-    blink between them as the yardstick. kind is ours, free, paid or blink. A star marks the two apps
-    that were not run on our recordings."""
+    blink between them as the yardstick. kind is ours, free, paid or blink. A star marks the two paid
+    apps, whose numbers the footnote explains."""
     rows = []
     for app in data["apps"]:
         timing = app["timing"]["groups"][RACE]
@@ -155,7 +155,7 @@ def race_rows(data):
             entry = data["history"]["groups"][RACE]
             value, tip = entry["median"], f"In the cloud. The median of {entry['dictations']} of our own dictations on the same Mac."
         else:
-            value, tip = app["ten_seconds_value"], "In the cloud. The figure it publishes itself, from other recordings."
+            value, tip = app["ten_seconds_value"], "In the cloud. The number on its website."
         rows.append((app["name"], app["price"], value * 1000, wait(value) + "*", "paid", tip))
     rows.append(("One blink", "of an eye", BLINK[1], f"{BLINK[0]} to {BLINK[1]} ms", "blink",
                  "A human eye blink takes 100 to 400 milliseconds."))
@@ -256,8 +256,8 @@ def takeaways(data):
         ("Accuracy", f"{wrong(accurate):.1f}%", f"of words wrong: {accurate['name']} wins",
          f"WhisperMax gets {wrong(ours):.1f}% wrong on the same dictated messages. The worst of the {count} free apps gets "
          f"{max(wrong(app) for app in apps):.1f}%."),
-        ("Price", "$0", f"for all {count} apps we ran",
-         f"As we ran them, all {count} work entirely on your Mac, so your voice stays there. Wispr Flow sends it to a server. "
+        ("Price", "$0", f"for all {count} free apps",
+         f"Set up the way we tested them, all {count} work entirely on your Mac, so your voice stays there. Wispr Flow sends it to a server. "
          "Superwhisper lets you choose."),
     ]
 
@@ -314,12 +314,12 @@ def scorecard(data):
     return [(group, lines, title) for group, lines, title, _, _ in measures], rows
 
 
-PAID_TITLE = "Paid apps, not from the same test*"
+PAID_TITLE = "Paid apps*"
 
 
 def paid_rows(data):
-    """The paid apps under the leaderboard: [(app, [text per column])]. We did not run them on our
-    recordings, so their accuracy stays empty and none is marked best. Latency comes from Wispr Flow's
+    """The paid apps under the leaderboard: [(app, [text per column])]. Accuracy is what
+    the companies publish, and none is marked best. Latency comes from Wispr Flow's
     own history on the test Mac, or is a published figure for clips of about ten seconds."""
     columns, _ = scorecard(data)
     history = data.get("history", {})
@@ -330,7 +330,7 @@ def paid_rows(data):
         cells = []
         for _, _, title in columns:
             if title == "Words wrong":
-                cells.append("not tested")
+                cells.append(app["wrong"] + "*")
             elif app.get("history") and title in waits:
                 cells.append(wait(waits[title]) + "*")
             elif title == "10 s latency" and "ten_seconds_value" in app:
@@ -343,8 +343,15 @@ def paid_rows(data):
 
 def paid_note(data):
     """What the star on the paid apps stands for. With the star."""
-    return (f"* We did not run these two ourselves. Wispr Flow: the wait it logged for {data['history']['dictations']} of our own dictations "
-            "on the same Mac. Superwhisper: the number on its website for its cloud model; its on-Mac model is faster.")
+    return (f"* Speed: Wispr Flow from {data['history']['dictations']} of our own dictations on the same Mac, Superwhisper from its website "
+            "(cloud model; its on-Mac model is faster).")
+
+
+def paid_accuracy_note(data):
+    """Where the paid apps' accuracy comes from, with WhisperMax's model in the same published test."""
+    anchor = data["published"]["anchor"]
+    return ("Words wrong: Wispr Flow is 2.7% in Wispr's test and 8.7% in Superwhisper's. Superwhisper is "
+            f"{data['published']['paid'][1]['wrong']} in its own, where WhisperMax's speech model gets {anchor['wrong']}.")
 
 
 def paid_points(data):
@@ -356,26 +363,24 @@ def paid_points(data):
     ours = [f"{wait(history['groups'][group]['median'])} for about {GROUP_NAMES[group]}" for group in groups]
     prices = " and ".join(f"{app['name']} {app['price_long']}" for app in data["published"]["paid"])
     return [
-        "We did not run Wispr Flow and Superwhisper on our recordings. What we have is the waits Wispr Flow saved while we "
-        f"used it every day on the same Mac, and figures other people published. Prices: {prices}; both also have a limited "
-        "free plan.",
+        "Their numbers come from two places: the waits Wispr Flow saved while we used it every day on the same Mac, and the "
+        f"published tests linked below. Prices: {prices}; both also have a limited free plan.",
         f"Our own waits with Wispr Flow (median): {', '.join(ours[:-1])} and {ours[-1]}. These are {history['dictations']} real "
         f"dictations from the {days} days to {long_date(last.isoformat())}, not test recordings, and the wait is the one Wispr "
         "Flow records itself, with the trip to its servers and its clean-up of the text. Over our whole history since October "
         f"the figure for about 10 seconds was lower, {wait(history['whole_history_ten_seconds'])}.",
-        "The published figures below come from other recordings and other Macs, so compare them within a group, not with our "
-        "tables.",
+        "Each group below is one published test.",
         "In Superwhisper's test, both paid cloud services got fewer words wrong than Parakeet v2, the speech model "
         "WhisperMax uses: 6.6% and 8.7% against 10.4%. In return your audio goes to a server, and the wait includes the "
         "trip over the network. Superwhisper can also run Parakeet on the Mac, and is then about as fast as the free apps.",
-        "The two sources disagree about Wispr Flow. The 1.28 s was measured in late August 2026; Wispr Flow switched to a "
+        "The sources disagree about Wispr Flow. Its own 2.7% is for English with Canto-2, its newest speech model; the 8.7% is from before that model, on harder recordings. The 1.28 s was measured in late August 2026; Wispr Flow switched to a "
         "new speech model on September 3 and says it aims for under 0.7 s. The 0.63 s and our own waits fit that better.",
     ]
 
 
 def score_note(data, best="highlighted"):
     """What the leaderboard's columns mean, in one line."""
-    return (f"Lower is better everywhere; the best of the {WORDS.get(len(data['apps']), len(data['apps']))} apps we ran is {best}. "
+    return (f"Lower is better everywhere; the best free app is {best}. "
             f"Words wrong is on {data['accuracy']['clips_per_source']['dictation']} dictated messages.")
 
 
@@ -557,8 +562,6 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
 .md-mic { position: absolute; right: 30px; bottom: 0; width: 176px; height: auto; transform-origin: 50% 60%; }
 .md-race { margin: 0; padding: 22px 26px 20px; border-radius: 18px; background: rgba(255,255,255,0.055); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08); }
 .md-race figcaption { display: flex; align-items: center; gap: 14px; margin: 0 0 14px; font-size: 16px; font-weight: 650; }
-.md-drop { margin-left: auto; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--md-ink); background: rgba(255,255,255,0.1); border: 0; border-radius: 9px; padding: 8px 13px; cursor: pointer; white-space: nowrap; }
-.md-drop:hover { background: rgba(255,255,255,0.18); }
 .md-row { display: grid; grid-template-columns: 168px 1fr; gap: 14px; align-items: center; outline-offset: 2px; border-radius: 6px; }
 .md-name { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; font-size: 15.5px; font-weight: 600; white-space: nowrap; }
 .md-name small { font-size: 12px; font-weight: 500; color: var(--md-soft); }
@@ -676,7 +679,7 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
 }
 """
 
-SCRIPT = """// Written by bench/tools/publish.py. Runs the race, shows a bar's details, opens the section a link points to.
+SCRIPT = """// Written by bench/tools/publish.py. Runs the race when it comes into view, shows a bar's details, opens the section a link points to.
 (function () {
   var stage = document.querySelector('.md-stage');
   function run() {
@@ -685,8 +688,6 @@ SCRIPT = """// Written by bench/tools/publish.py. Runs the race, shows a bar's d
     stage.classList.add('md-run');
   }
   if (stage) {
-    var button = stage.querySelector('.md-drop');
-    if (button) { button.hidden = false; button.addEventListener('click', run); }
     var race = stage.querySelector('.md-race');
     if ('IntersectionObserver' in window) {
       var seen = new IntersectionObserver(function (entries) {
@@ -744,7 +745,7 @@ def row_class(ours):
     return ' class="bm-ours"' if ours else ""
 
 
-def race(rows, title, foot="", button="Drop the mic again"):
+def race(rows, title, foot=""):
     """The race: one bar per row on one shared clock. rows as race_rows() gives them."""
     longest = max(row[2] for row in rows)
     out = []
@@ -755,17 +756,16 @@ def race(rows, title, foot="", button="Drop the mic again"):
         out.append(f'<div class="md-row md-{kind}" tabindex="0" style="--w:{80 * value / longest:.2f};--t:{value:.0f}" '
                    f'data-value="{e(name)}: {e(label)}" data-tip="{e(tip)}"><div class="md-name">{logo}{e(name)}{small}</div>'
                    f'<div class="md-track"><i class="md-bar"></i><b class="md-ms">{e(label)}{tag}</b></div></div>')
-    drop = f'<button class="md-drop" type="button" hidden>{e(button)}</button>' if button else ""
-    return (f'<figure class="md-race"><figcaption>{e(title)}{drop}</figcaption>\n' + "\n".join(out)
+    return (f'<figure class="md-race"><figcaption>{e(title)}</figcaption>\n' + "\n".join(out)
             + (f'\n<p class="md-foot">{foot}</p>' if foot else "") + "</figure>")
 
 
 RACE_TITLE = f"Speed: the wait after a {GROUP_HYPHEN[RACE]} dictation"
 
 
-def main_race(data, more="#paid", button="Drop the mic again"):
-    foot = (e(paid_note(data)) + f' <a href="{more}">More on both</a>. The bars run five times slower than real life.')
-    return race(race_rows(data), RACE_TITLE, foot, button)
+def main_race(data, more="#paid"):
+    foot = (e(paid_note(data)) + f' <a href="{more}">More on both</a>. Shown five times slower than real life.')
+    return race(race_rows(data), RACE_TITLE, foot)
 
 
 def score_table(data):
@@ -810,10 +810,10 @@ def home_section(data):
       <h2>How it compares</h2>
       <p>{e(ASK)} <a href="/micdrop">{e(NAME)}</a> compares eight on speed and accuracy.</p>
       <div class="md-stage md-home">
-{main_race(data, "/micdrop#paid", "Replay")}
+{main_race(data, "/micdrop#paid")}
       </div>
       {score_table(data)}
-      <p class="bm-caption">{e(score_note(data))}</p>
+      <p class="bm-caption">{e(score_note(data))} {e(paid_accuracy_note(data))}</p>
       <p class="bm-more"><a href="/micdrop">See {e(NAME)}</a>: the findings, the method, and where other apps do better.</p>
     </section>
 """
@@ -860,13 +860,13 @@ def card(data, kind):
     """A still picture for sharing, as a page of its own that is photographed with a browser.
     kind: race (the main chart), film (the same, to be filmed) or board (the leaderboard)."""
     if kind == "board":
-        body = f'<div class="md-board">{score_table(data)}<p class="bm-caption">{e(score_note(data))} {e(paid_note(data))}</p></div>'
+        body = f'<div class="md-board">{score_table(data)}<p class="bm-caption">{e(score_note(data))} {e(paid_note(data))} {e(paid_accuracy_note(data))}</p></div>'
         title = f'MicDrop <span>Bench</span>'
     else:
-        note = "* Not from the same test. Wispr Flow: our own daily use. Superwhisper: the number on its website, for its cloud model."
+        note = "* Wispr Flow: our own daily use. Superwhisper: the number on its website, for its cloud model."
         if kind == "film":
             note += " Slowed down five times."
-        body = race(race_rows(data), RACE_TITLE, e(note), None)
+        body = race(race_rows(data), RACE_TITLE, e(note))
         title = f'MicDrop <span>Bench</span>'
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/benchmark.css">
@@ -973,7 +973,7 @@ def page(data):
     <h2>The leaderboard</h2>
     <p>{e(verdict(data))}</p>
     {score_table(data)}
-    <p class="bm-caption">{e(score_note(data))} {e(paid_note(data))}</p>
+    <p class="bm-caption">{e(score_note(data))} {e(paid_note(data))} {e(paid_accuracy_note(data))}</p>
 
     <section class="md-fine">
       <h2>Check our work</h2>
@@ -1067,7 +1067,7 @@ def readme_section(data):
 
 {score_github(data)}
 
-{score_note(data, best="in bold")} {chr(92)}{paid_note(data)}
+{score_note(data, best="in bold")} {chr(92)}{paid_note(data)} {paid_accuracy_note(data)}
 
 The findings, the method, the raw results and where other apps do better are at
 [whispermax.app/micdrop]({SITE}) and in [bench/RESULTS.md](bench/RESULTS.md).
@@ -1127,9 +1127,9 @@ def results(data):
 
 {score_github(data)}
 
-{score_note(data, best="in bold")} {chr(92)}{paid_note(data)}
+{score_note(data, best="in bold")} {chr(92)}{paid_note(data)} {paid_accuracy_note(data)}
 
-We make WhisperMax, one of the six we ran. Everything here can be checked: the recordings are public, the
+We make WhisperMax, one of the six free apps. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`. The same results as a web page are at <{SITE}>.
 
 {facts["machine"]} \u00b7 {facts["system"]} \u00b7 {long_date(facts["measured_on"])} \u00b7 median of {rounds} rounds

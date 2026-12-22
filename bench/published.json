@@ -1,14 +1,28 @@
 {
-  "note": "Paid apps in the published comparison, read by tools/publish.py. We did not run these on our recordings. Latency and accuracy here are figures other people published, copied by hand on 2026-12-21 from the pages named here; they come from other recordings and other Macs. download_mb is the size of the installer Homebrew fetches, measured the same day the same way as in apps.json. history: the summary table shows this app's latency from results/summary/wispr-flow-history.json (see tools/flow_history.py) instead of a published figure.",
+  "note": "Paid apps, read by tools/publish.py. Latency and accuracy are copied by hand on 2026-12-21 from the published tests named under sources, each with its own recordings and Macs. download_mb is the size of the installer Homebrew fetches, measured the same day the same way as the free apps. history: the summary table shows this app's latency from results/summary/wispr-flow-history.json (see tools/flow_history.py).",
   "checked_on": "2026-12-21",
   "paid": [
     {
-      "name": "Wispr Flow", "version": "1.6.1898", "where": "cloud", "price": "$15/mo", "price_long": "$15 a month",
-      "url": "https://wisprflow.ai", "download_mb": 334.8, "history": true
+      "name": "Wispr Flow",
+      "version": "1.6.1898",
+      "where": "cloud",
+      "price": "$15/mo",
+      "price_long": "$15 a month",
+      "url": "https://wisprflow.ai",
+      "download_mb": 334.8,
+      "history": true,
+      "wrong": "2.7 to 8.7%"
     },
     {
-      "name": "Superwhisper", "version": "3.9.1", "where": "S1 Voice, cloud", "price": "$8.49/mo", "price_long": "$8.49 a month",
-      "url": "https://superwhisper.com", "download_mb": 37.7, "ten_seconds_value": 0.41
+      "name": "Superwhisper",
+      "version": "3.9.1",
+      "where": "S1 Voice, cloud",
+      "price": "$8.49/mo",
+      "price_long": "$8.49 a month",
+      "url": "https://superwhisper.com",
+      "download_mb": 37.7,
+      "ten_seconds_value": 0.41,
+      "wrong": "6.6%"
     }
   ],
   "sources": [
@@ -17,10 +31,30 @@
       "url": "https://superwhisper.com/benchmarks",
       "about": "average of eight sets of recordings; latency on clips of 8 to 15 seconds",
       "rows": [
-        {"name": "Superwhisper (paid)", "detail": "S1 Voice, cloud", "latency": "0.41 s", "wrong": "6.6%"},
-        {"name": "Superwhisper (paid)", "detail": "Parakeet v3, on an Apple M4", "latency": "0.07 s", "wrong": "10.7%"},
-        {"name": "Superwhisper (paid)", "detail": "Parakeet v2, on an Apple M4", "latency": "0.06 s", "wrong": "10.4%"},
-        {"name": "Wispr Flow (paid)", "detail": "cloud, clean-up off, August 2026", "latency": "1.28 s", "wrong": "8.7%"}
+        {
+          "name": "Superwhisper (paid)",
+          "detail": "S1 Voice, cloud",
+          "latency": "0.41 s",
+          "wrong": "6.6%"
+        },
+        {
+          "name": "Superwhisper (paid)",
+          "detail": "Parakeet v3, on an Apple M4",
+          "latency": "0.07 s",
+          "wrong": "10.7%"
+        },
+        {
+          "name": "Superwhisper (paid)",
+          "detail": "Parakeet v2, on an Apple M4",
+          "latency": "0.06 s",
+          "wrong": "10.4%"
+        },
+        {
+          "name": "Wispr Flow (paid)",
+          "detail": "cloud, clean-up off, August 2026",
+          "latency": "1.28 s",
+          "wrong": "8.7%"
+        }
       ]
     },
     {
@@ -28,10 +62,43 @@
       "url": "https://purr.arunbrahma.com/compare",
       "about": "everyday speech; latency from letting go of the key to the text",
       "rows": [
-        {"name": "Purr", "detail": "on the Mac", "latency": "0.22 s", "wrong": "3.8%"},
-        {"name": "Wispr Flow", "detail": "free plan, cloud", "latency": "0.63 s", "wrong": "3.4%"},
-        {"name": "Superwhisper", "detail": "free plan, on the Mac", "latency": "1.30 s", "wrong": "9.0%"}
+        {
+          "name": "Purr",
+          "detail": "on the Mac",
+          "latency": "0.22 s",
+          "wrong": "3.8%"
+        },
+        {
+          "name": "Wispr Flow",
+          "detail": "free plan, cloud",
+          "latency": "0.63 s",
+          "wrong": "3.4%"
+        },
+        {
+          "name": "Superwhisper",
+          "detail": "free plan, on the Mac",
+          "latency": "1.30 s",
+          "wrong": "9.0%"
+        }
+      ]
+    },
+    {
+      "title": "Published by Wispr, reported by 9to5Mac",
+      "url": "https://9to5mac.com/2026/11/25/wispr-flow-improves-dictation-accuracy-with-new-canto-2-speech-to-text-model/",
+      "about": "Wispr's own test on English dictations",
+      "rows": [
+        {
+          "name": "Wispr Flow (paid)",
+          "detail": "cloud, Canto-2, November 2026",
+          "latency": "–",
+          "wrong": "2.7%"
+        }
       ]
     }
-  ]
+  ],
+  "anchor": {
+    "model": "Parakeet v2",
+    "wrong": "10.4%",
+    "note": "WhisperMax's speech model in Superwhisper's own test, the same table as 6.6% and 8.7%."
+  }
 }

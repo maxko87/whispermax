@@ -49,13 +49,13 @@ Which Mac dictation app is the best? [MicDrop Bench](https://whispermax.app/micd
 <tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">6.7%</td></tr>
 <tr><td>Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub></td><td align="right">142&nbsp;ms</td><td align="right">253&nbsp;ms</td><td align="right">662&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right"><b>5.0%</b></td></tr>
 <tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">6.7%</td></tr>
-<tr><td colspan="6"><i>Paid apps, not from the same test*</i></td></tr>
-<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">not&nbsp;tested</td></tr>
-<tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">not&nbsp;tested</td></tr>
+<tr><td colspan="6"><i>Paid apps*</i></td></tr>
+<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">2.7&nbsp;to&nbsp;8.7%*</td></tr>
+<tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">6.6%*</td></tr>
 </tbody>
 </table>
 
-Lower is better everywhere; the best of the six apps we ran is in bold. Words wrong is on 30 dictated messages. \* We did not run these two ourselves. Wispr Flow: the wait it logged for 166 of our own dictations on the same Mac. Superwhisper: the number on its website for its cloud model; its on-Mac model is faster.
+Lower is better everywhere; the best free app is in bold. Words wrong is on 30 dictated messages. \* Speed: Wispr Flow from 166 of our own dictations on the same Mac, Superwhisper from its website (cloud model; its on-Mac model is faster). Words wrong: Wispr Flow is 2.7% in Wispr's test and 8.7% in Superwhisper's. Superwhisper is 6.6% in its own, where WhisperMax's speech model gets 10.4%.
 
 The findings, the method, the raw results and where other apps do better are at
 [whispermax.app/micdrop](https://whispermax.app/micdrop) and in [bench/RESULTS.md](bench/RESULTS.md).

@@ -11,7 +11,7 @@ Which Mac dictation app is the best? Eight apps, compared on speed and accuracy.
 
 - **Speed: 5x faster than the $15/mo app.** WhisperMax has your text ready in 103 ms, Wispr Flow in 547 ms in our own daily use. WhisperMax is the fastest free app at four of the five lengths we timed, but fifth of six at 30 seconds.
 - **Accuracy: 5.0% of words wrong: Handy wins.** WhisperMax gets 6.1% wrong on the same dictated messages. The worst of the six free apps gets 7.0%.
-- **Price: $0 for all six apps we ran.** As we ran them, all six work entirely on your Mac, so your voice stays there. Wispr Flow sends it to a server. Superwhisper lets you choose.
+- **Price: $0 for all six free apps.** Set up the way we tested them, all six work entirely on your Mac, so your voice stays there. Wispr Flow sends it to a server. Superwhisper lets you choose.
 
 <table>
 <thead>
@@ -25,15 +25,15 @@ Which Mac dictation app is the best? Eight apps, compared on speed and accuracy.
 <tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">6.7%</td></tr>
 <tr><td>Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub></td><td align="right">142&nbsp;ms</td><td align="right">253&nbsp;ms</td><td align="right">662&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right"><b>5.0%</b></td></tr>
 <tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">6.7%</td></tr>
-<tr><td colspan="6"><i>Paid apps, not from the same test*</i></td></tr>
-<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">not&nbsp;tested</td></tr>
-<tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">not&nbsp;tested</td></tr>
+<tr><td colspan="6"><i>Paid apps*</i></td></tr>
+<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">2.7&nbsp;to&nbsp;8.7%*</td></tr>
+<tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">6.6%*</td></tr>
 </tbody>
 </table>
 
-Lower is better everywhere; the best of the six apps we ran is in bold. Words wrong is on 30 dictated messages. \* We did not run these two ourselves. Wispr Flow: the wait it logged for 166 of our own dictations on the same Mac. Superwhisper: the number on its website for its cloud model; its on-Mac model is faster.
+Lower is better everywhere; the best free app is in bold. Words wrong is on 30 dictated messages. \* Speed: Wispr Flow from 166 of our own dictations on the same Mac, Superwhisper from its website (cloud model; its on-Mac model is faster). Words wrong: Wispr Flow is 2.7% in Wispr's test and 8.7% in Superwhisper's. Superwhisper is 6.6% in its own, where WhisperMax's speech model gets 10.4%.
 
-We make WhisperMax, one of the six we ran. Everything here can be checked: the recordings are public, the
+We make WhisperMax, one of the six free apps. Everything here can be checked: the recordings are public, the
 scripts are in this folder, and the raw numbers are in `results/`. The same results as a web page are at <https://whispermax.app/micdrop>.
 
 MacBook Pro, Apple M1 Max, 32 GB · macOS 26.7.3 · December 21, 2026 · median of 10 rounds
@@ -100,13 +100,13 @@ All 23 engine settings that were scored, with confidence ranges and the score pe
 
 ## Paid apps
 
-We did not run Wispr Flow and Superwhisper on our recordings. What we have is the waits Wispr Flow saved while we used it every day on the same Mac, and figures other people published. Prices: Wispr Flow $15 a month and Superwhisper $8.49 a month; both also have a limited free plan.
+Their numbers come from two places: the waits Wispr Flow saved while we used it every day on the same Mac, and the published tests linked below. Prices: Wispr Flow $15 a month and Superwhisper $8.49 a month; both also have a limited free plan.
 
 Our own waits with Wispr Flow (median): 471 ms for about 5 seconds, 547 ms for about 10 seconds, 727 ms for about 20 seconds, 661 ms for about 30 seconds and 871 ms for about 1 minute. These are 166 real dictations from the 30 days to December 20, 2026, not test recordings, and the wait is the one Wispr Flow records itself, with the trip to its servers and its clean-up of the text. Over our whole history since October the figure for about 10 seconds was lower, 473 ms. The medians are in
 [`results/summary/wispr-flow-history.json`](results/summary/wispr-flow-history.json), worked out by
 [`tools/flow_history.py`](tools/flow_history.py), which reads only the timing columns.
 
-The published figures below come from other recordings and other Macs, so compare them within a group, not with our tables.
+Each group below is one published test.
 
 [Published by Superwhisper](https://superwhisper.com/benchmarks): average of eight sets of recordings; latency on clips of 8 to 15 seconds.
 
@@ -125,9 +125,15 @@ The published figures below come from other recordings and other Macs, so compar
 | Wispr Flow | free plan, cloud | 0.63 s | 3.4% |
 | Superwhisper | free plan, on the Mac | 1.30 s | 9.0% |
 
+[Published by Wispr, reported by 9to5Mac](https://9to5mac.com/2026/11/25/wispr-flow-improves-dictation-accuracy-with-new-canto-2-speech-to-text-model/): Wispr's own test on English dictations.
+
+| App | How | Latency | Words wrong |
+| --- | --- | ---: | ---: |
+| Wispr Flow (paid) | cloud, Canto-2, November 2026 | – | 2.7% |
+
 In Superwhisper's test, both paid cloud services got fewer words wrong than Parakeet v2, the speech model WhisperMax uses: 6.6% and 8.7% against 10.4%. In return your audio goes to a server, and the wait includes the trip over the network. Superwhisper can also run Parakeet on the Mac, and is then about as fast as the free apps.
 
-The two sources disagree about Wispr Flow. The 1.28 s was measured in late August 2026; Wispr Flow switched to a new speech model on September 3 and says it aims for under 0.7 s. The 0.63 s and our own waits fit that better. ([Wispr Flow's own account](https://wisprflow.ai/canto-1-results))
+The sources disagree about Wispr Flow. Its own 2.7% is for English with Canto-2, its newest speech model; the 8.7% is from before that model, on harder recordings. The 1.28 s was measured in late August 2026; Wispr Flow switched to a new speech model on September 3 and says it aims for under 0.7 s. The 0.63 s and our own waits fit that better. ([Wispr Flow's own account](https://wisprflow.ai/canto-1-results))
 
 ## How this was measured
 

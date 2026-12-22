@@ -1,4 +1,4 @@
-// Written by bench/tools/publish.py. Runs the race, shows a bar's details, opens the section a link points to.
+// Written by bench/tools/publish.py. Runs the race when it comes into view, shows a bar's details, opens the section a link points to.
 (function () {
   var stage = document.querySelector('.md-stage');
   function run() {
@@ -7,8 +7,6 @@
     stage.classList.add('md-run');
   }
   if (stage) {
-    var button = stage.querySelector('.md-drop');
-    if (button) { button.hidden = false; button.addEventListener('click', run); }
     var race = stage.querySelector('.md-race');
     if ('IntersectionObserver' in window) {
       var seen = new IntersectionObserver(function (entries) {

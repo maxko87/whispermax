@@ -68,9 +68,9 @@ class ScorecardTest(unittest.TestCase):
 
     def test_paid_apps_come_last_and_are_never_marked_best(self):
         self.data["published"] = {"paid": [{"name": "Cloud App", "version": "2.0", "where": "cloud", "price": "$9/mo",
-                                            "download_mb": 1.0, "ten_seconds_value": 0.01},
+                                            "download_mb": 1.0, "ten_seconds_value": 0.01, "wrong": "4.0%"},
                                            {"name": "Own Use", "version": "3.0", "where": "cloud", "price": "$5/mo",
-                                            "download_mb": 2.0, "history": True}]}
+                                            "download_mb": 2.0, "history": True, "wrong": "2 to 5%"}]}
         self.data["history"] = {"groups": {"10": {"median": 0.5}, "20": {"median": 0.6}, "30": {"median": 0.65},
                                            "60": {"median": 0.8}}, "average": 0.64}
         table = publish.score_table(self.data)
@@ -78,8 +78,8 @@ class ScorecardTest(unittest.TestCase):
         self.assertGreater(table.index("Cloud App"), table.index("OpenWhispr"))
         self.assertIn('Cloud App <span class="bm-paid">($9/mo)</span>', table)
         published, own = [cells for _, cells in publish.paid_rows(self.data)]
-        self.assertEqual(published, ["10 ms*", "\u2013", "\u2013", "\u2013", "not tested"])
-        self.assertEqual(own, ["500 ms*", "600 ms*", "800 ms*", "640 ms*", "not tested"])
+        self.assertEqual(published, ["10 ms*", "\u2013", "\u2013", "\u2013", "4.0%*"])
+        self.assertEqual(own, ["500 ms*", "600 ms*", "800 ms*", "640 ms*", "2 to 5%*"])
         self.assertIn("Cloud&nbsp;App&nbsp;($9/mo)", publish.score_github(self.data))
 
     def test_accuracy_sentence_names_only_the_clear_differences(self):
