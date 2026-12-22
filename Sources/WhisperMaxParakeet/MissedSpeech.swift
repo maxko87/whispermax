@@ -1,14 +1,15 @@
 import Foundation
 
-/// Finds stretches of a long recording where there is sound but the model wrote no words, and works
+/// Finds stretches of a recording where there is sound but the model wrote no words, and works
 /// out what a second listen adds there. Used for Parakeet v2.
 ///
-/// Parakeet hears at most 15 seconds at a time, and in longer recordings it now and then skips a
-/// word or a whole phrase. FluidAudio can look for such holes itself, but it listens up to five
-/// times, one after another, to each hole of 1.5 seconds or more. Parakeet v2 leaves "uh" and "um"
-/// out, so someone who hesitates sets that off on speech that is complete, and the text takes twice
-/// as long. One short listen finds the same words. FluidAudio also doesn't check what comes after
-/// the last word with v2, so a lost final sentence stayed lost.
+/// Parakeet hears at most 15 seconds at a time. In longer recordings, and sometimes in short ones,
+/// it skips a word, a whole phrase or everything after a pause. FluidAudio can look for such holes
+/// itself in long recordings, but it listens up to five times, one after another, to each hole of
+/// 1.5 seconds or more. Parakeet v2 leaves "uh" and "um" out, so someone who hesitates sets that off
+/// on speech that is complete, and the text takes twice as long. One short listen finds the same
+/// words. FluidAudio also doesn't check what comes after the last word with v2, so a lost final
+/// sentence stayed lost.
 enum MissedSpeech {
     /// A bit of text as the model writes it: a word (with a space in front), the rest of a word, or
     /// a punctuation mark. Times are in seconds.

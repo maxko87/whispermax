@@ -47,6 +47,17 @@ final class MissedSpeechTests: XCTestCase {
         XCTAssertEqual(MissedSpeech.holes(in: short, sound: sound(4.8, loud: [0...4.8])).map(\.index), [1])
     }
 
+    /// A 9 second dictation: the model wrote the first sentence and nothing of the second.
+    func testLostSecondSentenceOfAShortRecording() {
+        let text = pieces([(" while", 1.8), (" we", 2.1), ("'", 2.2), ("re", 2.3), (" gone", 2.5), (".", 2.8)])
+        let holes = MissedSpeech.holes(in: text, sound: sound(9.1, loud: [0.4...2.9, 3.7...8.6]))
+        XCTAssertEqual(holes.map(\.index), [0, text.count], "before the first word, which is only cut short here, and after the last")
+        let lost = holes[1]
+        XCTAssertEqual(MissedSpeech.tries(for: lost, count: 145_600, limit: 240_000).count, 3)
+        let heard: [(String, Double)] = [(" gone", 2.5), (".", 2.8), (" Keys", 3.8), (" under", 4.2), (" the", 4.4), (" blue", 4.6), (" pot", 4.9), (".", 5.1)]
+        XCTAssertEqual(words(heard, in: lost, of: text), " Keys under the blue pot.")
+    }
+
     func testNoHoleInsideAWord() {
         let loud = sound(6, loud: [0...6])
         XCTAssertEqual(MissedSpeech.holes(in: pieces([(" nine", 0), ("teen", 5.6)]), sound: loud), [])

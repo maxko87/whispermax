@@ -105,8 +105,8 @@ public final class ParakeetEngine: @unchecked Sendable {
         let audio = samples.count >= minimum ? samples : samples + [Float](repeating: 0, count: minimum - samples.count)
         let manager = manager
         let layers = decoderLayers
-        // Up to 15 seconds is a single pass, which FluidAudio doesn't check for skipped speech either.
-        let checks = variant == .englishV2 && audio.count > Self.windowSamples
+        // Short recordings too: in a single pass the model can stop after the first sentence.
+        let checks = variant == .englishV2
         return try await serial.run {
             var state = TdtDecoderState.make(decoderLayers: layers)
             let result = try await manager.transcribe(audio, decoderState: &state, reuse: memory?.windows)
@@ -124,7 +124,7 @@ public final class ParakeetEngine: @unchecked Sendable {
     /// The most audio the model takes in one pass.
     private static let windowSamples = ASRConstants.maxModelSamples
 
-    /// Listens again to stretches of a long recording that have sound but no words. Costs one short
+    /// Listens again to stretches of a recording that have sound but no words. Costs one short
     /// pass (about 0.08 s) when there is such a stretch, up to four when much is missing, nothing otherwise.
     private static func addMissedSpeech(
         to result: ASRResult, audio: [Float], listen: @escaping @Sendable (Range<Int>) async throws -> ASRResult
