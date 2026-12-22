@@ -146,4 +146,11 @@ final class SpokenCleanupTests: XCTestCase {
         XCTAssertEqual(SpokenCleanup.clean(TextCleanup.clean("I was thinking dot dot dot maybe we wait.")), "I was thinking... maybe we wait.")
         XCTAssertEqual(SpokenCleanup.clean(TextCleanup.clean("Run cd dot dot slash dot dot slash assets.")), "Run cd ../../assets.")
     }
+
+    func testPoundsOfWeight() {
+        XCTAssertEqual(SpokenCleanup.spellOutPounds("We're aiming for £5,000."), "We're aiming for 5,000 pounds.")
+        XCTAssertEqual(SpokenCleanup.spellOutPounds("It weighs £2.5 million, not £3"), "It weighs 2.5 million pounds, not 3 pounds")
+        XCTAssertEqual(SpokenCleanup.spellOutPounds("about £40 pounds of rice"), "about 40 pounds of rice")
+        XCTAssertEqual(SpokenCleanup.spellOutPounds("The £ sign costs $5."), "The £ sign costs $5.")
+    }
 }

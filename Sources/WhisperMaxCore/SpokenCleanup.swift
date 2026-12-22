@@ -5,6 +5,15 @@ import Foundation
 /// of rules rather than a language model: it adds no wait, and it can only take words away, so it
 /// never answers or rewrites what was said. When a word could be meant, it stays.
 public enum SpokenCleanup {
+    /// Where "pounds" usually means money. Everywhere else it is mostly weight, yet the speech model
+    /// writes "5,000 pounds of food" as "£5,000".
+    static let poundIsMoney = ["GB", "IM", "JE", "GG", "GI", "FK", "SH"].contains(Locale.current.region?.identifier ?? "")
+
+    static func spellOutPounds(_ text: String) -> String {
+        guard text.contains("£") else { return text }
+        return Rewrite.sub(#"£\s?(\d(?:[\d,.]*\d)?(?:\s(?:hundred|thousand|million|billion)\b)?)(?:\spounds?\b)?"#, "$1 pounds", text)
+    }
+
     public static func clean(_ text: String) -> String {
         text.split(separator: "\n", omittingEmptySubsequences: false).map { cleanLine(String($0)) }.joined(separator: "\n")
     }
@@ -14,7 +23,7 @@ public enum SpokenCleanup {
 
     private static func cleanLine(_ line: String) -> String {
         guard !line.isEmpty else { return line }
-        var out = WrittenForms.write(settleCorrections(line))
+        var out = WrittenForms.write(settleCorrections(poundIsMoney ? line : spellOutPounds(line)))
         out = dropAsides(out)
         out = dropBareLike(out)
         out = FalseStarts.settle(out)
