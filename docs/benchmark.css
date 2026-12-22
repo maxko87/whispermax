@@ -1,6 +1,6 @@
 /* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page, its part of the home page and its pictures. */
 .md-body { margin: 0; background: #fff; }
-.md-stage { --md-ink: #f6f4ff; --md-soft: #a9a4c6; --md-ours: #9187ff; --md-free: #67628a; --md-paid: #e8683a; background: radial-gradient(ellipse 60% 85% at 76% -12%, rgba(145,135,255,0.34), rgba(145,135,255,0) 70%), #100e1e; color: var(--md-ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
+.md-stage { --md-ink: #f6f4ff; --md-soft: #a9a4c6; --md-ours: #9187ff; --md-free: #5a5677; background: radial-gradient(ellipse 60% 85% at 76% -12%, rgba(145,135,255,0.34), rgba(145,135,255,0) 70%), #100e1e; color: var(--md-ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
 .md-wrap { max-width: 860px; margin: 0 auto; padding: 24px 24px 56px; }
 .md-top { display: flex; align-items: center; gap: 22px; font-size: 14.5px; font-weight: 600; }
 .md-top a { white-space: nowrap; color: var(--md-ink); text-decoration: none; display: inline-flex; align-items: center; gap: 9px; }
@@ -23,10 +23,14 @@
 .md-track { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-left: 1px solid rgba(255,255,255,0.18); min-width: 0; }
 .md-bar { flex: none; height: 20px; width: calc(var(--w) * 1%); border-radius: 0 5px 5px 0; background: var(--md-free); }
 .md-ms { font-size: 15px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.md-ours .md-bar { background: var(--md-ours); }
-.md-ours .md-name, .md-ours .md-ms { font-weight: 800; }
-.md-paid .md-bar { background: var(--md-paid); }
-.md-paid .md-name small { color: #ff9a75; }
+.md-row.md-ours { margin: 0 -12px 6px; padding: 5px 12px; border-radius: 12px; background: rgba(145,135,255,0.2); box-shadow: inset 0 0 0 1px rgba(145,135,255,0.5); }
+.md-ours .md-bar { height: 26px; background: linear-gradient(to right, #7a6dff, #b3abff); }
+.md-ours .md-name { align-items: center; }
+.md-ours .md-name, .md-ours .md-ms { font-size: 18px; font-weight: 800; }
+.md-ours .md-name img { width: 26px; height: 26px; }
+.md-ours .md-track { border-left-color: transparent; }
+.md-tag { margin-left: 8px; padding: 4px 10px; border-radius: 20px; background: #fff; color: #2a2190; font-size: 12.5px; font-weight: 700; }
+.md-paid .md-name small { color: var(--md-ink); font-weight: 650; }
 .md-blink .md-bar { height: 10px; background: linear-gradient(to right, rgba(255,255,255,0.4) 25%, rgba(255,255,255,0.09)); }
 .md-blink .md-name, .md-blink .md-ms { font-weight: 500; color: var(--md-soft); }
 .md-race .md-foot { font-size: 12.5px; line-height: 1.5; color: var(--md-soft); margin: 14px 0 0; }
@@ -76,13 +80,14 @@
 .bm-score thead th { vertical-align: bottom; line-height: 1.3; }
 .bm-score th.bm-span { text-align: center; color: var(--wm-ink); font-size: 13px; padding-bottom: 6px; }
 .bm-score th.bm-split, .bm-score td.bm-split { padding-left: 16px; border-left: 1px solid var(--wm-line); }
-.bm-score tr.bm-ours td { font-weight: 400; }
+.bm-score tr.bm-ours td, .bm-score tr.bm-ours td:first-child { font-weight: 400; background: #f3f1ff; }
+.bm-score tr.bm-ours td:first-child { box-shadow: inset 4px 0 0 var(--wm-accent); padding-left: 12px; }
 .bm-score tr.bm-ours td:first-child { font-weight: 700; }
 .bm-score tbody tr:last-child td { border-bottom: 0; }
 .bm-score th:last-child, .bm-score td:last-child { padding-right: 8px; }
 .bm-score thead tr:first-child th:first-child { border-bottom: 0; }
 .bm-divider td { padding-top: 18px; padding-bottom: 7px; font-size: 12.5px; font-weight: 600; color: var(--wm-muted); }
-.bm-paid { color: #b8431a; white-space: nowrap; font-size: 13px; }
+.bm-paid { color: var(--wm-muted); white-space: nowrap; font-size: 13px; }
 .bm-best { display: inline-block; margin: -3px -5px; padding: 3px 5px; border-radius: 6px; background: rgba(75, 60, 224, 0.12); color: var(--wm-accent-dark); font-weight: 700; }
 .bm-more a { font-weight: 600; }
 .bm-list { padding-left: 20px; margin: 0; display: grid; gap: 8px; font-size: 15px; }
@@ -106,6 +111,10 @@
   .md-name small { font-size: 11px; }
   .md-bar { width: calc(var(--w) * 0.74%); }
   .md-ms { font-size: 13.5px; }
+  .md-row.md-ours { margin: 0 -8px 6px; padding: 5px 8px; }
+  .md-ours .md-name, .md-ours .md-ms { font-size: 15px; }
+  .md-ours .md-name img { display: none; }
+  .md-tag { font-size: 11.5px; padding: 3px 8px; }
   .md-finds { grid-template-columns: 1fr; gap: 28px; margin-bottom: 44px; }
   .bm-method div { grid-template-columns: 1fr; gap: 2px; }
   .md-main .wm-footer { font-size: 13px; }

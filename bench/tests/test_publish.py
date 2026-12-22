@@ -31,39 +31,38 @@ class ScorecardTest(unittest.TestCase):
         _, rows = publish.scorecard(self.data)
         self.assertEqual([row[0]["name"] for row in rows], ["Ours", "Other", "OpenWhispr"])
 
-    def test_columns_are_latency_then_accuracy_then_download(self):
+    def test_columns_are_latency_then_accuracy(self):
         columns, _ = publish.scorecard(self.data)
         self.assertEqual([group for group, _, _ in columns],
-                         ["Latency after a dictation of"] * 4 + ["Accuracy", "Size"])
+                         ["Latency after a dictation of"] * 4 + ["Accuracy"])
         self.assertEqual([plain for _, _, plain in columns][3:],
-                         ["Average latency", "Words wrong", "Download"])
+                         ["Average latency", "Words wrong"])
 
     def test_best_is_the_lowest_number_even_when_it_is_not_ours(self):
         _, rows = publish.scorecard(self.data)
         best = {row[0]["name"]: [flag for _, flag in row[1]] for row in rows}
         # Other wins the first latency. Other and OpenWhispr both print 5.0% of words wrong, so both are marked.
-        self.assertEqual(best["Ours"], [False, True, True, True, False, True])
-        self.assertEqual(best["Other"], [True, False, False, False, True, False])
-        self.assertEqual(best["OpenWhispr"], [False, False, False, False, True, False])
+        self.assertEqual(best["Ours"], [False, True, True, True, False])
+        self.assertEqual(best["Other"], [True, False, False, False, True])
+        self.assertEqual(best["OpenWhispr"], [False, False, False, False, True])
 
     def test_accuracy_is_the_one_on_dictated_messages(self):
         _, rows = publish.scorecard(self.data)
         texts = {row[0]["name"]: [text for text, _ in row[1]] for row in rows}
         self.assertEqual(texts["OpenWhispr"][4], "5.0%")
-        self.assertEqual(texts["Ours"], ["120 ms", "200 ms", "500 ms", "250 ms", "6.1%", "3.5 MB"])
+        self.assertEqual(texts["Ours"], ["120 ms", "200 ms", "500 ms", "250 ms", "6.1%"])
 
     def test_github_table_groups_the_columns_and_puts_the_best_in_bold(self):
         text = publish.score_github(self.data)
         self.assertNotIn("\n\n", text)  # a blank line would end the HTML block on GitHub
-        self.assertIn('<th colspan="4">Latency after a dictation of</th><th colspan="1">Accuracy</th>'
-                      '<th colspan="1">Size</th>', text)
+        self.assertIn('<th colspan="4">Latency after a dictation of</th><th colspan="1">Accuracy</th></tr>', text)
         self.assertIn('<tr><td><b>Ours</b>&nbsp;1.0<br><sub>Model</sub></td><td align="right">120&nbsp;ms</td>'
                       '<td align="right"><b>200&nbsp;ms</b></td>', text)
         self.assertIn('<td align="right"><b>5.0%</b></td>', text)
 
     def test_html_marks_the_best_cells(self):
         table = publish.score_table(self.data)
-        self.assertEqual(table.count('class="bm-best"'), 7)
+        self.assertEqual(table.count('class="bm-best"'), 6)
         self.assertIn("<th>App</th>", table)
         self.assertIn('<th colspan="4" class="bm-span">Latency after a dictation of</th>', table)
 
@@ -75,12 +74,12 @@ class ScorecardTest(unittest.TestCase):
         self.data["history"] = {"groups": {"10": {"median": 0.5}, "20": {"median": 0.6}, "30": {"median": 0.65},
                                            "60": {"median": 0.8}}, "average": 0.64}
         table = publish.score_table(self.data)
-        self.assertEqual(table.count('class="bm-best"'), 7)
+        self.assertEqual(table.count('class="bm-best"'), 6)
         self.assertGreater(table.index("Cloud App"), table.index("OpenWhispr"))
         self.assertIn('Cloud App <span class="bm-paid">($9/mo)</span>', table)
         published, own = [cells for _, cells in publish.paid_rows(self.data)]
-        self.assertEqual(published, ["10 ms*", "\u2013", "\u2013", "\u2013", "\u2013", "1.0 MB"])
-        self.assertEqual(own, ["500 ms*", "600 ms*", "800 ms*", "640 ms*", "\u2013", "2.0 MB"])
+        self.assertEqual(published, ["10 ms*", "\u2013", "\u2013", "\u2013", "not tested"])
+        self.assertEqual(own, ["500 ms*", "600 ms*", "800 ms*", "640 ms*", "not tested"])
         self.assertIn("Cloud&nbsp;App&nbsp;($9/mo)", publish.score_github(self.data))
 
     def test_accuracy_sentence_names_only_the_clear_differences(self):
@@ -110,8 +109,13 @@ class PageTest(unittest.TestCase):
         self.assertIn("fifth of six at 30 seconds", " ".join(text for _, _, _, text in publish.takeaways(self.data)))
 
     def test_there_is_a_finding_for_each_thing_measured_and_a_verdict(self):
-        self.assertEqual([label for label, _, _, _ in publish.takeaways(self.data)], ["Speed", "Accuracy", "Size"])
-        self.assertEqual(publish.verdict(self.data), "WhisperMax leads on speed and size, Handy on accuracy.")
+        self.assertEqual([label for label, _, _, _ in publish.takeaways(self.data)], ["Speed", "Accuracy", "Price"])
+        self.assertEqual(publish.verdict(self.data), "Of the free apps, WhisperMax is the fastest and Handy the most accurate.")
+
+    def test_only_our_row_in_the_race_is_marked_as_ours(self):
+        text = publish.main_race(self.data)
+        self.assertEqual(text.count('class="md-tag"'), 1)
+        self.assertIn('class="md-row md-ours"', text)
 
     def test_the_page_says_who_made_it_and_links_only_to_sections_it_has(self):
         text = publish.page(self.data)

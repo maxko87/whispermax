@@ -40,7 +40,7 @@ REPO = "https://github.com/maxko87/whispermax"
 SITE = "https://whispermax.app/micdrop"
 NAME = "MicDrop Bench"
 ASK = "Which Mac dictation app is the best?"
-HOW = "Eight apps, compared on speed, accuracy and size."
+HOW = "Eight apps, compared on speed and accuracy."
 GROUP_NAMES = {"5": "5 seconds", "10": "10 seconds", "20": "20 seconds", "30": "30 seconds", "60": "1 minute"}
 GROUP_SHORT = {"5": "5 s", "10": "10 s", "20": "20 s", "30": "30 s", "60": "1 min"}
 GROUP_HYPHEN = {"5": "5-second", "10": "10-second", "20": "20-second", "30": "30-second", "60": "1-minute"}
@@ -97,11 +97,15 @@ def gather():
 # ---------------------------------------------------------------- pictures for GitHub
 
 THEMES = {
-    "light": {"text": "#16152b", "muted": "#5d5b75", "ours": "#4b3ce0", "free": "#b4b2c5", "paid": "#e0592a",
+    "light": {"text": "#16152b", "muted": "#5d5b75", "ours": "#4b3ce0", "free": "#b4b2c5", "paid": "#b4b2c5",
               "blink": "#e6e4f0", "axis": "#d6d3e4"},
-    "dark": {"text": "#e6edf3", "muted": "#9198a1", "ours": "#8f85f7", "free": "#5d5b78", "paid": "#e8683a",
+    "dark": {"text": "#e6edf3", "muted": "#9198a1", "ours": "#8f85f7", "free": "#5d5b78", "paid": "#5d5b78",
              "blink": "#2b3038", "axis": "#30363d"},
 }
+
+
+# Follows our own number in the charts.
+OURS = "  \u2190 our app"
 
 
 def svg_bars(rows, theme):
@@ -131,7 +135,7 @@ def svg_bars(rows, theme):
                    f'v{bar_height - 2 * radius:.1f} a{radius} {radius} 0 0 1 -{radius} {radius} h-{length - radius:.1f} z" '
                    f'fill="{fill}"/>')
         out.append(f'<text x="{left + length + 8:.1f}" y="{middle + 5:.1f}" font-size="14" font-weight="{weight}" '
-                   f'fill="{colors["text"]}">{html.escape(label)}</text>')
+                   f'fill="{colors["text"]}">{html.escape(label)}{OURS if kind == "ours" else ""}</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
@@ -224,7 +228,6 @@ def takeaways(data):
     """The three findings shown as headlines, one per thing measured: [(measure, big text, headline, sentence)]."""
     apps = data["apps"]
     ours = next(app for app in apps if app.get("ours"))
-    others = [app for app in apps if app is not ours]
 
     def at(app, group):
         return app["timing"]["groups"][group]["median"]
@@ -235,8 +238,6 @@ def takeaways(data):
     flow = data["history"]["groups"][RACE]["median"]
     if at(ours, RACE) > min(at(app, RACE) for app in apps) or flow <= max(at(app, RACE) for app in apps):
         sys.exit("WhisperMax is no longer the fastest, or Wispr Flow no longer the slowest: rewrite the finding about speed.")
-    if ours["download_mb"] > min(app["download_mb"] for app in apps):
-        sys.exit("WhisperMax is no longer the smallest download: rewrite the finding about size.")
     groups = list(data["config"]["groups"])
     ranks = {group: sorted(apps, key=lambda app: at(app, group)).index(ours) + 1 for group in groups}
     won = [group for group in groups if ranks[group] == 1]
@@ -247,7 +248,6 @@ def takeaways(data):
         sys.exit("WhisperMax is now the most accurate: rewrite the finding about accuracy.")
     count = WORDS.get(len(apps), len(apps))
     price = next(app["price"] for app in data["published"]["paid"] if app.get("history"))
-    models = sorted(app["model_mb"] for app in apps)
     return [
         ("Speed", f"{flow / at(ours, RACE):.0f}x", f"faster than the {price} app",
          f"WhisperMax has your text ready in {wait(at(ours, RACE))}, Wispr Flow in {wait(flow)} in our own daily use. WhisperMax is the "
@@ -256,10 +256,9 @@ def takeaways(data):
         ("Accuracy", f"{wrong(accurate):.1f}%", f"of words wrong: {accurate['name']} wins",
          f"WhisperMax gets {wrong(ours):.1f}% wrong on the same dictated messages. The worst of the {count} free apps gets "
          f"{max(wrong(app) for app in apps):.1f}%."),
-        ("Size", megabytes(ours["download_mb"]), "is the smallest download",
-         f"That is WhisperMax. The other free apps are {min(app['download_mb'] for app in others):.0f} to "
-         f"{max(app['download_mb'] for app in others):.0f} MB. All {count} then add a speech model of {models[0]:.0f} to "
-         f"{models[-1]:.0f} MB."),
+        ("Price", "$0", f"for all {count} apps we ran",
+         f"As we ran them, all {count} work entirely on your Mac, so your voice stays there. Wispr Flow sends it to a server. "
+         "Superwhisper lets you choose."),
     ]
 
 
@@ -273,10 +272,10 @@ def verdict(data):
                 leaders.setdefault(group, set()).add(app["name"])
     if any(len(names) != 1 for names in leaders.values()):
         sys.exit("A part of the leaderboard has more than one leader: rewrite the verdict.")
-    speed, accuracy, size = (next(iter(leaders[group])) for group in (LATENCY, ACCURACY, "Size"))
-    if speed != size or speed == accuracy:
+    speed, accuracy = (next(iter(leaders[group])) for group in (LATENCY, ACCURACY))
+    if speed == accuracy:
         sys.exit("The leaders have changed: rewrite the verdict.")
-    return f"{speed} leads on speed and size, {accuracy} on accuracy."
+    return f"Of the free apps, {speed} is the fastest and {accuracy} the most accurate."
 
 
 LATENCY = "Latency after a dictation of"
@@ -305,7 +304,6 @@ def scorecard(data):
     measures.append((LATENCY, ["Average"], "Average latency", lambda app: app["timing"]["average"], wait))
     measures.append((ACCURACY, ["Words wrong"], "Words wrong",
                      lambda app: app["words_wrong"]["by_source"]["dictation"], percent))
-    measures.append(("Size", ["Download"], "Download", lambda app: app["download_mb"], megabytes))
     first = measures[0][3]
     ordered = sorted(apps, key=lambda app: (not app.get("ours", False), first(app)))
     # Lower is better in every column. Best is judged on the number as printed, so that two apps
@@ -316,7 +314,7 @@ def scorecard(data):
     return [(group, lines, title) for group, lines, title, _, _ in measures], rows
 
 
-PAID_TITLE = "Paid, and timed differently*"
+PAID_TITLE = "Paid apps, not from the same test*"
 
 
 def paid_rows(data):
@@ -331,8 +329,8 @@ def paid_rows(data):
     for app in data.get("published", {}).get("paid", []):
         cells = []
         for _, _, title in columns:
-            if title == "Download":
-                cells.append(megabytes(app["download_mb"]))
+            if title == "Words wrong":
+                cells.append("not tested")
             elif app.get("history") and title in waits:
                 cells.append(wait(waits[title]) + "*")
             elif title == "10 s latency" and "ten_seconds_value" in app:
@@ -345,8 +343,8 @@ def paid_rows(data):
 
 def paid_note(data):
     """What the star on the paid apps stands for. With the star."""
-    return (f"* Not run on our recordings. Wispr Flow: {data['history']['dictations']} of our own everyday dictations on the same Mac. "
-            "Superwhisper: the figure it publishes for its cloud model; it also has a faster one that runs on the Mac.")
+    return (f"* We did not run these two ourselves. Wispr Flow: the wait it logged for {data['history']['dictations']} of our own dictations "
+            "on the same Mac. Superwhisper: the number on its website for its cloud model; its on-Mac model is faster.")
 
 
 def paid_points(data):
@@ -544,7 +542,7 @@ def limits():
 
 CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page, its part of the home page and its pictures. */
 .md-body { margin: 0; background: #fff; }
-.md-stage { --md-ink: #f6f4ff; --md-soft: #a9a4c6; --md-ours: #9187ff; --md-free: #67628a; --md-paid: #e8683a; background: radial-gradient(ellipse 60% 85% at 76% -12%, rgba(145,135,255,0.34), rgba(145,135,255,0) 70%), #100e1e; color: var(--md-ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
+.md-stage { --md-ink: #f6f4ff; --md-soft: #a9a4c6; --md-ours: #9187ff; --md-free: #5a5677; background: radial-gradient(ellipse 60% 85% at 76% -12%, rgba(145,135,255,0.34), rgba(145,135,255,0) 70%), #100e1e; color: var(--md-ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; line-height: 1.5; }
 .md-wrap { max-width: 860px; margin: 0 auto; padding: 24px 24px 56px; }
 .md-top { display: flex; align-items: center; gap: 22px; font-size: 14.5px; font-weight: 600; }
 .md-top a { white-space: nowrap; color: var(--md-ink); text-decoration: none; display: inline-flex; align-items: center; gap: 9px; }
@@ -567,10 +565,14 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
 .md-track { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-left: 1px solid rgba(255,255,255,0.18); min-width: 0; }
 .md-bar { flex: none; height: 20px; width: calc(var(--w) * 1%); border-radius: 0 5px 5px 0; background: var(--md-free); }
 .md-ms { font-size: 15px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.md-ours .md-bar { background: var(--md-ours); }
-.md-ours .md-name, .md-ours .md-ms { font-weight: 800; }
-.md-paid .md-bar { background: var(--md-paid); }
-.md-paid .md-name small { color: #ff9a75; }
+.md-row.md-ours { margin: 0 -12px 6px; padding: 5px 12px; border-radius: 12px; background: rgba(145,135,255,0.2); box-shadow: inset 0 0 0 1px rgba(145,135,255,0.5); }
+.md-ours .md-bar { height: 26px; background: linear-gradient(to right, #7a6dff, #b3abff); }
+.md-ours .md-name { align-items: center; }
+.md-ours .md-name, .md-ours .md-ms { font-size: 18px; font-weight: 800; }
+.md-ours .md-name img { width: 26px; height: 26px; }
+.md-ours .md-track { border-left-color: transparent; }
+.md-tag { margin-left: 8px; padding: 4px 10px; border-radius: 20px; background: #fff; color: #2a2190; font-size: 12.5px; font-weight: 700; }
+.md-paid .md-name small { color: var(--md-ink); font-weight: 650; }
 .md-blink .md-bar { height: 10px; background: linear-gradient(to right, rgba(255,255,255,0.4) 25%, rgba(255,255,255,0.09)); }
 .md-blink .md-name, .md-blink .md-ms { font-weight: 500; color: var(--md-soft); }
 .md-race .md-foot { font-size: 12.5px; line-height: 1.5; color: var(--md-soft); margin: 14px 0 0; }
@@ -620,13 +622,14 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
 .bm-score thead th { vertical-align: bottom; line-height: 1.3; }
 .bm-score th.bm-span { text-align: center; color: var(--wm-ink); font-size: 13px; padding-bottom: 6px; }
 .bm-score th.bm-split, .bm-score td.bm-split { padding-left: 16px; border-left: 1px solid var(--wm-line); }
-.bm-score tr.bm-ours td { font-weight: 400; }
+.bm-score tr.bm-ours td, .bm-score tr.bm-ours td:first-child { font-weight: 400; background: #f3f1ff; }
+.bm-score tr.bm-ours td:first-child { box-shadow: inset 4px 0 0 var(--wm-accent); padding-left: 12px; }
 .bm-score tr.bm-ours td:first-child { font-weight: 700; }
 .bm-score tbody tr:last-child td { border-bottom: 0; }
 .bm-score th:last-child, .bm-score td:last-child { padding-right: 8px; }
 .bm-score thead tr:first-child th:first-child { border-bottom: 0; }
 .bm-divider td { padding-top: 18px; padding-bottom: 7px; font-size: 12.5px; font-weight: 600; color: var(--wm-muted); }
-.bm-paid { color: #b8431a; white-space: nowrap; font-size: 13px; }
+.bm-paid { color: var(--wm-muted); white-space: nowrap; font-size: 13px; }
 .bm-best { display: inline-block; margin: -3px -5px; padding: 3px 5px; border-radius: 6px; background: rgba(75, 60, 224, 0.12); color: var(--wm-accent-dark); font-weight: 700; }
 .bm-more a { font-weight: 600; }
 .bm-list { padding-left: 20px; margin: 0; display: grid; gap: 8px; font-size: 15px; }
@@ -650,6 +653,10 @@ CSS = """/* Written by bench/tools/publish.py. Styles of MicDrop Bench: its page
   .md-name small { font-size: 11px; }
   .md-bar { width: calc(var(--w) * 0.74%); }
   .md-ms { font-size: 13.5px; }
+  .md-row.md-ours { margin: 0 -8px 6px; padding: 5px 8px; }
+  .md-ours .md-name, .md-ours .md-ms { font-size: 15px; }
+  .md-ours .md-name img { display: none; }
+  .md-tag { font-size: 11.5px; padding: 3px 8px; }
   .md-finds { grid-template-columns: 1fr; gap: 28px; margin-bottom: 44px; }
   .bm-method div { grid-template-columns: 1fr; gap: 2px; }
   .md-main .wm-footer { font-size: 13px; }
@@ -742,10 +749,12 @@ def race(rows, title, foot="", button="Drop the mic again"):
     longest = max(row[2] for row in rows)
     out = []
     for name, detail, value, label, kind, tip in rows:
-        small = f" <small>{e(detail)}</small>" if detail else ""
+        small = f" <small>{e(detail)}</small>" if detail and kind != "ours" else ""
+        logo = '<img src="/icon.png" alt="">' if kind == "ours" else ""
+        tag = '<span class="md-tag">our app, free</span>' if kind == "ours" else ""
         out.append(f'<div class="md-row md-{kind}" tabindex="0" style="--w:{80 * value / longest:.2f};--t:{value:.0f}" '
-                   f'data-value="{e(name)}: {e(label)}" data-tip="{e(tip)}"><div class="md-name">{e(name)}{small}</div>'
-                   f'<div class="md-track"><i class="md-bar"></i><b class="md-ms">{e(label)}</b></div></div>')
+                   f'data-value="{e(name)}: {e(label)}" data-tip="{e(tip)}"><div class="md-name">{logo}{e(name)}{small}</div>'
+                   f'<div class="md-track"><i class="md-bar"></i><b class="md-ms">{e(label)}{tag}</b></div></div>')
     drop = f'<button class="md-drop" type="button" hidden>{e(button)}</button>' if button else ""
     return (f'<figure class="md-race"><figcaption>{e(title)}{drop}</figcaption>\n' + "\n".join(out)
             + (f'\n<p class="md-foot">{foot}</p>' if foot else "") + "</figure>")
@@ -799,7 +808,7 @@ def home_section(data):
     """The part of the home page between the two "benchmark:" comments."""
     return f"""    <section class="wm-section" id="compare">
       <h2>How it compares</h2>
-      <p>{e(ASK)} <a href="/micdrop">{e(NAME)}</a> compares eight on speed, accuracy and size.</p>
+      <p>{e(ASK)} <a href="/micdrop">{e(NAME)}</a> compares eight on speed and accuracy.</p>
       <div class="md-stage md-home">
 {main_race(data, "/micdrop#paid", "Replay")}
       </div>
@@ -849,21 +858,12 @@ def redirect():
 
 def card(data, kind):
     """A still picture for sharing, as a page of its own that is photographed with a browser.
-    kind: race (the main chart), film (the same, to be filmed), lost (the length where WhisperMax does badly) or board (the leaderboard)."""
-    if kind == "lost":
-        group = max(data["config"]["groups"], key=lambda g: sorted(
-            data["apps"], key=lambda app: app["timing"]["groups"][g]["median"]).index(
-                next(app for app in data["apps"] if app.get("ours"))))
-        rows = sorted(((app["name"], "free", app["timing"]["groups"][group]["median"] * 1000,
-                        wait(app["timing"]["groups"][group]["median"]), "ours" if app.get("ours") else "free", "")
-                       for app in data["apps"]), key=lambda row: row[2])
-        body = race(rows, f"The wait after a {GROUP_HYPHEN[group]} dictation", "Lower is better. The six free apps, same recordings, same Mac.", None)
-        title = "Where we lose"
-    elif kind == "board":
+    kind: race (the main chart), film (the same, to be filmed) or board (the leaderboard)."""
+    if kind == "board":
         body = f'<div class="md-board">{score_table(data)}<p class="bm-caption">{e(score_note(data))} {e(paid_note(data))}</p></div>'
         title = f'MicDrop <span>Bench</span>'
     else:
-        note = "* Timed differently: our own daily use (Wispr Flow), its published figure (Superwhisper, cloud)."
+        note = "* Not from the same test. Wispr Flow: our own daily use. Superwhisper: the number on its website, for its cloud model."
         if kind == "film":
             note += " Slowed down five times."
         body = race(race_rows(data), RACE_TITLE, e(note), None)
@@ -881,9 +881,10 @@ def card(data, kind):
 .md-race figcaption {{ font-size: 19px; margin-bottom: 8px; }}
 .md-row {{ grid-template-columns: 232px 1fr; }}
 .md-name {{ font-size: 20px; }} .md-name small {{ font-size: 15px; }}
-.md-ms {{ font-size: 20px; }} .md-bar {{ height: 23px; }} .md-track {{ padding: 5.5px 0; }} .md-blink .md-bar {{ height: 11px; }}
+.md-ms {{ font-size: 20px; }} .md-bar {{ height: 22px; }} .md-track {{ padding: 4.5px 0; }} .md-blink .md-bar {{ height: 11px; }}
+.md-ours .md-bar {{ height: 32px; }} .md-ours .md-name, .md-ours .md-ms {{ font-size: 25px; }} .md-ours .md-name img {{ width: 32px; height: 32px; }}
+.md-tag {{ font-size: 16px; padding: 5px 13px; margin-left: 12px; vertical-align: 2px; }}
 .md-race .md-foot {{ font-size: 14.5px; margin-top: 8px; }}
-.md-card-lost .md-track {{ padding: 12px 0; }} .md-card-lost .md-bar {{ height: 32px; }}
 .md-board {{ background: #fff; color: #16152b; --wm-ink: #16152b; --wm-muted: #5d5b75; --wm-line: #e6e4f0; --wm-accent: #4b3ce0; --wm-accent-dark: #2a2190; border-radius: 18px; padding: 10px 26px 6px; }}
 .md-board .bm-score {{ font-size: 17px; }} .md-board .bm-score th, .md-board .bm-score td {{ padding-top: 4px; padding-bottom: 4px; }}
 .md-board .bm-table td small {{ display: none; }} .md-board .bm-caption {{ font-size: 12.5px; margin: 0 0 8px; }} .md-board .bm-table-wrap {{ margin-bottom: 8px; }}
@@ -891,7 +892,7 @@ def card(data, kind):
 .md-url {{ position: absolute; right: 64px; top: 44px; font-size: 18px; font-weight: 600; color: var(--md-soft); }}
 </style></head>
 <body class="md-body"><div class="md-stage md-card-{kind}"><div class="md-wrap"><span class="md-url">whispermax.app/micdrop</span>
-<div class="md-hero"><h1>{title}</h1><p class="md-ask">{e(ASK if kind != "lost" else "Speed, on 30-second dictations")}</p>{MIC if kind in ("race", "film") else ""}</div>
+<div class="md-hero"><h1>{title}</h1><p class="md-ask">{e(ASK)}</p>{MIC if kind in ("race", "film") else ""}</div>
 {body}</div></div></body></html>
 """
 
@@ -1058,7 +1059,7 @@ CHART_ALT = f"Bar chart: how long eight dictation apps make you wait after a {GR
 
 def readme_section(data):
     """The part of the top-level README between the two "benchmark:" comments."""
-    return f"""{ASK} [{NAME}]({SITE}) compares eight on speed, accuracy and size. {verdict(data)}
+    return f"""{ASK} [{NAME}]({SITE}) compares eight on speed and accuracy. {verdict(data)}
 
 **{RACE_TITLE}**
 
@@ -1275,7 +1276,7 @@ def main():
     print("Columns: " + ", ".join(plain for _, _, plain in columns) + " (a star after a number = best)")
     if "--cards" in sys.argv:
         folder = sys.argv[sys.argv.index("--cards") + 1]
-        for kind in ("race", "film", "board", "lost"):
+        for kind in ("race", "film", "board"):
             write(os.path.join(folder, f"card-{kind}.html"), card(data, kind))
     print("Wrote docs/micdrop.html, docs/benchmark.html, .css and .js, the summary in docs/index.html and README.md, RESULTS.md, "
           "charts/ and results/summary/speed.json")
