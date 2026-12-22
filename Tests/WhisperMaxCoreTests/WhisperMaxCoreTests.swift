@@ -226,6 +226,16 @@ final class TextCleanupTests: XCTestCase {
         XCTAssertEqual(TextCleanup.collapseRepeats("we need we need two two"), "we need two two")
     }
 
+    func testGrammaticalDoublesStay() {
+        for text in ["If you log in in a private window", "turn the heat on on Sunday", "I gave her her keys back", "what we do do well is bread",
+                     "The point he made made sense", "please please please let it be sunny", "a band called Tomorrow Tomorrow", "many many thanks"] {
+            XCTAssertEqual(TextCleanup.collapseRepeats(text), text)
+        }
+        XCTAssertEqual(TextCleanup.collapseRepeats("it is in in the garage"), "it is in the garage")
+        XCTAssertEqual(TextCleanup.collapseRepeats("it is on on the desk"), "it is on the desk")
+        XCTAssertEqual(TextCleanup.clean("The filter should drop um or uh."), "The filter should drop um or uh.")
+    }
+
     func testCollapseRepeats() {
         XCTAssertEqual(TextCleanup.collapseRepeats("I I would have it ready"), "I would have it ready")
         XCTAssertEqual(TextCleanup.collapseRepeats("the paper would would come along"), "the paper would come along")

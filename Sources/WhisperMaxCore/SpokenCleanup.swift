@@ -17,9 +17,10 @@ public enum SpokenCleanup {
         var out = WrittenForms.write(settleCorrections(line))
         out = dropAsides(out)
         out = dropBareLike(out)
+        out = FalseStarts.settle(out)
         out = dropOpeners(out)
-        out = out.replacingOccurrences(of: #"[ \t]{2,}"#, with: " ", options: .regularExpression)
-        out = out.replacingOccurrences(of: #"\s+([,.!?;:])(?!\w)"#, with: "$1", options: .regularExpression)
+        out = Rewrite.sub(#"[ \t]{2,}"#, " ", out)
+        out = Rewrite.sub(#"\s+([,.!?;:])(?!\w)"#, "$1", out)
         out = out.trimmingCharacters(in: .whitespaces)
         // Never turn something into nothing.
         return out.contains(where: { $0.isLetter || $0.isNumber }) ? out : line
@@ -32,7 +33,8 @@ public enum SpokenCleanup {
     private static let joining = "and|but|or|so|because|cause|that|if|when|then|to|of|for|with|in|on|at|the|a|an|my|your|our|is|are|was|were|be|been|it's|that's|he's|she's|we're|they're|i'm|just|really|not|can|could|should|would|will"
 
     private static func dropAsides(_ text: String) -> String {
-        var out = text
+        // "the rash is, you know, is better": the same word on both sides of a filler.
+        var out = sub(#"\b(?!(?:had|as|if|do|that|what)\b)([\w']+),?\s+(?:you know|like|i mean),?\s+(?=\1\b)"#, "", text)
         // ", I mean, Wednesday" can be a correction, so only drop "I mean" when a clause follows.
         out = sub(#"\bjust so,? you know\b"#, "just so\u{1}you know", out)
         let restart = #"(?=(?:the|a|an|my|your|our|his|her|their|this|that|these|those|i|we|he|she|they|it|before|after|at|in|on|like|because)\b)"#
@@ -131,7 +133,7 @@ public enum SpokenCleanup {
             out = sub(#"\b(?:"# + kind + #")[,.]?\s+"# + cue + #"[,.]?\s+"# + lead + #"("# + kind + #")\b"#, "$1", out)
         }
         // "ten, sorry, eleven"; "two boxes, sorry, three boxes"; "10 AM, no wait, 11 AM".
-        out = sub(#"(?<![\w.,$:])(?:"# + number + #")((?:\s+[a-z]+)?)[,.]?\s+"# + cue + #"[,.]?\s+"# + lead + #"("# + number + #")\1(?![\w:])"#, "$2$1", out)
+        out = sub(#"(?<![\w.,$:])(?<!\bpoint )(?:"# + number + #")((?:\s+[a-z]+)?)[,.]?\s+"# + cue + #"[,.]?\s+"# + lead + #"("# + number + #")\1(?![\w:]| point\b)"#, "$2$1", out)
         return out
     }
 

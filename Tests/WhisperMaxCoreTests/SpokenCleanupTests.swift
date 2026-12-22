@@ -18,6 +18,37 @@ final class SpokenCleanupTests: XCTestCase {
         check("It works but like nobody uses it.", "It works but nobody uses it.")
     }
 
+    func testFalseStartsGo() {
+        check("Did you, did you lock the back door?", "Did you lock the back door?")
+        check("Did you? Did you lock the back door?", "Did you lock the back door?")
+        check("I need to, I need to call the bank today.", "I need to call the bank today.")
+        check("Please keep your foot, keep your foot raised tonight.", "Please keep your foot raised tonight.")
+        check("Could we do Wednesday, could we do Wednesday afternoon?", "Could we do Wednesday afternoon?")
+        check("Make it sound less? less defensive please.", "Make it sound less defensive please.")
+        check("Then give me... give me three examples.", "Then give me three examples.")
+        check("The total was three hundred, three hundred and twelve dollars.", "The total was three hundred and twelve dollars.")
+        check("The rash is, you know, is getting better.", "The rash is getting better.")
+        check("I was going to, what if we just wait until Monday?", "What if we just wait until Monday?")
+        check("I was gonna, do you want me to pick her up?", "Do you want me to pick her up?")
+    }
+
+    func testRepeatsOnPurposeStay() {
+        for text in ["If you can, you can join us at six.", "I know, I know, it is late.", "Thank you, thank you so much for the ride.",
+                     "Don't worry about it, it probably works.", "And as you know, as the memo says, we close at five.", "If it breaks, it breaks.",
+                     "He had, you know, had enough.", "No, no, leave it there.", "Did you? Really?", "It is what it is, it is fine.",
+                     "Mark the urgent ones as red on the chart.", "Did you get commit access for Dana?"] {
+            XCTAssertEqual(SpokenCleanup.clean(text).replacingOccurrences(of: ", you know,", with: ""), text.replacingOccurrences(of: ", you know,", with: ""))
+        }
+    }
+
+    func testWordsTheModelMixesUp() {
+        check("How do I undo my last get commit?", "How do I undo my last git commit?")
+        check("Open billing.t's and fix the total.", "Open billing.ts and fix the total.")
+        check("When I open the messages, mark them as red.", "When I open the messages, mark them as read.")
+        check("The endpoint returns Jason but the date is wrong.", "The endpoint returns JSON but the date is wrong.")
+        check("Send the file to Jason before lunch.", "Send the file to Jason before lunch.")
+    }
+
     func testMeantWordsStay() {
         for text in ["I like the new layout and it looks like the old one.", "Do you know what kind of printer we need?",
                      "I need to get hub caps for the Civic.", "Meet me at the coffee shop, dot your i's.", "It feels like ten years.", "You know the kids love it.",

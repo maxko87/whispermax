@@ -33,6 +33,8 @@ public enum TextCleanup {
     /// Removes standalone "um", "uh", "erm" and friends, keeping sentence capitalization intact.
     static func removeFillers(_ text: String) -> String {
         let filler = #"(?:u+m+|u+h+|e+r+m+|h+m+|m+h+m+|u+h+m+)"#
+        // Someone talking about the sounds themselves: "drop um and uh".
+        if Rewrite.matches(#"\b"# + filler + #"\b,?\s+(?:or|and)\s+"# + filler + #"\b"#, text) { return text }
         var out = text
         // Filler at the start of a sentence: "Um, so I think" -> "So I think"
         let sentenceStart = try! NSRegularExpression(pattern: #"(^|[.!?]\s+)"# + filler + #"\b[,.]?\s*([a-z])?"#, options: [.caseInsensitive])
@@ -50,6 +52,7 @@ public enum TextCleanup {
     /// Words people double on purpose ("very very", "no no", "had had"), never collapsed.
     static let deliberateDoubles: Set<String> = [
         "had", "that", "very", "no", "so", "bye", "ha", "haha", "really", "knock", "yeah", "yes", "go", "is",
+        "please", "many", "way", "far", "long", "never", "wait", "okay", "hey", "there", "now", "again", "more",
     ]
 
     static let spokenNumbers: Set<String> = [
@@ -69,6 +72,28 @@ public enum TextCleanup {
         // "oh oh" on its own is a stutter; next to a number it is two zeros.
         return run.contains(where: isNumber) || (run.startIndex > 0 && isNumber(words[run.startIndex - 1]))
             || (run.endIndex < words.count && isNumber(words[run.endIndex]))
+    }
+
+    /// Doubles that are right as they stand: "log in in a private window", "turn it on on Sunday",
+    /// "gave her her keys", "what we do do well", "the point he made made sense".
+    private static func isGrammatical(_ word: String, at i: Int, in words: [String]) -> Bool {
+        func bare(_ j: Int) -> String { words.indices.contains(j) ? words[j].lowercased().trimmingCharacters(in: .punctuationCharacters) : "" }
+        let before = bare(i - 1), after = bare(i + 2)
+        let earlier = (max(0, i - 5)..<i).map(bare)
+        switch word {
+        case "in":
+            return earlier.suffix(2).contains { ["log", "logs", "logged", "logging", "sign", "signs", "signed", "signing", "check", "checks", "checked", "checking",
+                                                 "come", "comes", "came", "coming", "drop", "dropped", "move", "moved", "moving", "settle", "settled", "turn", "turned", "hand", "handed", "call", "called", "phone", "phoned", "stay", "stayed", "clock", "clocked"].contains($0) }
+        case "on":
+            return earlier.contains { ["turn", "turns", "turned", "turning", "switch", "switched", "heat", "light", "lights", "log", "logged", "going", "go", "goes", "went", "put", "leave", "left", "move", "moved", "come", "comes", "came"].contains($0) }
+        case "her":
+            return ["give", "gives", "gave", "giving", "tell", "tells", "told", "show", "showed", "send", "sent", "hand", "handed", "bring", "brought", "get", "got", "offer", "offered", "owe", "owed", "teach", "taught", "read", "buy", "bought", "make", "made", "find", "found"].contains(before)
+        case "do":
+            return earlier.suffix(2).contains("what") || earlier.suffix(3).contains("thing")
+        case "made":
+            return after == "sense" || after == "it" || after == "me" || after == "us"
+        default: return false
+        }
     }
 
     /// Drops stutters that a verbatim model writes down: a word or a run of up to three words said
@@ -95,6 +120,9 @@ public enum TextCleanup {
                 if n > 1, first.contains(where: { ["slash", "dot", "dash"].contains($0.lowercased()) }) { continue }
                 if n == 1, deliberateDoubles.contains(first[0].lowercased()) { continue }
                 if isAllNumbers(words[i..<(i + 2 * n)], in: words) { continue }
+                if n == 1, isGrammatical(first[0].lowercased(), at: i, in: words) { continue }
+                // A name said twice is the name: "Duran Duran", "Walla Walla".
+                if i > 0, n == 1, first[0] != "I", first[0].first?.isUppercase == true, words[i + 1].first?.isUppercase == true { continue }
                 // Keep the second copy: it carries any punctuation that follows. It also takes over
                 // a capital from the first ("The the cat" becomes "The cat").
                 if first[0].first?.isUppercase == true, let c = words[i + n].first, c.isLowercase {

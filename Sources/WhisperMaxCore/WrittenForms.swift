@@ -9,7 +9,7 @@ enum WrittenForms {
     private static let role = "ops|support|info|hello|hi|sales|billing|admin|team|press|jobs|careers|help|contact|hr|legal|security|accounts|accounting|orders|office|events|feedback|marketing|finance|payroll|noreply|no-reply|returns|service|frontdesk|reception|bookings|reservations|rentals|leasing|membership|donations|volunteer|invoices"
 
     static func write(_ text: String) -> String {
-        guard text.range(of: trigger, options: [.regularExpression, .caseInsensitive]) != nil else { return text }
+        guard Rewrite.matches(trigger, text) else { return text }
         var out = text
         // "example dot com", "jane dot doe at": first the domain, then what stands before it.
         out = Rewrite.sub(#"\b([a-z0-9-]+)\s+dot\s+(?=(?:[a-z0-9-]+\s+dot\s+)?(?:"# + tld + #")\b)"#, "$1.", out)
@@ -67,7 +67,7 @@ enum WrittenForms {
         (#"fast ?api"#, "FastAPI"), (#"web socket"#, "WebSocket"), (#"web sockets"#, "WebSockets"), (#"type script(?! (?:pages?|on|in|by|lines)\b)"#, "TypeScript"),
         (#"java script"#, "JavaScript"), (#"docker ?file"#, "Dockerfile"), (#"docker compose"#, "Docker Compose"), (#"(?:git|get) hub(?! ?caps?\b)"#, "GitHub"), (#"git lab"#, "GitLab"),
         (#"post ?gres"#, "Postgres"), (#"post ?gre ?sql|post ?gres ?q ?l"#, "PostgreSQL"), (#"my sequel|(?<=\b(?:to|from|in|use|using|on|and) )my SQL(?= (?:to|database|server|table|and|over)\b)"#, "MySQL"), (#"reddis"#, "Redis"), (#"es lint"#, "ESLint"), (#"versel|ver cell"#, "Vercel"), (#"cooper ?net(?:ties|es|ies)"#, "Kubernetes"), (#"data ?dog"#, "Datadog"),
-        (#"graph ?q ?l"#, "GraphQL"), (#"next ?js|next dot js"#, "Next.js"), (#"node ?js|node dot js"#, "Node.js"), (#"open ai"#, "OpenAI"),
+        (#"graph ?q ?l"#, "GraphQL"), (#"jason(?= (?:file|object|payload|response|schema|body|blob|parser|string|field|format|array|output)s?\b)|(?<=\b(?:returns|valid|parse|parses|nested|raw) )jason(?!')"#, "JSON"), (#"next ?js|next dot js"#, "Next.js"), (#"node ?js|node dot js"#, "Node.js"), (#"open ai"#, "OpenAI"),
         (#"chat ?g ?p ?t"#, "ChatGPT"), (#"kuber ?net(?:es|ies)"#, "Kubernetes"), (#"mongo ?d ?b"#, "MongoDB"), (#"dynamo ?d ?b"#, "DynamoDB"),
         (#"red is (?=cache|cluster|instance|server)"#, "Redis "), (#"tail ?wind css"#, "Tailwind CSS"), (#"supa ?base"#, "Supabase"), (#"fire ?base"#, "Firebase"),
         (#"pie torch|py torch"#, "PyTorch"), (#"num pie|num py"#, "NumPy"), (#"py test"#, "pytest"), (#"pi ?dantic|pie dantic"#, "Pydantic"),
@@ -90,6 +90,10 @@ enum Rewrite {
         let new = try! NSRegularExpression(pattern: pattern, options: .caseInsensitive)
         compiled[pattern] = new
         return new
+    }
+
+    static func matches(_ pattern: String, _ text: String) -> Bool {
+        regex(pattern).firstMatch(in: text, range: NSRange(location: 0, length: (text as NSString).length)) != nil
     }
 
     static func sub(_ pattern: String, _ template: String, _ text: String) -> String {
