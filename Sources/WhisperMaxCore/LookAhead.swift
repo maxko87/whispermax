@@ -22,9 +22,10 @@ public struct LookAhead: Equatable, Sendable {
 
     public init() {}
 
-    /// Whether a recording ends in a gap long enough not to be inside a word.
-    public static func isPause(_ recent: [Float]) -> Bool {
-        Double(AudioAnalysis.quietTail(recent)) >= pauseSeconds * Double(AudioAnalysis.sampleRate)
+    /// Whether a recording ends in at least `seconds` of quiet. Words have gaps of their own: 0.12 s still
+    /// falls inside "October", "fifty-two" and "actually".
+    public static func endsQuiet(_ recent: [Float], for seconds: Double) -> Bool {
+        Double(AudioAnalysis.quietTail(recent)) >= seconds * Double(AudioAnalysis.sampleRate)
     }
 
     /// Whether the newest pass still holds everything said since `committed`.

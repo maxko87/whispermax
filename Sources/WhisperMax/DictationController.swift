@@ -351,16 +351,15 @@ final class DictationController {
         let total = recorder.sampleCount
         let recent = recorder.samples(from: max(0, total - LookAhead.contextSamples), to: total)
         let enoughQuiet = settings.inputDeviceUID.isEmpty ? 0.18 : 0.3
-        let tail = Double(AudioAnalysis.quietTail(recent)) >= enoughQuiet * Double(AudioAnalysis.sampleRate) ? 0 : 0.15
+        let tail = LookAhead.endsQuiet(recent, for: enoughQuiet) ? 0 : 0.15
         // Don't sit out those 0.15 s: transcribe what is there. If they add nothing, that is the text.
         let quick = transcriber.engine == .parakeet
         if quick, !session.ahead.isCurrent(committed: session.committed, recent: recent, total: total) {
             startPass(session, recent: recent, upTo: total)
         }
         let playsStopSound = startSoundPlayed
-        // They can end sooner: a gap this long is not inside a word. Bluetooth audio comes late, so not there.
-        let canEndEarly = settings.inputDeviceUID.isEmpty
-        recorder.stop(tail: tail, isDone: { canEndEarly && LookAhead.isPause($0) }) { [weak self] samples in
+        // They end as soon as it has been that quiet, rather than always running out.
+        recorder.stop(tail: tail, isDone: { LookAhead.endsQuiet($0, for: enoughQuiet) }) { [weak self] samples in
             guard let self else { return }
             // Not before the recording has ended, or the microphone would pick it up. Text that takes
             // longer than this is not worth waiting for in silence.
