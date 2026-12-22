@@ -170,6 +170,14 @@ struct SettingsView: View {
                      : "Helps with names and jargon. Leave empty if you don't need it.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Clean up what I say", isOn: $settings.cleanUpSpeech)
+                    .disabled(settings.language != "en")
+                Text(settings.language == "en"
+                     ? "Leaves out fillers such as \u{201C}like\u{201D} and \u{201C}you know\u{201D}, and turns \u{201C}Tuesday, no wait, Wednesday\u{201D} into \u{201C}Wednesday\u{201D}. Writes out emails, web addresses and file names. Adds no wait."
+                     : "English only.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Toggle("Add a space after each dictation", isOn: $settings.addTrailingSpace)
             Toggle("Play sounds when recording starts and stops", isOn: $settings.playSounds)
             if !Distribution.isAppStore {

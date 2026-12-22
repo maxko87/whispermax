@@ -8,7 +8,7 @@ import WhisperMaxParakeet
 /// as live dictation, and prints timings. Used to benchmark models.
 ///
 ///   WhisperMax --transcribe a.wav b.m4a [--model <id>] [--encoder ane|gpu] [--vocab "Acme, Kubernetes"]
-///              [--runs 3] [--gap 30] [--live eager|long [--keep-warm]]
+///              [--runs 3] [--gap 30] [--clean-up] [--live eager|long [--keep-warm]]
 ///
 /// --model takes a Whisper id or parakeet-tdt-0.6b-v2 / parakeet-tdt-0.6b-v3. --runs repeats each
 /// file and reports the median. --gap waits that many seconds before each file, to see how much
@@ -31,6 +31,12 @@ enum CLI {
 
     /// Set for Parakeet: the keep-warm pass dictation runs while recording (--live with --keep-warm).
     nonisolated(unsafe) private static var warmUp: (() async -> Void)?
+
+    /// --clean-up: as if "Clean up what I say" is on.
+    private static func tidy(_ raw: String) -> String {
+        let text = TextCleanup.clean(raw)
+        return CommandLine.arguments.contains("--clean-up") ? SpokenCleanup.clean(text) : text
+    }
 
     private static func value(_ flag: String) -> String? {
         let args = CommandLine.arguments
@@ -136,7 +142,7 @@ enum CLI {
             let spread = runs > 1 ? String(format: " (%.3f-%.3f)", times.first!, times.last!) : ""
             print(String(format: "%@\t%.1fs audio\t%.3fs to transcribe%@\tspeech=%.1fs", (file as NSString).lastPathComponent, summary.duration, times[times.count / 2], spread, summary.speechSeconds))
             if let detail { print(detail) }
-            print("  → \(TextCleanup.clean(raw))")
+            print("  → \(tidy(raw))")
         }
     }
 
@@ -186,7 +192,7 @@ enum CLI {
             let total = Date().timeIntervalSince(released)
             print(String(format: "%@\t%.1fs audio\t%.2fs to transcribe after release\t%d pieces during speech, waited %.2fs for them, last piece %.1fs",
                          (file as NSString).lastPathComponent, Double(samples.count) / Double(rate), total, pieces, waited, Double(rest.count) / Double(rate)))
-            print("  → \(TextCleanup.clean(TextCleanup.join(parts)))")
+            print("  → \(tidy(TextCleanup.join(parts)))")
         }
     }
 
@@ -229,7 +235,7 @@ enum CLI {
             let raw = try await session.finish()
             let elapsed = Date().timeIntervalSince(start)
             print(String(format: "%@\t%.1fs audio\tsetup %.2fs\tfinal text %.2fs after audio ended", (file as NSString).lastPathComponent, Double(samples.count) / 16000, setup, elapsed))
-            print("  → \(TextCleanup.clean(raw))")
+            print("  → \(tidy(raw))")
         }
     }
 

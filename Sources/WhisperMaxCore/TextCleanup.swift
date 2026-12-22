@@ -20,7 +20,7 @@ public enum TextCleanup {
         text = text.split(separator: "\n", omittingEmptySubsequences: false).map { collapseRepeats(String($0)) }.joined(separator: "\n")
         // Collapse whitespace on each line and tidy space before punctuation.
         text = text.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression)
-        text = text.replacingOccurrences(of: #" +([,.!?;:])"#, with: "$1", options: .regularExpression)
+        text = text.replacingOccurrences(of: #" +([,.!?;:])(?!\w)"#, with: "$1", options: .regularExpression)
         text = text.replacingOccurrences(of: #"^[\s,.;:-]+"#, with: "", options: .regularExpression)
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // Leading "..." that Whisper adds when a clip starts mid-word.
@@ -72,6 +72,8 @@ public enum TextCleanup {
                 second[n - 1] = trailingTrimmed(second[n - 1])
                 guard first.allSatisfy(isBare), second.allSatisfy(isBare),
                       first.map({ $0.lowercased() }) == second.map({ $0.lowercased() }) else { continue }
+                // A path said aloud: "slash nginx slash nginx dot conf".
+                if n > 1, first.contains(where: { ["slash", "dot", "dash"].contains($0.lowercased()) }) { continue }
                 if n == 1, deliberateDoubles.contains(first[0].lowercased()) { continue }
                 // Keep the second copy: it carries any punctuation that follows. It also takes over
                 // a capital from the first ("The the cat" becomes "The cat").

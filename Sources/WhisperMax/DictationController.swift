@@ -211,6 +211,7 @@ final class DictationController {
         }
 
         isRecording = true
+        if settings.cleansUpSpeech { DispatchQueue.global(qos: .utility).async { SpokenCleanup.prepare() } }
         // The microphone would pick up the last recording's stop sound.
         stopSound?.cancel()
         stopSound = nil
@@ -393,7 +394,7 @@ final class DictationController {
             guard #available(macOS 26.0, *), let live = session.live as? AppleSpeechSession else {
                 return .nothing("Apple Speech isn't available")
             }
-            return .text(TextCleanup.clean((try? await live.finish()) ?? ""))
+            return .text(tidy((try? await live.finish()) ?? ""))
         }
         let remainder = session.committed < samples.count ? Array(samples[session.committed...]) : []
         let rest = AudioAnalysis.hasSpeech(AudioAnalysis.summarize(remainder)) ? remainder : nil
@@ -410,13 +411,18 @@ final class DictationController {
                 throw error
             }
         }
-        let text = TextCleanup.clean(TextCleanup.join(result.texts))
+        let text = tidy(TextCleanup.join(result.texts))
         if !result.complete {
             guard !text.isEmpty else { return .nothing("Transcription failed") }
             // The rest is still typed; say that something is missing from it.
             if !isRecording { overlay.show(.message("Part of that could not be transcribed")) }
         }
         return .text(text)
+    }
+
+    private func tidy(_ raw: String) -> String {
+        let text = TextCleanup.clean(raw)
+        return settings.cleansUpSpeech ? SpokenCleanup.clean(text) : text
     }
 
     private func dropLiveSession(_ session: Session) {

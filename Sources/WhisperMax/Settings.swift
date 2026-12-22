@@ -207,6 +207,8 @@ final class AppSettings: ObservableObject {
     @Published var language: String { didSet { d.set(language, forKey: "language") } }
     @Published var vocabulary: String { didSet { d.set(vocabulary, forKey: "vocabulary") } }
     @Published var addTrailingSpace: Bool { didSet { d.set(addTrailingSpace, forKey: "addTrailingSpace") } }
+    /// Drop fillers and settle simple self-corrections (English, see `SpokenCleanup`).
+    @Published var cleanUpSpeech: Bool { didSet { d.set(cleanUpSpeech, forKey: "cleanUpSpeech") } }
     @Published var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
     /// "" = automatic (default mic, but the built-in mic when the default is Bluetooth).
     @Published var inputDeviceUID: String { didSet { d.set(inputDeviceUID, forKey: "inputDeviceUID") } }
@@ -227,6 +229,7 @@ final class AppSettings: ObservableObject {
             "language": "en",
             "vocabulary": "",
             "addTrailingSpace": true,
+            "cleanUpSpeech": false,
             "playSounds": true,
             "inputDeviceUID": "",
             "pasteLastShortcut": true,
@@ -238,12 +241,16 @@ final class AppSettings: ObservableObject {
         language = d.string(forKey: "language") ?? "en"
         vocabulary = d.string(forKey: "vocabulary") ?? ""
         addTrailingSpace = d.bool(forKey: "addTrailingSpace")
+        cleanUpSpeech = d.bool(forKey: "cleanUpSpeech")
         playSounds = d.bool(forKey: "playSounds")
         inputDeviceUID = d.string(forKey: "inputDeviceUID") ?? ""
         pasteLastShortcut = d.bool(forKey: "pasteLastShortcut")
         shareUsageStats = d.bool(forKey: "shareUsageStats")
         launchAtLogin = d.bool(forKey: "launchAtLogin")
     }
+
+    /// The clean-up rules are English, so other languages are left alone.
+    var cleansUpSpeech: Bool { cleanUpSpeech && language == "en" }
 
     var languageCode: String? { language.isEmpty ? nil : language }
 }
