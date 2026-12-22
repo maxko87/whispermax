@@ -12,6 +12,7 @@
 - Hold fn: push to talk. Let go and the text is pasted at the cursor.
 - Double-tap fn (or fn + Space): hands-free until the next fn press.
 - Esc cancels, and you can undo that for 10 seconds (Esc again hides the offer). ⌃⌘V pastes the last dictation again.
+- Fillers, false starts and corrections are cleaned up: "Tuesday, no wait, Wednesday" becomes "Wednesday". "Clean up what I say" in Settings switches it off (English only).
 
 Transcription runs on the Mac, and models are downloaded after install, never bundled. The
 recommended model for English is NVIDIA's Parakeet TDT 0.6B v2 from
