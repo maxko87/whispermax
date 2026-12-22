@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turns the rows written by tools/speed.py into one number per app and recording length.
 
-    python3 tools/speed_report.py [--runs results/speed-v1/runs.jsonl] [--json out.json]
+    python3 tools/speed_report.py [--runs results/speed-v2/runs.jsonl] [--json out.json]
 
 For every app and recording it takes the middle (median) time over the rounds, which is the
 number that is published, and the fastest one, which shows how much of the middle time was the
@@ -94,7 +94,7 @@ def table(summary, config, field="median"):
 def main():
     parser = argparse.ArgumentParser(description="Summarize a speed run.")
     parser.add_argument("--config", default=os.path.join(BENCH, "speed.json"))
-    parser.add_argument("--runs", default=os.path.join(BENCH, "results", "speed-v1", "runs.jsonl"))
+    parser.add_argument("--runs", default=os.path.join(BENCH, "results", "speed-v2", "runs.jsonl"))
     parser.add_argument("--json", help="also write the summary to this file")
     parser.add_argument("--fastest", action="store_true", help="print the fastest times instead of the middle ones")
     args = parser.parse_args()

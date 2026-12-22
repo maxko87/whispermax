@@ -39,7 +39,7 @@ only the Python standard library is used. Run every command below from inside th
 | `tests/` | Checks for the cleaning, counting and timing code. |
 | `RESULTS.md` | The published comparison of six free dictation apps: speed, size and accuracy, with the method. |
 | `speed.json` | The timed run: which recordings are timed and the command that runs each app. |
-| `tools/speed.py` | Runs the timed rounds, apps taking turns, and saves every time to `results/speed-v1/runs.jsonl`. |
+| `tools/speed.py` | Runs the timed rounds, apps taking turns, and saves every time to `results/speed-v2/runs.jsonl`. |
 | `tools/speed_report.py` | The fastest and middle time per app and dictation length, as a table. |
 | `tools/compare.py` | Word error rates of all finished engines on the same clips, with a paired test against one of them. |
 | `apps.json` | Versions, download sizes, sizes on disk and licenses of the six apps. |

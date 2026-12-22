@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Times how long each app takes to turn a finished recording into text.
 
-    python3 tools/speed.py [--rounds 5] [--engines a,b] [--out results/speed-v1]
+    python3 tools/speed.py [--rounds 5] [--engines a,b] [--out results/speed-v2]
 
 This is the wait you feel after you stop talking: the recording is complete, the speech model
 is already loaded, and the clock runs until the text is back. It is not the whole trip from
@@ -104,7 +104,7 @@ def main():
     parser = argparse.ArgumentParser(description="Time each app on the recordings in speed.json.")
     parser.add_argument("--config", default=os.path.join(BENCH, "speed.json"))
     parser.add_argument("--manifest", default=os.path.join(BENCH, "clips", "manifest.jsonl"))
-    parser.add_argument("--out", default=os.path.join(BENCH, "results", "speed-v1"))
+    parser.add_argument("--out", default=os.path.join(BENCH, "results", "speed-v2"))
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--first-round", type=int, default=1, help="number of the first round, to add rounds to a run")
     parser.add_argument("--engines", help="comma-separated names from speed.json (default: all)")

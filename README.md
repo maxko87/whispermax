@@ -43,13 +43,13 @@ Which Mac dictation app is the best? [MicDrop Bench](https://whispermax.app/micd
 <tr><th align="right">Score</th><th align="right">10&nbsp;s</th><th align="right">20&nbsp;s</th><th align="right">1&nbsp;min</th><th align="right">Average</th><th align="right">Words&nbsp;wrong</th></tr>
 </thead>
 <tbody>
-<tr><td><b>WhisperMax</b>&nbsp;1.0.8<br><sub>Parakeet v2</sub></td><td align="right"><b>82</b></td><td align="right"><b>103&nbsp;ms</b></td><td align="right"><b>139&nbsp;ms</b></td><td align="right"><b>367&nbsp;ms</b></td><td align="right"><b>209&nbsp;ms</b></td><td align="right">6.1%</td></tr>
-<tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">77</td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">6.7%</td></tr>
-<tr><td>OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub></td><td align="right">70</td><td align="right">125&nbsp;ms</td><td align="right">226&nbsp;ms</td><td align="right">619&nbsp;ms</td><td align="right">272&nbsp;ms</td><td align="right"><b>6.0%</b></td></tr>
-<tr><td>FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub></td><td align="right">69</td><td align="right">114&nbsp;ms</td><td align="right">206&nbsp;ms</td><td align="right">570&nbsp;ms</td><td align="right">250&nbsp;ms</td><td align="right">7.0%</td></tr>
+<tr><td><b>WhisperMax</b>&nbsp;1.1.0<br><sub>Parakeet v2</sub></td><td align="right"><b>82</b></td><td align="right"><b>106&nbsp;ms</b></td><td align="right"><b>140&nbsp;ms</b></td><td align="right"><b>358&nbsp;ms</b></td><td align="right"><b>182&nbsp;ms</b></td><td align="right">6.1%</td></tr>
+<tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">71</td><td align="right">124&nbsp;ms</td><td align="right">206&nbsp;ms</td><td align="right">378&nbsp;ms</td><td align="right">213&nbsp;ms</td><td align="right">6.7%</td></tr>
+<tr><td>OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub></td><td align="right">66</td><td align="right">124&nbsp;ms</td><td align="right">226&nbsp;ms</td><td align="right">611&nbsp;ms</td><td align="right">271&nbsp;ms</td><td align="right"><b>6.0%</b></td></tr>
+<tr><td>FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub></td><td align="right">65</td><td align="right">112&nbsp;ms</td><td align="right">202&nbsp;ms</td><td align="right">556&nbsp;ms</td><td align="right">243&nbsp;ms</td><td align="right">7.0%</td></tr>
 <tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">63*</td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">6.6%*</td></tr>
-<tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">59</td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">6.7%</td></tr>
-<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">54*</td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">2.7&nbsp;to&nbsp;8.7%*</td></tr>
+<tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">57</td><td align="right">161&nbsp;ms</td><td align="right">271&nbsp;ms</td><td align="right">724&nbsp;ms</td><td align="right">322&nbsp;ms</td><td align="right">6.7%</td></tr>
+<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">52*</td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">2.7&nbsp;to&nbsp;8.7%*</td></tr>
 </tbody>
 </table>
 

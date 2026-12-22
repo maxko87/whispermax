@@ -6,7 +6,7 @@ Markdown write-up for GitHub and the chart pictures it shows.
 
 It measures nothing. It reads
 
-    speed.json, results/speed-v1/runs.jsonl    the timed run (tools/speed.py)
+    speed.json, results/speed-v2/runs.jsonl    the timed run (tools/speed.py)
     results/summary/accuracy-en*.json          word error rates (tools/compare.py --json)
     apps.json                                  versions, sizes and licenses of the six apps
 
@@ -75,7 +75,7 @@ def gather():
     """Everything the outputs need, in one dictionary."""
     config = read_json("speed.json")
     facts = read_json("apps.json")
-    speed = summarize(read_rows(os.path.join(BENCH, "results", "speed-v1", "runs.jsonl")), config)
+    speed = summarize(read_rows(os.path.join(BENCH, "results", "speed-v2", "runs.jsonl")), config)
     accuracy = read_json("results", "summary", "accuracy-en.json")
     accuracy_heard = read_json("results", "summary", "accuracy-en-openwhispr-clips.json")
     apps = []
@@ -242,6 +242,8 @@ def takeaways(data):
     groups = list(data["config"]["groups"])
     ranks = {group: sorted(apps, key=lambda app: at(app, group)).index(ours) + 1 for group in groups}
     won = [group for group in groups if ranks[group] == 1]
+    won_text = ("every length we timed" if len(won) == len(groups)
+                else f"{WORDS[len(won)]} of the {WORDS[len(groups)]} lengths we timed")
     count = WORDS.get(len(apps), len(apps))
     price = next(app["price"] for app in data["published"]["paid"] if app.get("history"))
     total = scores(data)
@@ -255,7 +257,7 @@ def takeaways(data):
          f"Half speed, half accuracy. {order[1]} is next with {total[order[1]][2]:.0f}. The paid apps: {paid_scores}."),
         ("Speed", f"{flow / at(ours, RACE):.0f}x", f"faster than the {price} app",
          f"WhisperMax has your text ready in {wait(at(ours, RACE))}, Wispr Flow in {wait(flow)} in our own daily use. WhisperMax is the "
-         f"fastest free app at {WORDS[len(won)]} of the {WORDS[len(groups)]} lengths we timed."),
+         f"fastest free app at {won_text}."),
         ("Accuracy", f"{wrong(ours):.1f}%", "of words wrong with WhisperMax",
          f"The {count} free apps here are close, at {min(wrong(app) for app in apps):.1f}% to {max(wrong(app) for app in apps):.1f}%."),
     ]
@@ -556,7 +558,7 @@ def method_points(data):
     return [
         ("Machine", f"{facts['machine']}, {facts['system']}, on mains power, {long_date(facts['measured_on'])}. "
                     "One Mac only; a newer chip is faster for every app."),
-        ("Apps", "The version of each app that Homebrew installed on that day, which comes from the project's own download, "
+        ("Apps", "The version of each app that Homebrew installed on December 21, 2026, which comes from the project's own download, "
                  "and WhisperMax's newest release. Each app runs the speech model it picks or recommends on first run, "
                  "with its default settings. Versions and models are in the tables."),
         ("Recordings", "Fifteen public recordings of English speech: three each of about 5, 10, 20 and 30 seconds and one "
@@ -595,9 +597,9 @@ def limits():
         "Start-up time, memory use and battery use are not measured.",
         "The recordings are transcribed one right after another, so every app's speech engine stays warm. In real use "
         "the chip idles between dictations and the first moments of the next one are slower, for every app.",
-        "WhisperMax transcribes a long dictation in pieces while you are still talking, so its real wait after a long "
-        "dictation is shorter than shown here. Other apps may do similar things. This benchmark gives every app the whole "
-        "recording at once.",
+        "WhisperMax also transcribes at each pause while you are still talking, so after a long dictation there is less "
+        "left to do when you stop. Other apps may do similar things. This benchmark gives every app the whole recording "
+        "at once.",
         "Hex cuts recordings longer than 30 seconds into pieces, and in the accuracy run it lost parts of three long ones.",
         "OpenWhispr returned no text for the ten quietest accuracy recordings (it treats very quiet audio as silence), "
         "which is where its higher error rate comes from. A real microphone is louder than those recordings.",
@@ -1293,7 +1295,8 @@ for comparison with the middle one shown above:
 
 ## Raw numbers
 
-- [`results/speed-v1/runs.jsonl`](results/speed-v1/runs.jsonl): every recording in every round, with the load at the time. It also holds runs that are not in the tables.
+- [`results/speed-v2/runs.jsonl`](results/speed-v2/runs.jsonl): every recording in every round, with the load at the time.
+- [`results/speed-v1/runs.jsonl`](results/speed-v1/runs.jsonl): the run before it, from December 21, 2026, with WhisperMax 1.0.8. It also holds runs that are not in the tables.
 - [`results/summary/speed.json`](results/summary/speed.json): the fastest and middle time per app and recording.
 - [`results/v1/`](results/v1): the text every engine wrote for every accuracy recording.
 - [`clips/manifest.jsonl`](clips/manifest.jsonl) and [`clips/SOURCES.md`](clips/SOURCES.md): the recordings, their correct text, where they come from and their licenses.
