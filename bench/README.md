@@ -4,7 +4,7 @@ This folder measures how well a speech engine turns recordings into text, so tha
 engines and dictation apps can be compared on the same recordings.
 
 The results of comparing six free dictation apps for Mac are in [RESULTS.md](RESULTS.md) and at
-<https://whispermax.app/benchmark>.
+<https://whispermax.app/micdrop>.
 
 It answers two questions per engine:
 
@@ -43,7 +43,7 @@ only the Python standard library is used. Run every command below from inside th
 | `tools/speed_report.py` | The fastest and middle time per app and dictation length, as a table. |
 | `tools/compare.py` | Word error rates of all finished engines on the same clips, with a paired test against one of them. |
 | `apps.json` | Versions, download sizes, sizes on disk and licenses of the six apps. |
-| `tools/publish.py` | Writes `RESULTS.md`, the charts in `charts/` and the page at whispermax.app/benchmark from the measured numbers. |
+| `tools/publish.py` | Writes `RESULTS.md`, the charts in `charts/` and the page at whispermax.app/micdrop from the measured numbers. |
 
 ## Check that it works
 

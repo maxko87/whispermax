@@ -28,44 +28,37 @@ MIT licensed, see [LICENSE](LICENSE).
 ## How it compares
 
 <!-- benchmark:start (written by bench/tools/publish.py, do not edit by hand) -->
-Measured against five other free, open-source dictation apps for Mac, on the same recordings and the
-same Mac. Two paid apps are below them, timed in other ways.
+You stop talking. How long until your words show up? [MicDrop Bench](https://whispermax.app/micdrop) times it.
+
+**The wait after a 10-second dictation**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="bench/charts/micdrop-dark.svg">
+  <img alt="Bar chart: how long eight dictation apps make you wait after a 10-second dictation, with a blink for scale" src="bench/charts/micdrop-light.svg" width="760">
+</picture>
 
 <table>
 <thead>
-<tr><th rowspan="2" align="left">App</th><th colspan="4">Latency after dictation</th><th colspan="2">Accuracy (words wrong)</th><th colspan="1">Size</th></tr>
-<tr><th align="right">10&nbsp;s</th><th align="right">20&nbsp;s</th><th align="right">1&nbsp;min</th><th align="right">Average</th><th align="right">All&nbsp;recordings</th><th align="right">Dictated&nbsp;messages</th><th align="right">Download</th></tr>
+<tr><th rowspan="2" align="left">App</th><th colspan="4">Latency after a dictation of</th><th colspan="1">Accuracy</th><th colspan="1">Size</th></tr>
+<tr><th align="right">10&nbsp;s</th><th align="right">20&nbsp;s</th><th align="right">1&nbsp;min</th><th align="right">Average</th><th align="right">Words&nbsp;wrong</th><th align="right">Download</th></tr>
 </thead>
 <tbody>
-<tr><td><b>WhisperMax</b>&nbsp;1.0.8<br><sub>Parakeet v2</sub></td><td align="right"><b>103&nbsp;ms</b></td><td align="right"><b>139&nbsp;ms</b></td><td align="right"><b>367&nbsp;ms</b></td><td align="right"><b>209&nbsp;ms</b></td><td align="right">7.5%</td><td align="right">6.1%</td><td align="right"><b>3.5&nbsp;MB</b></td></tr>
-<tr><td>FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub></td><td align="right">114&nbsp;ms</td><td align="right">206&nbsp;ms</td><td align="right">570&nbsp;ms</td><td align="right">250&nbsp;ms</td><td align="right">7.9%</td><td align="right">7.0%</td><td align="right">83&nbsp;MB</td></tr>
-<tr><td>OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub></td><td align="right">125&nbsp;ms</td><td align="right">226&nbsp;ms</td><td align="right">619&nbsp;ms</td><td align="right">272&nbsp;ms</td><td align="right">12.8%*</td><td align="right">6.0%</td><td align="right">374&nbsp;MB</td></tr>
-<tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">7.4%</td><td align="right">6.7%</td><td align="right">181&nbsp;MB</td></tr>
-<tr><td>Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub></td><td align="right">142&nbsp;ms</td><td align="right">253&nbsp;ms</td><td align="right">662&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right"><b>6.8%</b></td><td align="right"><b>5.0%</b></td><td align="right">15&nbsp;MB</td></tr>
-<tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">8.0%</td><td align="right">6.7%</td><td align="right">50&nbsp;MB</td></tr>
-<tr><td colspan="8"><i>Paid apps, not run on our recordings</i></td></tr>
-<tr><td>Wispr&nbsp;Flow&nbsp;(paid)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms†</td><td align="right">727&nbsp;ms†</td><td align="right">871&nbsp;ms†</td><td align="right">655&nbsp;ms†</td><td align="right">–</td><td align="right">–</td><td align="right">335&nbsp;MB</td></tr>
-<tr><td>Superwhisper&nbsp;(paid)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">0.41&nbsp;s‡</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">38&nbsp;MB</td></tr>
+<tr><td><b>WhisperMax</b>&nbsp;1.0.8<br><sub>Parakeet v2</sub></td><td align="right"><b>103&nbsp;ms</b></td><td align="right"><b>139&nbsp;ms</b></td><td align="right"><b>367&nbsp;ms</b></td><td align="right"><b>209&nbsp;ms</b></td><td align="right">6.1%</td><td align="right"><b>3.5&nbsp;MB</b></td></tr>
+<tr><td>FluidVoice&nbsp;1.6.15<br><sub>Parakeet v3</sub></td><td align="right">114&nbsp;ms</td><td align="right">206&nbsp;ms</td><td align="right">570&nbsp;ms</td><td align="right">250&nbsp;ms</td><td align="right">7.0%</td><td align="right">83&nbsp;MB</td></tr>
+<tr><td>OpenWhispr&nbsp;1.12.7<br><sub>Ribbon 1</sub></td><td align="right">125&nbsp;ms</td><td align="right">226&nbsp;ms</td><td align="right">619&nbsp;ms</td><td align="right">272&nbsp;ms</td><td align="right">6.0%</td><td align="right">374&nbsp;MB</td></tr>
+<tr><td>MacParakeet&nbsp;0.8.10<br><sub>Parakeet v3</sub></td><td align="right">126&nbsp;ms</td><td align="right">205&nbsp;ms</td><td align="right">385&nbsp;ms</td><td align="right">214&nbsp;ms</td><td align="right">6.7%</td><td align="right">181&nbsp;MB</td></tr>
+<tr><td>Handy&nbsp;0.10.3<br><sub>Parakeet Unified</sub></td><td align="right">142&nbsp;ms</td><td align="right">253&nbsp;ms</td><td align="right">662&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right"><b>5.0%</b></td><td align="right">15&nbsp;MB</td></tr>
+<tr><td>Hex&nbsp;3.9.1<br><sub>Parakeet Unified + clean-up</sub></td><td align="right">168&nbsp;ms</td><td align="right">292&nbsp;ms</td><td align="right">766&nbsp;ms</td><td align="right">340&nbsp;ms</td><td align="right">6.7%</td><td align="right">50&nbsp;MB</td></tr>
+<tr><td colspan="7"><i>Paid, and timed differently*</i></td></tr>
+<tr><td>Wispr&nbsp;Flow&nbsp;($15/mo)<br><sub>1.6.1898, cloud</sub></td><td align="right">547&nbsp;ms*</td><td align="right">727&nbsp;ms*</td><td align="right">871&nbsp;ms*</td><td align="right">655&nbsp;ms*</td><td align="right">–</td><td align="right">335&nbsp;MB</td></tr>
+<tr><td>Superwhisper&nbsp;($8.49/mo)<br><sub>3.9.1, S1 Voice, cloud</sub></td><td align="right">410&nbsp;ms*</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">–</td><td align="right">38&nbsp;MB</td></tr>
 </tbody>
 </table>
 
-*Latency after dictation: how long you wait for your text after you stop talking, for dictations of 10 seconds, 20 seconds and 1 minute, and on average over all fifteen test recordings (5 seconds to 1 minute long). Accuracy: the share of words each app got wrong on 110 English recordings, and on the 30 dictated messages among them. Size: the installer you download. Lower is better in every column; the best of the six apps we measured is in bold. Each app with its default speech model, on a MacBook Pro, Apple M1 Max, 32 GB, December 21, 2026.*
+Lower is better everywhere; the best of the six apps we ran is in bold. Words wrong is on 30 dictated messages. \* Not run on our recordings. Wispr Flow: 166 of our own everyday dictations on the same Mac. Superwhisper: the figure it publishes for its cloud model; it also has a faster one that runs on the Mac.
 
-\* OpenWhispr returned no text for ten very quiet recordings, which count as all words wrong. On the 100 it did transcribe it gets 7.7% wrong, the same as WhisperMax (7.7%).
-
-† From our own everyday use of Wispr Flow on the same Mac: the median wait it recorded itself for 166 dictations of about these lengths in the 30 days to December 20, 2026. It includes the trip to its servers and its clean-up of the text.
-
-‡ Published by Superwhisper for its cloud service, from other recordings. It can also run a speech model on the Mac, with 0.07 s published for a newer Mac than ours.
-
-The paid apps are a rough guide next to the rows above, and accuracy on other recordings cannot be put in the same column. Prices: Wispr Flow $15 a month and Superwhisper $8.49 a month; both also have a limited free plan. [More on the paid apps](bench/RESULTS.md#paid-apps).
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="bench/charts/wait-20s-dark.svg">
-  <img alt="Bar chart: latency after a 20-second dictation (time until the text is ready), for six free Mac dictation apps" src="bench/charts/wait-20s-light.svg" width="760">
-</picture>
-
-Every number, the method, the raw results and where other apps do better are in
-[bench/RESULTS.md](bench/RESULTS.md) and at [whispermax.app/benchmark](https://whispermax.app/benchmark).
+The findings, the method, the raw results and where other apps do better are at
+[whispermax.app/micdrop](https://whispermax.app/micdrop) and in [bench/RESULTS.md](bench/RESULTS.md).
 <!-- benchmark:end -->
 
 ## Building from source

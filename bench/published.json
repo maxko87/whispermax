@@ -3,12 +3,12 @@
   "checked_on": "2026-12-21",
   "paid": [
     {
-      "name": "Wispr Flow", "version": "1.6.1898", "where": "cloud", "price": "$15 a month",
+      "name": "Wispr Flow", "version": "1.6.1898", "where": "cloud", "price": "$15/mo", "price_long": "$15 a month",
       "url": "https://wisprflow.ai", "download_mb": 334.8, "history": true
     },
     {
-      "name": "Superwhisper", "version": "3.9.1", "where": "S1 Voice, cloud", "price": "$8.49 a month",
-      "url": "https://superwhisper.com", "download_mb": 37.7, "ten_seconds": "0.41 s"
+      "name": "Superwhisper", "version": "3.9.1", "where": "S1 Voice, cloud", "price": "$8.49/mo", "price_long": "$8.49 a month",
+      "url": "https://superwhisper.com", "download_mb": 37.7, "ten_seconds_value": 0.41
     }
   ],
   "sources": [
