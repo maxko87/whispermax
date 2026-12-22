@@ -215,6 +215,17 @@ final class TextCleanupTests: XCTestCase {
         XCTAssertEqual(TextCleanup.join(["", " Hi. "]), "Hi.")
     }
 
+    func testRepeatedNumbersStay() {
+        for text in ["It's three one two five five five zero one four seven", "It's number eight eight three two, and he said",
+                     "number one one two four", "Room two two two.", "in twenty twenty two", "gate 5 5 7", "agent oh oh seven",
+                     "one two one two", "code four four, five five."] {
+            XCTAssertEqual(TextCleanup.collapseRepeats(text), text)
+        }
+        XCTAssertEqual(TextCleanup.collapseRepeats("oh oh I see"), "oh I see", "no number near it")
+        XCTAssertEqual(TextCleanup.collapseRepeats("meet at five at five thirty"), "meet at five thirty", "a stutter with a number in it")
+        XCTAssertEqual(TextCleanup.collapseRepeats("we need we need two two"), "we need two two")
+    }
+
     func testCollapseRepeats() {
         XCTAssertEqual(TextCleanup.collapseRepeats("I I would have it ready"), "I would have it ready")
         XCTAssertEqual(TextCleanup.collapseRepeats("the paper would would come along"), "the paper would come along")

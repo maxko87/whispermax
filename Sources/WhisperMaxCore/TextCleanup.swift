@@ -52,6 +52,25 @@ public enum TextCleanup {
         "had", "that", "very", "no", "so", "bye", "ha", "haha", "really", "knock", "yeah", "yes", "go", "is",
     ]
 
+    static let spokenNumbers: Set<String> = [
+        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen",
+        "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty", "thirty", "forty", "fifty", "sixty",
+        "seventy", "eighty", "ninety",
+    ]
+
+    /// Numbers repeat for real: "five five five", "twenty twenty two", "one two one two", "oh oh seven".
+    private static func isAllNumbers(_ run: ArraySlice<String>, in words: [String]) -> Bool {
+        func isNumber(_ word: String) -> Bool {
+            let bare = word.lowercased().trimmingCharacters(in: .punctuationCharacters)
+            return spokenNumbers.contains(bare) || (!bare.isEmpty && bare.allSatisfy(\.isNumber))
+        }
+        let isOh = { (word: String) in ["oh", "o"].contains(word.lowercased().trimmingCharacters(in: .punctuationCharacters)) }
+        guard run.allSatisfy({ isNumber($0) || isOh($0) }) else { return false }
+        // "oh oh" on its own is a stutter; next to a number it is two zeros.
+        return run.contains(where: isNumber) || (run.startIndex > 0 && isNumber(words[run.startIndex - 1]))
+            || (run.endIndex < words.count && isNumber(words[run.endIndex]))
+    }
+
     /// Drops stutters that a verbatim model writes down: a word or a run of up to three words said
     /// twice in a row ("I I would", "would would", "I would I would"). Whisper already leaves these
     /// out; Parakeet transcribes them as spoken. Only repeats with nothing but a space between them
@@ -75,6 +94,7 @@ public enum TextCleanup {
                 // A path said aloud: "slash nginx slash nginx dot conf".
                 if n > 1, first.contains(where: { ["slash", "dot", "dash"].contains($0.lowercased()) }) { continue }
                 if n == 1, deliberateDoubles.contains(first[0].lowercased()) { continue }
+                if isAllNumbers(words[i..<(i + 2 * n)], in: words) { continue }
                 // Keep the second copy: it carries any punctuation that follows. It also takes over
                 // a capital from the first ("The the cat" becomes "The cat").
                 if first[0].first?.isUppercase == true, let c = words[i + n].first, c.isLowercase {
