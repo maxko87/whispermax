@@ -1,5 +1,6 @@
 """The summary table: which numbers it shows and which app it marks as best."""
 
+import copy
 import os
 import re
 import sys
@@ -116,9 +117,20 @@ class PageTest(unittest.TestCase):
         for name, _, _, label, kind, _ in publish.race_rows(self.data):
             self.assertEqual(label.endswith("*"), kind == "paid", name)
 
-    def test_the_page_says_at_how_many_lengths_we_are_fastest_and_where_we_are_not(self):
-        self.assertIn("four of the five lengths", " ".join(text for _, _, _, text in publish.takeaways(self.data)))
-        self.assertIn("at 30 seconds it is fourth of five", publish.page(self.data))
+    def test_the_page_says_at_how_many_lengths_we_are_fastest(self):
+        ours = next(app for app in self.data["apps"] if app.get("ours"))
+        for group in self.data["config"]["groups"]:
+            waits = [app["timing"]["groups"][group]["median"] for app in self.data["apps"]]
+            self.assertEqual(min(waits), ours["timing"]["groups"][group]["median"], group)
+        self.assertIn("fastest free app at every length we timed", " ".join(text for _, _, _, text in publish.takeaways(self.data)))
+        self.assertIn("WhisperMax is the fastest at every length tested.", publish.page(self.data))
+
+    def test_a_length_where_we_are_not_the_fastest_is_named(self):
+        data = copy.deepcopy(self.data)
+        ours = next(app for app in data["apps"] if app.get("ours"))
+        ours["timing"]["groups"]["30"]["median"] = 0.348
+        self.assertIn("four of the five lengths", " ".join(text for _, _, _, text in publish.takeaways(data)))
+        self.assertIn("at 30 seconds it is fourth of five", publish.page(data))
 
     def test_the_page_explains_the_score_and_who_chose_it(self):
         text = publish.page(self.data)

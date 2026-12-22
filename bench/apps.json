@@ -1,17 +1,17 @@
 {
   "note": "Facts about the five free apps in the published comparison, read by tools/publish.py. Sizes were measured on 2026-12-21: download_mb is the installer file each project publishes for Apple silicon (the address Homebrew uses, or the GitHub release file), installed_mb is the app in /Applications after installing, model_mb is the speech model files on disk after the app's first run (for Hex, the speech model plus its clean-up model). One MB is 1,000,000 bytes. speed and accuracy name the entries in speed.json and results/v1 that stand for the app as it comes.",
-  "measured_on": "2026-12-21",
+  "measured_on": "2026-12-22",
   "machine": "MacBook Pro, Apple M1 Max, 32 GB",
   "system": "macOS 26.7.3",
   "apps": [
     {
       "name": "WhisperMax",
-      "version": "1.0.8",
+      "version": "1.1.0",
       "ours": true,
       "url": "https://github.com/maxko87/whispermax",
       "license": "MIT",
       "download_mb": 3.5,
-      "installed_mb": 6.7,
+      "installed_mb": 6.9,
       "model": "Parakeet v2",
       "model_mb": 464.4,
       "speed": "whispermax-parakeet-v2",
