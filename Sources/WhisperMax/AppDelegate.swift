@@ -205,7 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let submenu = NSMenu()
         for entry in history.entries.prefix(10) {
             let title = entry.text.count > 60 ? String(entry.text.prefix(60)) + "…" : entry.text
-            let item = NSMenuItem(title: title, action: #selector(copyEntry(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: entry.cancelled == true ? title + " (cancelled)" : title, action: #selector(copyEntry(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = entry.text
             submenu.addItem(item)
@@ -247,6 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ("listening", .listening(handsFree: false)),
             ("handsfree", .listening(handsFree: true)),
             ("transcribing", .transcribing),
+            ("cancelled", .cancelled),
             ("message", .message("Copied. Press ⌘V to paste")),
             ("message-microphone", .message(DictationController.microphoneFailedMessage)),
             ("message-nothing", .message("Didn't hear anything")),
@@ -358,6 +359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         switch state {
         case "handsfree": overlay.show(.listening(handsFree: true))
         case "transcribing": overlay.show(.transcribing)
+        case "cancelled": overlay.show(.cancelled)
         case "message": overlay.show(.message("Copied. Press ⌘V to paste"))
         default: overlay.show(.listening(handsFree: false))
         }

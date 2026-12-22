@@ -22,6 +22,8 @@ final class DictationController {
     /// Whether this recording's start sound has played (the stop sound only plays if it did).
     private var startSoundPlayed = false
     private var session: Session?
+    /// The dictation Undo would bring back, while that is on offer.
+    private var undoable: Cancelled?
     private var chunkTimer: Timer?
     /// Held while recording or transcribing so macOS gives dictation full speed.
     private var activity: NSObjectProtocol?
@@ -47,6 +49,20 @@ final class DictationController {
         var fed = 0
     }
 
+    /// A dictation cancelled with Escape or the X. Its audio is held only by the queued
+    /// transcription, so it is gone from memory once that is done.
+    private final class Cancelled {
+        var state = CancelledDictation()
+        let at = Date()
+        let audioSeconds: Double
+        /// Its entry in the recent dictations, once the text is ready.
+        var entryID: History.Entry.ID?
+        /// Undo was clicked before the text was ready, so it counts as a pending transcription.
+        var awaited = false
+
+        init(audioSeconds: Double) { self.audioSeconds = audioSeconds }
+    }
+
     init(transcriber: Transcriber, history: History, overlay: OverlayController) {
         self.transcriber = transcriber
         self.history = history
@@ -61,8 +77,9 @@ final class DictationController {
         overlay.model.onCancel = { [weak self] in
             guard let self, self.isRecording else { return }
             self.machine.reset()
-            self.cancelRecording()
+            self.cancelWithUndo()
         }
+        overlay.model.onUndo = { [weak self] in self?.undoCancel() }
 
         monitor.onHotkeyDown = { [weak self] in
             MainActor.assumeIsolated { self?.hotkeyDown() }
@@ -108,7 +125,7 @@ final class DictationController {
     }
 
     private func updateActivity() {
-        let busy = isRecording || pendingTranscriptions > 0
+        let busy = isRecording || pendingTranscriptions > 0 || queuedJobs > 0
         if busy, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Dictation")
         } else if !busy, let current = activity {
@@ -126,6 +143,8 @@ final class DictationController {
                 finishRecording()
             case .cancelRecording:
                 cancelRecording()
+            case .cancelWithUndo:
+                cancelWithUndo()
             case .enterHandsFree:
                 overlay.show(.listening(handsFree: true))
                 playStartSound()
@@ -234,6 +253,7 @@ final class DictationController {
         stopTimers()
         isRecording = false
         self.session = nil
+        undoable = nil
         if startSoundPlayed { Sounds.stop() }
         pendingTranscriptions += 1
         overlay.show(.transcribing)
@@ -247,48 +267,56 @@ final class DictationController {
         recorder.stop(tail: tail) { [weak self] samples in
             guard let self else { return }
             let summary = AudioAnalysis.summarize(samples)
-            let remainder = session.committed < samples.count ? Array(samples[session.committed...]) : []
             let language = self.settings.languageCode
             let vocabulary = self.settings.vocabulary
             self.enqueue {
                 defer { self.transcriptionDone() }
-                if let starting = session.liveStarting {
-                    // Apple Speech: hand over the last bit of audio and collect the text.
-                    session.live = await starting.value
-                    self.feedLiveSession(session, samples: samples)
-                    guard #available(macOS 26.0, *), let live = session.live as? AppleSpeechSession else {
-                        self.overlay.show(.message("Apple Speech isn't available"))
-                        return
-                    }
-                    guard AudioAnalysis.hasSpeech(summary) else {
-                        await live.cancel()
-                        self.explainEmptyRecording(summary, held: held)
-                        return
-                    }
-                    let raw = (try? await live.finish()) ?? ""
-                    self.deliver(TextCleanup.clean(raw), summary: summary, releasedAt: releasedAt, held: held)
-                    return
-                }
                 guard AudioAnalysis.hasSpeech(summary) else {
+                    self.dropLiveSession(session)
                     self.explainEmptyRecording(summary, held: held)
                     return
                 }
-                var parts = session.partialTexts
-                if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(remainder)) {
-                    do {
-                        parts.append(try await self.transcriber.transcribe(remainder, language: language, vocabulary: vocabulary))
-                    } catch {
-                        NSLog("WhisperMax: transcription failed: \(error)")
-                        self.overlay.show(.message("Transcription failed"))
-                        return
-                    }
+                switch await self.transcribe(session, samples: samples, language: language, vocabulary: vocabulary) {
+                case .text(let text): self.deliver(text, summary: summary, releasedAt: releasedAt, held: held)
+                case .nothing(let why): self.overlay.show(.message(why))
                 }
-                self.deliver(TextCleanup.clean(TextCleanup.join(parts)), summary: summary, releasedAt: releasedAt, held: held)
             }
         }
     }
 
+    /// Transcribes a recording that has ended, or what is left of it if parts were done already.
+    private func transcribe(_ session: Session, samples: [Float], language: String?, vocabulary: String) async -> Transcript {
+        if let starting = session.liveStarting {
+            // Apple Speech: hand over the last bit of audio and collect the text.
+            session.live = await starting.value
+            feedLiveSession(session, samples: samples)
+            guard #available(macOS 26.0, *), let live = session.live as? AppleSpeechSession else {
+                return .nothing("Apple Speech isn't available")
+            }
+            return .text(TextCleanup.clean((try? await live.finish()) ?? ""))
+        }
+        var parts = session.partialTexts
+        let remainder = session.committed < samples.count ? Array(samples[session.committed...]) : []
+        if AudioAnalysis.hasSpeech(AudioAnalysis.summarize(remainder)) {
+            do {
+                parts.append(try await transcriber.transcribe(remainder, language: language, vocabulary: vocabulary))
+            } catch {
+                NSLog("WhisperMax: transcription failed: \(error)")
+                return .nothing("Transcription failed")
+            }
+        }
+        return .text(TextCleanup.clean(TextCleanup.join(parts)))
+    }
+
+    private func dropLiveSession(_ session: Session) {
+        guard let starting = session.liveStarting else { return }
+        Task {
+            if #available(macOS 26.0, *), let live = await starting.value as? AppleSpeechSession { await live.cancel() }
+        }
+    }
+
     static let microphoneFailedMessage = "Microphone didn't work. Try again."
+    private static let noWordsMessage = "Didn't catch that"
 
     /// A dictation that ends with nothing typed always says why, unless it was a slip of the finger.
     private func explainEmptyRecording(_ summary: AudioAnalysis.Summary, held: TimeInterval) {
@@ -307,38 +335,107 @@ final class DictationController {
     private func deliver(_ text: String, summary: AudioAnalysis.Summary, releasedAt: Date, held: TimeInterval) {
         guard !TextCleanup.isLikelyHallucination(text, speechSeconds: summary.speechSeconds) else {
             NSLog("WhisperMax: nothing typed: the speech model found no words in \(String(format: "%.1f", summary.duration))s of audio")
-            if held >= 0.7 { overlay.show(.message("Didn't catch that")) }
+            if held >= 0.7 { overlay.show(.message(Self.noWordsMessage)) }
             return
         }
         if let deliverForTesting {
             deliverForTesting(text)
             return
         }
-        let output = settings.addTrailingSpace ? text + " " : text
-        let outcome = TextInserter.insert(output)
+        insert(text)
         let latency = Date().timeIntervalSince(releasedAt)
-        let model: String? = if case .ready(let id) = transcriber.state { id } else { nil }
-        history.add(text, audioSeconds: summary.duration, latency: latency, model: model)
-        Telemetry.shared.dictated()
+        history.add(text, audioSeconds: summary.duration, latency: latency, model: transcriber.readyModelID)
         NSLog("WhisperMax: \(String(format: "%.1f", summary.duration))s of audio, pasted \(String(format: "%.2f", latency))s after release")
+    }
+
+    /// Pastes the text, or copies it in the App Store build.
+    private func insert(_ text: String) {
+        let outcome = TextInserter.insert(settings.addTrailingSpace ? text + " " : text)
+        Telemetry.shared.dictated()
         if outcome == .copiedOnly {
             overlay.show(.message("Copied. Press ⌘V to paste"))
         }
     }
 
+    // MARK: - Cancelling
+
+    /// Escape or the X. It is transcribed at once rather than when Undo runs out: that way Undo is
+    /// instant, and it is normally done long before a next dictation needs the model.
+    private func cancelWithUndo() {
+        guard isRecording, let session else { return }
+        let samples = recorder.cancel()
+        let summary = AudioAnalysis.summarize(samples)
+        guard CancelledDictation.isWorthKeeping(summary) else {
+            cancelRecording()
+            return
+        }
+        stopTimers()
+        isRecording = false
+        self.session = nil
+        let cancelled = Cancelled(audioSeconds: summary.duration)
+        undoable = cancelled
+        overlay.show(.cancelled)
+        DispatchQueue.main.asyncAfter(deadline: .now() + CancelledDictation.undoSeconds) { [weak self] in
+            guard let self, self.undoable === cancelled else { return }
+            self.undoable = nil
+            if self.overlay.model.mode == .cancelled { self.overlay.hide() }
+        }
+
+        let language = settings.languageCode
+        let vocabulary = settings.vocabulary
+        enqueue {
+            var transcript = await self.transcribe(session, samples: samples, language: language, vocabulary: vocabulary)
+            if case .text(let text) = transcript, TextCleanup.isLikelyHallucination(text, speechSeconds: summary.speechSeconds) {
+                transcript = .nothing(Self.noWordsMessage)
+            }
+            self.perform(cancelled.state.transcribed(transcript), for: cancelled)
+            if cancelled.awaited { self.transcriptionDone() }
+        }
+        onStateChange?()
+    }
+
+    private func undoCancel() {
+        guard !isRecording, let cancelled = undoable else { return }
+        undoable = nil
+        perform(cancelled.state.undo(), for: cancelled)
+        if overlay.model.mode == .cancelled { overlay.hide() }
+        updateActivity()
+        onStateChange?()
+    }
+
+    private func perform(_ actions: [CancelledDictation.Action], for cancelled: Cancelled) {
+        for action in actions {
+            switch action {
+            case .save(let text):
+                cancelled.entryID = history.add(text, audioSeconds: cancelled.audioSeconds, latency: Date().timeIntervalSince(cancelled.at),
+                                                model: transcriber.readyModelID, cancelled: true)
+                NSLog("WhisperMax: \(String(format: "%.1f", cancelled.audioSeconds))s of audio, cancelled and kept in the recent dictations")
+            case .type(let text):
+                insert(text)
+                if let id = cancelled.entryID { history.undoCancel(id) }
+            case .showTranscribing:
+                cancelled.awaited = true
+                pendingTranscriptions += 1
+                overlay.show(.transcribing)
+            case .say(let why):
+                overlay.show(.message(why))
+            }
+        }
+    }
+
+    /// A key combo, a stray tap or a microphone that failed: the recording is thrown away.
     private func cancelRecording() {
         guard isRecording else { return }
         stopTimers()
         isRecording = false
         session?.cancelled = true
-        if let starting = session?.liveStarting {
-            Task {
-                if #available(macOS 26.0, *), let live = await starting.value as? AppleSpeechSession { await live.cancel() }
-            }
-        }
+        if let session { dropLiveSession(session) }
         session = nil
         recorder.cancel()
-        if pendingTranscriptions > 0 {
+        if undoable != nil {
+            // It interrupted the offer to undo an earlier cancel, so put that back.
+            overlay.show(.cancelled)
+        } else if pendingTranscriptions > 0 {
             overlay.show(.transcribing)
         } else {
             // A combo key or a stray tap: drop the pill at once rather than fading a flash out.
@@ -406,6 +503,7 @@ final class DictationController {
             await previous?.value
             await work()
             self.queuedJobs -= 1
+            self.updateActivity()
         }
     }
 

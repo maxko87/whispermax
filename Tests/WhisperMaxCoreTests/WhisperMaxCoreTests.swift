@@ -52,14 +52,46 @@ final class DictationStateMachineTests: XCTestCase {
         XCTAssertEqual(m.hotkeyDown(at: 5), [.finishRecording])
     }
 
-    func testEscapeCancels() {
+    func testEscapeCancelsHandsFreeWithUndo() {
         var m = DictationStateMachine()
         XCTAssertFalse(m.escape().swallow, "escape passes through when idle")
         _ = m.hotkeyDown(at: 0)
         _ = m.hotkeyUp(at: 0.1)
         _ = m.hotkeyDown(at: 0.2)
         let r = m.escape()
-        XCTAssertEqual(r.actions, [.cancelRecording])
+        XCTAssertEqual(r.actions, [.cancelWithUndo])
+        XCTAssertTrue(r.swallow)
+        XCTAssertEqual(m.mode, .idle)
+    }
+
+    func testEscapeCancelsHoldWithUndo() {
+        var m = DictationStateMachine()
+        _ = m.hotkeyDown(at: 0)
+        let r = m.escape()
+        XCTAssertEqual(r.actions, [.cancelWithUndo])
+        XCTAssertTrue(r.swallow)
+        XCTAssertEqual(m.hotkeyUp(at: 3), [], "letting go afterwards does nothing")
+        XCTAssertEqual(m.hotkeyDown(at: 4), [.startRecording], "a new dictation can start while Undo is on screen")
+    }
+
+    func testSecondEscapeGoesToTheAppInFront() {
+        var m = DictationStateMachine()
+        _ = m.hotkeyDown(at: 0)
+        _ = m.escape()
+        for _ in 0..<2 {
+            let again = m.escape()
+            XCTAssertEqual(again.actions, [])
+            XCTAssertFalse(again.swallow)
+            _ = m.hotkeyUp(at: 3)
+        }
+    }
+
+    func testEscapeAfterShortTapIsSilent() {
+        var m = DictationStateMachine()
+        _ = m.hotkeyDown(at: 0)
+        _ = m.hotkeyUp(at: 0.1)
+        let r = m.escape()
+        XCTAssertEqual(r.actions, [.cancelRecording], "a tap holds no dictation to bring back")
         XCTAssertTrue(r.swallow)
         XCTAssertEqual(m.mode, .idle)
     }
@@ -70,6 +102,46 @@ final class DictationStateMachineTests: XCTestCase {
         _ = m.hotkeyUp(at: 0.1)
         XCTAssertEqual(m.otherKeyDown(isSpace: false, at: 0.2).actions, [.cancelRecording])
         XCTAssertEqual(m.mode, .idle)
+    }
+}
+
+final class CancelledDictationTests: XCTestCase {
+    func testWithoutUndoItIsSavedAndNeverTyped() {
+        var c = CancelledDictation()
+        XCTAssertEqual(c.transcribed(.text("Hello.")), [.save("Hello.")])
+    }
+
+    func testUndoOnceTheTextIsReady() {
+        var c = CancelledDictation()
+        _ = c.transcribed(.text("Hello."))
+        XCTAssertEqual(c.undo(), [.type("Hello.")])
+        XCTAssertEqual(c.undo(), [], "a double click types it once")
+    }
+
+    func testUndoBeforeTheTextIsReady() {
+        var c = CancelledDictation()
+        XCTAssertEqual(c.undo(), [.showTranscribing])
+        XCTAssertEqual(c.undo(), [])
+        XCTAssertEqual(c.transcribed(.text("Hello.")), [.save("Hello."), .type("Hello.")])
+    }
+
+    func testNothingToType() {
+        var silent = CancelledDictation()
+        XCTAssertEqual(silent.transcribed(.nothing("Didn't catch that")), [], "says nothing unless asked")
+        XCTAssertEqual(silent.undo(), [.say("Didn't catch that")])
+        var waiting = CancelledDictation()
+        _ = waiting.undo()
+        XCTAssertEqual(waiting.transcribed(.nothing("Transcription failed")), [.say("Transcription failed")])
+    }
+
+    func testOnlyRealDictationsAreWorthKeeping() {
+        func tone(_ seconds: Double) -> AudioAnalysis.Summary {
+            AudioAnalysis.summarize([Float](repeating: 0.001, count: 4_800) + (0..<Int(seconds * 16_000)).map { Float(sin(Double($0) * 0.06)) * 0.2 })
+        }
+        XCTAssertTrue(CancelledDictation.isWorthKeeping(tone(1)))
+        XCTAssertFalse(CancelledDictation.isWorthKeeping(tone(0.3)), "0.6 s in all is too short")
+        XCTAssertFalse(CancelledDictation.isWorthKeeping(AudioAnalysis.summarize([Float](repeating: 0.0005, count: 80_000))), "no speech")
+        XCTAssertFalse(CancelledDictation.isWorthKeeping(AudioAnalysis.summarize([])))
     }
 }
 

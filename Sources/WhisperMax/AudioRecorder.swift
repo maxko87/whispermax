@@ -128,9 +128,15 @@ final class AudioRecorder {
         }
     }
 
-    func cancel() {
-        guard let capture = detach() else { return }
+    /// Stops right away and hands back what was captured so far.
+    @discardableResult
+    func cancel() -> [Float] {
+        guard let capture = detach() else { return [] }
         queue.async { [self] in close(capture) }
+        lock.lock(); defer { lock.unlock() }
+        let out = capture.samples
+        capture.samples = []
+        return out
     }
 
     private func detach() -> Capture? {

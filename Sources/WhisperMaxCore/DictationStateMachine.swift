@@ -19,7 +19,10 @@ public enum DictationMode: Equatable, Sendable {
 public enum DictationAction: Equatable, Sendable {
     case startRecording
     case finishRecording
+    /// It was never meant as a dictation (a key combo or a stray tap), so drop it without a word.
     case cancelRecording
+    /// Escape during a dictation. It may have been an accident, so offer to undo it.
+    case cancelWithUndo
     case enterHandsFree
     case scheduleTapTimeout(TimeInterval)
 }
@@ -108,12 +111,17 @@ public struct DictationStateMachine: Sendable {
     }
 
     /// Escape cancels any recording in progress. Returns the actions and whether to swallow Escape.
+    /// Otherwise Escape belongs to the app in front, also while Undo is on screen: whoever hits it
+    /// by accident often meant it for that app and presses it again, and must not lose Undo that way.
     public mutating func escape() -> (actions: [DictationAction], swallow: Bool) {
         switch mode {
         case .pressed:
             mode = .suppressed
-            return ([.cancelRecording], true)
-        case .awaitingSecondTap, .handsFree:
+            return ([.cancelWithUndo], true)
+        case .handsFree:
+            mode = .idle
+            return ([.cancelWithUndo], true)
+        case .awaitingSecondTap:
             mode = .idle
             return ([.cancelRecording], true)
         case .idle, .suppressed:

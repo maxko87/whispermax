@@ -7,6 +7,8 @@ final class OverlayModel: ObservableObject {
         case hidden
         case listening(handsFree: Bool)
         case transcribing
+        /// The recording was just cancelled, with a button to undo that.
+        case cancelled
         case message(String)
     }
 
@@ -15,6 +17,7 @@ final class OverlayModel: ObservableObject {
 
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
+    var onUndo: (() -> Void)?
 
     func push(level: Float) {
         levels.removeFirst()
@@ -63,11 +66,8 @@ final class OverlayController {
         var quick = model.mode == .hidden
         if case .listening = model.mode, case .listening = mode { quick = true }
         withAnimation(quick ? .easeOut(duration: 0.08) : .spring(response: 0.28, dampingFraction: 0.8)) { model.mode = mode }
-        if case .listening(let handsFree) = mode {
-            panel.ignoresMouseEvents = !handsFree
-        } else {
-            panel.ignoresMouseEvents = true
-        }
+        // Only the states with buttons take clicks.
+        panel.ignoresMouseEvents = mode != .listening(handsFree: true) && mode != .cancelled
         let size = Self.size(for: mode)
         if panel.frame.size != size { panel.setContentSize(size) }
         position()
@@ -130,19 +130,39 @@ struct OverlayView: View {
                         .frame(width: 44, height: 22)
                         .padding(.horizontal, 14)
                 }
+            case .cancelled:
+                pill {
+                    HStack(spacing: 10) {
+                        label("Cancelled")
+                        Button { model.onUndo?() } label: {
+                            label("Undo")
+                                .padding(.horizontal, 10)
+                                .frame(height: 24)
+                                .background(Capsule().fill(.white.opacity(0.22)))
+                        }
+                        .buttonStyle(.plain)
+                        .help("Bring this dictation back")
+                    }
+                    .padding(.leading, 14)
+                    .padding(.trailing, 6)
+                }
             case .message(let text):
                 pill {
-                    Text(text)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .fixedSize()
+                    label(text)
                         .padding(.horizontal, 14)
                 }
             }
         }
         // Fills the panel, which OverlayController sizes for what is being shown.
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func label(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.white)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     private func pill<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
