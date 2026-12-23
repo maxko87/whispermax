@@ -243,6 +243,7 @@ final class Transcriber: ObservableObject {
         if let variant = ParakeetEngine.Variant(rawValue: id) {
             let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder, progress: report)
             engine.mendMadeUpWords()
+            if #available(macOS 15, *), SecondLookModel.isOn { engine.takeSecondLook() }
             refreshDownloaded()
             return .parakeet(engine)
         }
@@ -370,5 +371,16 @@ extension ParakeetEngine {
         // Read the word list now, not on the first dictation that needs it.
         Task.detached(priority: .utility) { _ = MadeUpWords.bundled }
         mend = { text, doubted in MadeUpWords.bundled?.repair(text, doubted: doubted) ?? text }
+    }
+
+    /// From now on, let the small language model fix misheard words and drop what was taken back (macOS 15 and up,
+    /// English only). It downloads once in the background; until it is there, dictation works as before.
+    func takeSecondLook() {
+        guard #available(macOS 15, *) else { return }
+        Task.detached(priority: .utility) { await SecondLookModel.shared.prepare() }
+        secondLook = { words in
+            guard AppSettings.shared.cleansUpSpeech else { return words }
+            return await SecondLookModel.shared.look(at: words)
+        }
     }
 }
