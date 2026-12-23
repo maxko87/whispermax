@@ -45,8 +45,16 @@ enum WrittenForms {
         }
         out = Rewrite.sub(#"\b("# + role + #"|[a-z]+\d+)\s+at\s+"# + domain, out) { $0[1].lowercased() + "@" + $0[2].lowercased() }
         // One plain word needs a lead-in: "email me at sam at example.com", "send it to dana at example.com".
-        out = Rewrite.sub(#"\b((?:e-?mail(?: address)?(?: is|:)?|(?:me|us|him|her|them|out) at|(?:send|sent|forward|forwarded|email|emailed|write|copy|cc|reply)(?: \w+){0,5}? to|cc|address is|it's|contact|ping)\s+)([a-z]+)\s+at\s+"# + domain, out) {
+        out = Rewrite.sub(#"\b((?:e-?mail(?: address)?(?: is|:)?|(?:me|us|him|her|them|out) at|(?:send|sent|forward|forwarded|email|emailed|write|copy|cc|reply)(?: \w+){0,5}? to|reach out to|e-?mails?(?: \w+){0,4}? (?:to|from|for)|cc|address is|it's|contact|ping)\s+)([a-z]+)\s+at\s+"# + domain, out) {
             notLocal.contains($0[2].lowercased()) ? $0[0] : $0[1] + $0[2].lowercased() + "@" + $0[3].lowercased()
+        }
+        // More addresses in the same list: "max@zinc.com and max at dover.com, or sam at dover.io".
+        for _ in 0..<6 {
+            let before = out
+            out = Rewrite.sub(#"(@(?:[a-z0-9-]+\.)+(?:"# + tld + #")\b(?:,? (?:and|or|plus)|,) )([a-z]+)\s+at\s+"# + domain, out) {
+                notLocal.contains($0[2].lowercased()) ? $0[0] : $0[1] + $0[2].lowercased() + "@" + $0[3].lowercased()
+            }
+            if out == before { break }
         }
         // Nothing but the address: "sam at example.com".
         out = Rewrite.sub(#"^\s*([a-z]+)\s+at\s+"# + domain + #"[.]?\s*$"#, out) {
@@ -141,7 +149,7 @@ enum WrittenForms {
         m[1] + " -" + (Rewrite.matches(#"\bcurl\b"#, m[1]) && m[2].count == 1 && "xhd".contains(m[2].lowercased()) && m[2].lowercased() != "d" ? m[2].uppercased() : m[2].lowercased())
     }
 
-    private static let notLocal: Set<String> = ["it", "me", "us", "them", "him", "her", "this", "that", "pricing", "look", "page", "site", "docs", "available", "live", "back", "available", "up", "one", "everything", "something", "account", "online"]
+    private static let notLocal: Set<String> = ["it", "me", "us", "them", "him", "her", "this", "that", "pricing", "look", "page", "site", "docs", "available", "live", "back", "available", "up", "one", "everything", "something", "account", "online", "everyone", "everybody", "someone", "somebody", "anyone", "people", "folks", "staff", "customers", "users", "colleagues", "all", "us", "here", "there", "anywhere"]
 
     private static func joined(_ s: String) -> String {
         var out = s
