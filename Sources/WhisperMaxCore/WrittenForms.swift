@@ -12,12 +12,12 @@ enum WrittenForms {
     /// "chimod 755". Only spellings that mean nothing else, or that stand where only a command can.
     static func commandNames(_ text: String) -> String {
         guard Rewrite.matches(#"\b(?:jit|jid|get|git|cube|cubectil|cubicle|kube|npm|npx|dot e\.? n\.? ?v|t'sconfig|all caps)\b|\bch[ie]*mod\s?[0-7+]"#, text) else { return text }
-        let sub = "commit|push|pull|status|checkout|rebase|stash|merge|clone|fetch|diff|bisect|blame|cherry-pick|reflog|init|branch|log|reset|revert|add|tag|worktree"
+        let sub = "commit|push|pull|switch|status|checkout|rebase|stash|merge|clone|fetch|diff|bisect|blame|cherry-pick|reflog|init|branch|log|reset|revert|add|tag|worktree"
         var out = Rewrite.sub(#"\b(?:jit|jid)\s+(?=(?:"# + sub + #")\b)"#, "git ", text)
         out = Rewrite.sub(#"\b(last|previous|latest|first|a|my|the|new|every|each|that|this|single|empty|undo|squash)\s+get\s+(?=commits?\b(?!\s+(?:access|rights|to)\b))"#, "$1 git ", out)
         out = Rewrite.sub(#"\bget\s+(?=(?:rebase|cherry-pick|reflog|bisect)\b)"#, "git ", out)
         // The whole dictation: "Get status."
-        out = Rewrite.sub(#"^\s*(?:get|git|jit)\s+(status|push|pull|diff|log|stash|rebase|fetch|checkout|commit|clone|init|blame|bisect)[.!]?\s*$"#, out) { "git " + $0[1].lowercased() }
+        out = Rewrite.sub(#"^\s*(?:get|git|jit)\s+(status|push|pull|diff|log|stash|stash pop|rebase|fetch|checkout|commit|clone|init|blame|bisect|switch main|checkout main|pull origin main|push origin main)[.!]?\s*$"#, out) { "git " + $0[1].lowercased() }
         out = Rewrite.sub(#"\b(?:cubectil|cube ?ctl|kube ?ctl|kube control|kube cuttle|cube (?:control|cuttle|cuddle)(?=\s+(?:get|apply|describe|logs|exec|delete|create|rollout|scale|port-forward|config)\b))\b"#, "kubectl", out)
         out = Rewrite.sub(#"\b(?:chi?mod|chee?mod|ch mod)\s?(\+\s?x|[0-7]{3,4})\b"#, out) { "chmod " + $0[1].replacingOccurrences(of: " ", with: "") }
         out = Rewrite.sub(#"\b(npm|npx|pnpm)\s+(?=(?:run|rundev|install|i|ci|test|start|build|publish|init|audit|update|exec|link|tsc|create)\b)"#, out) { $0[1].lowercased() + " " }
@@ -33,8 +33,8 @@ enum WrittenForms {
 
     static func write(_ text: String) -> String {
         // The speech model sometimes writes both: "budget/slash 2026".
-        let text = commandNames(Rewrite.sub(#"(?<=[a-z0-9])/slash (?=[a-z0-9])"#, "/", text))
-        guard Rewrite.matches(trigger, text) else { return text }
+        let text = commandNames(SpokenCode.write(Rewrite.sub(#"(?<=[a-z0-9])/slash (?=[a-z0-9])"#, "/", text)))
+        guard Rewrite.matches(trigger, text) else { return bareName(SpokenCode.join(text)) }
         var out = commandLine(text)
         // "example dot com", "jane dot doe at": first the domain, then what stands before it.
         out = Rewrite.sub(#"\b(?!(?:a|an|the|this|that|every|another|his|her|their|our|of|former|big|old|late)\s)([a-z0-9-]+)\s+dot\s+(?=(?:[a-z0-9-]+\s+dot\s+)?(?:"# + tld + #")\b)"#, "$1.", out)
@@ -72,7 +72,7 @@ enum WrittenForms {
         out = Rewrite.sub(#"\b(?:dot dot slash\s+)+"#, out) { String(repeating: "../", count: $0[0].components(separatedBy: "slash").count - 1) }
         // stripe underscore customer underscore id; "to underscore the point" is a verb.
         out = Rewrite.sub(#"\bunderscore underscore ([a-z0-9]+) underscore underscore\b"#, out) { "__" + $0[1].lowercased() + "__" }
-        out = Rewrite.sub(#"\b(?!(?:to|we|i|they|you|he|she|it|that|this|which|should|would|will|can|could|must|and|really|only|just|really)\s+underscore\b(?!.*\bunderscore\b.*\bunderscore\b))([a-z0-9]+)((?:\s+underscore\s+(?!(?:the|a|an|this|that|how|why|our|your|his|her|their|my|what)\b)[a-z0-9]+)+)\b"#, out) {
+        out = Rewrite.sub(#"\b(?!(?:to|we|i|they|you|he|she|it|that|this|which|should|would|will|can|could|must|and|really|only|just|really)\s+underscore\b(?!.*\bunderscore\b.*\bunderscore\b))(?!(?:the|a|an|its|this|that) underscore (?:in|on|of|to|is|was|for|at|from|and|or|key|character|sign)\b)([a-z0-9]+)((?:\s+underscore\s+(?!(?:the|a|an|this|that|how|why|our|your|his|her|their|my|what)\b)[a-z0-9]+)+)\b"#, out) {
             ($0[1] + $0[2].replacingOccurrences(of: #"\s+underscore\s+"#, with: "_", options: [.regularExpression, .caseInsensitive])).lowercased()
         }
         // dot env, dot env dot local, dot gitignore: files whose name starts with the dot
@@ -95,8 +95,8 @@ enum WrittenForms {
         // "returns 5.02 bad gateway"
         out = Rewrite.sub(#"\b([45])\.(0\d)(?=\s+(?:errors?|bad gateway|not found|status|gateway|responses?|forbidden|service)\b)"#, "$1$2", out)
         out = Rewrite.sub(#"\b((?:camel|pascal|snake|kebab)) case ((?!(?:for|in|when|not|is|names?|naming|variables?|or|and|to|like|style|instead|everywhere|here|please|the|a|on|by|with|keys?|fields?|properties|functions?|as|if|but)\b)[a-z0-9]+(?: [a-z0-9]+){1,4})(?=[.,;!?]|$)"#, out) { cased($0[2], $0[1].lowercased()) }
-        for (pattern, name) in names { out = Rewrite.sub(#"\b"# + pattern + #"\b"#, NSRegularExpression.escapedTemplate(for: name), out) }
-        return bareName(out)
+        for (pattern, name) in names { out = Rewrite.sub(#"(?<!/)\b(?:"# + pattern + #")\b(?!/)"#, NSRegularExpression.escapedTemplate(for: name), out) }
+        return bareName(SpokenCode.join(out))
     }
 
     private static func cased(_ words: String, _ style: String) -> String {
@@ -165,7 +165,7 @@ enum WrittenForms {
         (#"red is (?=cache|cluster|instance|server)"#, "Redis "), (#"tail ?wind css"#, "Tailwind CSS"), (#"supa ?base|super ?base"#, "Supabase"), (#"fire ?base"#, "Firebase"),
         (#"pie torch|py torch"#, "PyTorch"), (#"num pie|num py"#, "NumPy"), (#"py test"#, "pytest"), (#"pi ?dantic|pie dantic"#, "Pydantic"),
         (#"terra form"#, "Terraform"), (#"web ?hook"#, "webhook"), (#"web ?hooks"#, "webhooks"), (#"vs code"#, "VS Code"), (#"x code"#, "Xcode"),
-        (#"get ignore|git ignore"#, ".gitignore"), (#"get rebase"#, "git rebase"), (#"get stash"#, "git stash"),
+        (#"(?:dot )?(?:get|git) ignore"#, ".gitignore"), (#"get rebase"#, "git rebase"), (#"get stash"#, "git stash"),
     ]
 
     private static let trigger: String = #"\b(?:dot|colon|slash|underscore|dash|(?:camel|pascal|snake|kebab) case|(?:rm|commit|checkout|ls|curl|grep)-[a-z]{1,2}|ch[ie]?mod ?\d+|[45]\.0\d|megs|megabytes|mega bytes|gigs|gigabytes|giga bytes)\b|\sat\s+[a-z0-9.-]+\.(?:"# + tld + #")\b|\b(?:"# + names.map(\.0).joined(separator: "|") + #")\b"#

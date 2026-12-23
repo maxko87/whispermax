@@ -15,6 +15,8 @@ enum FalseStarts {
         if hasRepeat(out) { out = dropRepeats(out) }
         // "we've we're going", "I've, I'm": two short forms of the same word never follow each other.
         out = Rewrite.sub(#"\b(i|we|you|they|he|she|it)'(?:ve|ll|d|re|m|s)"# + "(?:" + between + #"|\s+)(?=\1'(?:ve|ll|d|re|m|s)\s+[\w'])"#, out) { m in capital(from: m[1]) }
+        // "It's still is still dripping"
+        out = Rewrite.sub(#"\b(it|he|she|that|there|what|who)'s (still|just|not|always|really|also|now|actually|probably) is \2\b"#, "$1's $2", out)
         // "could you, could someone take a look"
         out = Rewrite.sub(#"\b((?:could|can|would|will|should) (?:you|we|i|they|he|she))"# + "(?:" + between + #"|\s+)(?=(?:could|can|would|will|should) (?:someone|somebody|anyone|you|we|i|they|he|she) (?!not\b)[\w']+)"#, out) { m in capital(from: m[1]) }
         out = Rewrite.sub(#"(^|[.!?,]\s+)i (?:kind|sort) of(?:[,.]|\.\.\.|…)\s+(?=i(?:'\w+)?\s)"#, out, fresh)

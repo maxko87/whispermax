@@ -15,7 +15,7 @@ public enum SpokenCleanup {
     }
 
     public static func clean(_ text: String) -> String {
-        SpokenMarks.write(text).split(separator: "\n", omittingEmptySubsequences: false).map { cleanLine(String($0)) }.joined(separator: "\n")
+        SpokenMarks.write(SpokenCode.queries(text)).split(separator: "\n", omittingEmptySubsequences: false).map { cleanLine(String($0)) }.joined(separator: "\n")
     }
 
     /// Compiles the rules, so that the first dictation does not wait for it.
@@ -31,8 +31,10 @@ public enum SpokenCleanup {
         out = FillerLike.restore(dropBareLike(dropAsides(out)))
         out = FalseStarts.settle(out)
         out = dropOpeners(out)
+        // "Dear Mrs. Okafor, so I'm writing": the opening word goes after a greeting too.
+        out = Rewrite.sub(#"^((?:hi|hey|hello|dear|good (?:morning|afternoon|evening))\s+(?:(?:mr|mrs|ms|dr|miss|mister|professor)\.?\s+)?[\w'-]+(?: [A-Z][\w'-]+)?,)\s+so,?\s+(?=(?:i|i'm|i've|i'd|we|we're|we've|the|my|our|it|it's|there|there's|just)\b)"#, "$1 ", out)
         out = Rewrite.sub(#"[ \t]{2,}"#, " ", out)
-        out = Rewrite.sub(#"\s+([,.!?;:])(?![\w/]|\./)"#, "$1", out)
+        out = Rewrite.sub(#"\s+([,.!?;:])(?![\w/=]|\./)"#, "$1", out)
         // \u{4} is a full stop that belongs to a command ("git add ."), kept from the line above.
         out = out.replacingOccurrences(of: "\u{4}", with: ".").replacingOccurrences(of: "\u{5}", with: ":").trimmingCharacters(in: .whitespaces)
         // Never turn something into nothing.
