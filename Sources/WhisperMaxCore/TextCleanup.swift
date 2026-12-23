@@ -31,7 +31,7 @@ public enum TextCleanup {
         while text.hasPrefix("...") || text.hasPrefix("…") {
             text = String(text.drop(while: { $0 == "." || $0 == "…" })).trimmingCharacters(in: .whitespaces)
         }
-        text = colonTimes(text)
+        text = spelledNumbers(bareTimes(colonTimes(text)))
         return capitalizeFirst(Rewrite.sub(#"^\x{3}\s*"#, "...", text).replacingOccurrences(of: "\u{3}", with: "..."))
     }
 
@@ -190,6 +190,27 @@ public enum TextCleanup {
         let clock = #"\b(leaves?|arrives?|starts?|begins?|ends?|opens?|closes?|meet(?:ing)?|dinner|lunch|breakfast|class|train|bus|flight|call|alarm|pick (?:me|you|him|her|us|them) up|standup|stand up|appointment|wake (?:me|him|her|us|them))\b"#
         out = Rewrite.sub(#"("# + clock + #"[^.!?;:]{0,40}?\b(?:at|by|to|until|till|for|from|before|after|around)\s+)"# + time + #"(?=\s*(?:[,!?]|\.(?!\d)|$|(?:and|so|or|but|because|please)\b))"#, "$1$3:$4", out)
         return out
+    }
+
+    /// "Be there at 630" is a time. Only where a time is expected and nothing follows that would make
+    /// it an address, an amount or a temperature.
+    static func bareTimes(_ text: String) -> String {
+        guard text.contains(where: \.isNumber) else { return text }
+        let clock = #"\b(leav(?:e|es|ing)|arriv(?:e|es|ing)|lands?|starts?|starting|begins?|ends?|opens?|closes?|meet(?:ing)?|dinner|lunch|breakfast|drinks|class|practice|train|bus|flight|call|alarm|party|game|reservation|pick(?:ing)? (?:me|you|him|her|us|them) up|standup|appointment|wake (?:me|him|her|us|them) up|(?:be|get|am|is|are|i'm|we're|he's|she's|they're) (?:there|here|home|back|ready|over)|see you|come (?:over|by|home)|drop(?:ping)? by)\b"#
+        let after = #"(?=\s*(?:[,!?]|\.(?!\d)|$)|\s+(?:tomorrow|tonight|today|sharp|and|so|or|but|because|please|if|in the (?:morning|afternoon|evening)|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b)"#
+        return Rewrite.sub(clock + #"([^.!?;:$\d]{0,40}?\s(?:at|by|until|till|before|after|around)\s+)(1[0-2]|[1-9])([1-5][05]|05)"# + after, "$1$2$3:$4", text)
+    }
+
+    /// "Section 1-0-4", said one digit at a time, is section 104.
+    static func spelledNumbers(_ text: String) -> String {
+        guard text.contains("-") else { return text }
+        let label = #"\b(section|room|unit|number|code|suite|apartment|apt|flight|gate|extension|building|highway|route|order|ticket|locker|case|pin|zip|dial|invoice|seat|row|table|bus|bay|floor|page|chapter|channel)(\s+(?:is\s+|number\s+)?)"#
+        return Rewrite.sub(label + #"(\d(?:-\d){2,9})(?![\w-])"#, text) {
+            let d = Array($0[3].replacingOccurrences(of: "-", with: ""))
+            // Seven or ten digits are a phone number.
+            let groups = d.count == 7 ? [d[..<3], d[3...]] : d.count == 10 ? [d[..<3], d[3..<6], d[6...]] : [d[...]]
+            return $0[1] + $0[2] + groups.map { String($0) }.joined(separator: "-")
+        }
     }
 
     static func capitalizeFirst(_ text: String) -> String {

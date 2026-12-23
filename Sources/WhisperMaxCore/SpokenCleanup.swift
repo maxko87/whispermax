@@ -25,8 +25,8 @@ public enum SpokenCleanup {
         guard !line.isEmpty else { return line }
         var out = poundIsMoney ? line : spellOutPounds(line)
         out = WrittenForms.write(SpokenCorrections.settle(settleCorrections(out)))
-        out = dropAsides(out)
-        out = dropBareLike(out)
+        out = FillerLike.drop(out)
+        out = FillerLike.restore(dropBareLike(dropAsides(out)))
         out = FalseStarts.settle(out)
         out = dropOpeners(out)
         out = Rewrite.sub(#"[ \t]{2,}"#, " ", out)
