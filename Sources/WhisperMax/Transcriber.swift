@@ -242,9 +242,7 @@ final class Transcriber: ObservableObject {
         }
         if let variant = ParakeetEngine.Variant(rawValue: id) {
             let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder, progress: report)
-            // Read the word list now, not on the first dictation that needs it.
-            Task.detached(priority: .utility) { _ = MadeUpWords.bundled }
-            engine.mend = { text, doubted in MadeUpWords.bundled?.repair(text, doubted: doubted) ?? text }
+            engine.mendMadeUpWords()
             refreshDownloaded()
             return .parakeet(engine)
         }
@@ -363,5 +361,14 @@ final class Transcriber: ObservableObject {
     enum TranscriberError: LocalizedError {
         case notReady
         var errorDescription: String? { "The speech model isn't loaded yet." }
+    }
+}
+
+extension ParakeetEngine {
+    /// From now on, turn words that do not exist into the closest real ones.
+    func mendMadeUpWords() {
+        // Read the word list now, not on the first dictation that needs it.
+        Task.detached(priority: .utility) { _ = MadeUpWords.bundled }
+        mend = { text, doubted in MadeUpWords.bundled?.repair(text, doubted: doubted) ?? text }
     }
 }

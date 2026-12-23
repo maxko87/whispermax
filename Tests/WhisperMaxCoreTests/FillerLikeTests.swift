@@ -61,4 +61,8 @@ final class FillerLikeTests: XCTestCase {
         XCTAssertEqual(SpokenCleanup.clean("Put it under budget/slash 2026."), "Put it under budget/2026.")
         XCTAssertEqual(SpokenCleanup.clean("The post gas is empty."), "The post gas is empty.")
     }
+
+    func testAnExampleKeepsItsLike() {
+        XCTAssertEqual(SpokenCleanup.clean("Things I wish I knew. Like a boring problem people will pay for."), "Things I wish I knew. Like a boring problem people will pay for.")
+    }
 }

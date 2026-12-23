@@ -71,6 +71,7 @@ enum CLI {
                 if pct % 10 == 0 { print("  \(pct)%") }
             }
             print(String(format: "Loaded %@ in %.1fs", modelID, Date().timeIntervalSince(loadStart)))
+            engine.mendMadeUpWords()
             warmUp = { await engine.warmUp() }
             try await timeFiles(files) { samples in (try await engine.transcribe(samples), nil) }
             return
