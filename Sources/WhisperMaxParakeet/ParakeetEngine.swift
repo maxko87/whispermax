@@ -31,9 +31,6 @@ public final class ParakeetEngine: @unchecked Sendable {
     public let variant: Variant
     /// Gets the text and the words the model was unsure of (lower case), and may mend some of them.
     public var mend: (@Sendable (String, Set<String>) -> String)?
-    /// Gets every word with how sure the model was of it, and may change some. Not while the model is busy
-    /// with a recording: it runs after that, so a warm-up or the next dictation never waits for it.
-    public var secondLook: (@Sendable ([SecondLook.Word]) async -> [SecondLook.Word])?
     private let manager: AsrManager
     private let decoderLayers: Int
     private let serial = Serial()
@@ -137,11 +134,7 @@ public final class ParakeetEngine: @unchecked Sendable {
             let doubted = Self.doubted(in: heard.pieces)
             return (doubted.isEmpty ? heard.text : mend(heard.text, doubted), heard.pieces)
         }
-        guard checks, let secondLook, !heard.pieces.isEmpty else { return heard.text }
-        // Mending never changes how many words there are, so what the model thought of each still fits.
-        let words = heard.text.split(separator: " ").map(String.init), sure = Self.certainties(of: heard.pieces)
-        guard words.count == sure.count else { return heard.text }
-        return await secondLook(zip(words, sure).map { SecondLook.Word($0, sure: $1) }).map(\.text).joined(separator: " ")
+        return heard.text
     }
 
     /// The words with a piece the model gave less than a 90% chance, in lower case without punctuation.
@@ -149,14 +142,12 @@ public final class ParakeetEngine: @unchecked Sendable {
         Set(words(in: pieces).filter { $0.sure < 0.9 }.map { $0.text.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted) }.filter { !$0.isEmpty })
     }
 
-    static func certainties(of pieces: [MissedSpeech.Piece]) -> [Float] { words(in: pieces).map(\.sure) }
-
     /// Whole words, each as sure as its least sure piece. Marks don't count.
-    private static func words(in pieces: [MissedSpeech.Piece]) -> [SecondLook.Word] {
-        var words: [SecondLook.Word] = []
+    private static func words(in pieces: [MissedSpeech.Piece]) -> [(text: String, sure: Float)] {
+        var words: [(text: String, sure: Float)] = []
         for piece in pieces {
             let text = piece.text.trimmingCharacters(in: CharacterSet(charactersIn: " ▁"))
-            if words.isEmpty || piece.text.first == " " || piece.text.first == "▁" { words.append(.init("")) }
+            if words.isEmpty || piece.text.first == " " || piece.text.first == "▁" { words.append((text: "", sure: 1)) }
             words[words.count - 1].text += text
             if text.contains(where: \.isLetter) { words[words.count - 1].sure = min(words[words.count - 1].sure, piece.confidence) }
         }

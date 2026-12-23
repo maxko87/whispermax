@@ -10,7 +10,6 @@ import WhisperMaxParakeet
 ///   WhisperMax --transcribe a.wav b.m4a [--model <id>] [--encoder ane|gpu] [--vocab "Acme, Kubernetes"]
 ///              [--runs 3] [--gap 30] [--clean-up] [--raw] [--live eager|long [--keep-warm]]
 ///
-/// --second-look takes a folder with the small language model that corrects misheard words.
 /// --raw also prints what the speech model wrote before any tidying.
 /// --model takes a Whisper id or parakeet-tdt-0.6b-v2 / parakeet-tdt-0.6b-v3. --runs repeats each
 /// file and reports the median. --gap waits that many seconds before each file, to see how much
@@ -73,10 +72,6 @@ enum CLI {
             }
             print(String(format: "Loaded %@ in %.1fs", modelID, Date().timeIntervalSince(loadStart)))
             engine.mendMadeUpWords()
-            if let folder = value("--second-look"), #available(macOS 15, *) {
-                await SecondLookModel.shared.prepare(from: URL(fileURLWithPath: folder))
-                engine.secondLook = { await SecondLookModel.shared.look(at: $0) }
-            }
             warmUp = { await engine.warmUp() }
             try await timeFiles(files) { samples in (try await engine.transcribe(samples), nil) }
             return
