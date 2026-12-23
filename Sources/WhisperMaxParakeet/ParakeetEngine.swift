@@ -28,6 +28,8 @@ public final class ParakeetEngine: @unchecked Sendable {
     }
 
     public let variant: Variant
+    /// Gets the text and the words the model was unsure of (lower case), and may mend some of them.
+    public var mend: (@Sendable (String, Set<String>) -> String)?
     private let manager: AsrManager
     private let decoderLayers: Int
     private let serial = Serial()
@@ -107,6 +109,7 @@ public final class ParakeetEngine: @unchecked Sendable {
         let layers = decoderLayers
         // Short recordings too: in a single pass the model can stop after the first sentence.
         let checks = variant == .englishV2
+        let mend = checks ? mend : nil
         return try await serial.run {
             var state = TdtDecoderState.make(decoderLayers: layers)
             let result = try await manager.transcribe(audio, decoderState: &state, reuse: memory?.windows)
@@ -119,14 +122,34 @@ public final class ParakeetEngine: @unchecked Sendable {
                 }
             }
             guard checks else { return result.text }
-            return await Self.addMissedSpeech(to: result, audio: audio) { part in
+            let heard = await Self.addMissedSpeech(to: result, audio: audio) { part in
                 if let known = memory?.listened(to: part) { return known }
                 var state = TdtDecoderState.make(decoderLayers: layers)
                 let heard = try await manager.transcribe(Array(audio[part]), decoderState: &state)
                 memory?.keep(heard, for: part)
                 return heard
             }
+            guard let mend else { return heard.text }
+            let doubted = Self.doubted(in: heard.pieces)
+            return doubted.isEmpty ? heard.text : mend(heard.text, doubted)
         }
+    }
+
+    /// The words with a piece the model gave less than a 90% chance, in lower case without punctuation.
+    static func doubted(in pieces: [MissedSpeech.Piece]) -> Set<String> {
+        var words = Set<String>(), word = "", sure: Float = 1
+        func finish() {
+            let bare = word.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
+            if sure < 0.9, !bare.isEmpty { words.insert(bare) }
+            (word, sure) = ("", 1)
+        }
+        for piece in pieces {
+            if piece.text.first == " " || piece.text.first == "▁" { finish() }
+            word += piece.text.trimmingCharacters(in: CharacterSet(charactersIn: " ▁"))
+            if piece.text.contains(where: \.isLetter) { sure = min(sure, piece.confidence) }
+        }
+        finish()
+        return words
     }
 
     /// The most audio the model takes in one pass.
@@ -146,7 +169,7 @@ public final class ParakeetEngine: @unchecked Sendable {
     /// pass (about 0.08 s) when there is such a stretch, up to four when much is missing, nothing otherwise.
     private static func addMissedSpeech(
         to result: ASRResult, audio: [Float], listen: @escaping @Sendable (Range<Int>) async throws -> ASRResult
-    ) async -> String {
+    ) async -> (text: String, pieces: [MissedSpeech.Piece]) {
         func pieces(_ result: ASRResult?, from offset: Double = 0) -> [MissedSpeech.Piece] {
             (result?.tokenTimings ?? []).map {
                 .init(text: $0.token, start: $0.startTime + offset, end: $0.endTime + offset, confidence: $0.confidence)
@@ -181,7 +204,7 @@ public final class ParakeetEngine: @unchecked Sendable {
             found.sort { $0.hole.index > $1.hole.index }  // from the end, so the earlier places stay right
             for (hole, words) in found { MissedSpeech.insert(words, at: hole.index, into: &text) }
         }
-        return text == original ? result.text : text.map(\.text).joined().trimmingCharacters(in: .whitespaces)
+        return (text == original ? result.text : text.map(\.text).joined().trimmingCharacters(in: .whitespaces), text)
     }
 
     /// A throwaway pass over half a second of silence (about 0.05 s of work). The Neural Engine

@@ -33,6 +33,8 @@ targetTemplates:
     sources:
       - path: Sources/WhisperMax
       - path: Resources/Assets.xcassets
+      - path: Resources/words.lzma
+        buildPhase: resources
     dependencies:
       - package: WhisperKit
         product: WhisperKit

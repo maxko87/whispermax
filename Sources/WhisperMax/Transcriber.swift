@@ -242,6 +242,9 @@ final class Transcriber: ObservableObject {
         }
         if let variant = ParakeetEngine.Variant(rawValue: id) {
             let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder, progress: report)
+            // Read the word list now, not on the first dictation that needs it.
+            Task.detached(priority: .utility) { _ = MadeUpWords.bundled }
+            engine.mend = { text, doubted in MadeUpWords.bundled?.repair(text, doubted: doubted) ?? text }
             refreshDownloaded()
             return .parakeet(engine)
         }
