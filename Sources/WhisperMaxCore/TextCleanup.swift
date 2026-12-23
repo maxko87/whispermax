@@ -165,6 +165,8 @@ public enum TextCleanup {
 
     /// True when the transcript is a stock phrase Whisper tends to produce from near silence.
     public static func isLikelyHallucination(_ text: String, speechSeconds: Double) -> Bool {
+        // A number on its own is something people say ("2025", "12:30"), and so is "dot dot dot".
+        if text.contains(where: \.isNumber) || text == "..." { return false }
         let key = text.lowercased().filter { $0.isLetter || $0.isWhitespace || $0 == "_" }
             .trimmingCharacters(in: .whitespaces)
         if key.isEmpty { return true }

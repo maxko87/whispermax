@@ -153,4 +153,16 @@ final class SpokenCleanupTests: XCTestCase {
         XCTAssertEqual(SpokenCleanup.spellOutPounds("about £40 pounds of rice"), "about 40 pounds of rice")
         XCTAssertEqual(SpokenCleanup.spellOutPounds("The £ sign costs $5."), "The £ sign costs $5.")
     }
+
+    /// Text without a single letter used to be taken for noise, so "2025" on its own was never typed.
+    func testNumbersOnTheirOwnAreTyped() {
+        for (heard, typed) in [("2025", "2025"), ("2025.", "2025."), ("12:30", "12:30"), ("415-555-0147", "415-555-0147"), ("$20", "$20"), ("7", "7"), ("50%.", "50%."), ("dot dot dot", "...")] {
+            let text = SpokenCleanup.clean(TextCleanup.clean(heard))
+            XCTAssertEqual(text, typed)
+            XCTAssertFalse(TextCleanup.isLikelyHallucination(text, speechSeconds: 0.5), heard)
+        }
+        for noise in ["", ".", "?", " - ", "you", "Thank you."] {
+            XCTAssertTrue(TextCleanup.isLikelyHallucination(noise, speechSeconds: 0.3), noise)
+        }
+    }
 }
