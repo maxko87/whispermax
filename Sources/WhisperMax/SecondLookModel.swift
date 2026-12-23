@@ -8,8 +8,6 @@ import WhisperMaxParakeet
 @available(macOS 15, *)
 final class SecondLookModel: @unchecked Sendable {
     static let shared = SecondLookModel()
-    /// Off until a model clearly fixes more than it breaks on real speech. The switch is here, not in Settings.
-    static let isOn = false
 
     private static let version = "1"
     private static let source = URL(string: "https://github.com/maxko87/whispermax/releases/download/second-look-1/second-look.zip")!
