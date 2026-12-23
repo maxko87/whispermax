@@ -33,7 +33,13 @@ public final class ParakeetEngine: @unchecked Sendable {
     public var mend: (@Sendable (String, Set<String>) -> String)?
     /// Gets every word with how sure the model was of it, and may change some. Not while the model is busy
     /// with a recording: it runs after that, so a warm-up or the next dictation never waits for it.
-    public var secondLook: (@Sendable ([SecondLook.Word]) async -> [SecondLook.Word])?
+    /// Gets every word of each new transcription with how sure the model was of it, to look at in the background.
+    /// Nothing waits for it: see `words(for:)`.
+    public var secondLook: (@Sendable ([SecondLook.Word]) -> Void)?
+    private let recentLock = NSLock()
+    private var recent: [(text: String, words: [SecondLook.Word])] = []
+    /// The words of a text this engine wrote a moment ago, with how sure it was of each.
+    public func words(for text: String) -> [SecondLook.Word]? { recentLock.withLock { recent.last { $0.text == text }?.words } }
     private let manager: AsrManager
     private let decoderLayers: Int
     private let serial = Serial()
@@ -141,7 +147,10 @@ public final class ParakeetEngine: @unchecked Sendable {
         // Mending never changes how many words there are, so what the model thought of each still fits.
         let words = heard.text.split(separator: " ").map(String.init), sure = Self.certainties(of: heard.pieces)
         guard words.count == sure.count else { return heard.text }
-        return await secondLook(zip(words, sure).map { SecondLook.Word($0, sure: $1) }).map(\.text).joined(separator: " ")
+        let looked = zip(words, sure).map { SecondLook.Word($0, sure: $1) }
+        recentLock.withLock { recent.append((heard.text, looked)); if recent.count > 12 { recent.removeFirst() } }
+        secondLook(looked)
+        return heard.text
     }
 
     /// The words with a piece the model gave less than a 90% chance, in lower case without punctuation.

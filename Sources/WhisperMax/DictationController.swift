@@ -412,7 +412,7 @@ final class DictationController {
                 throw error
             }
         }
-        let text = tidy(TextCleanup.join(result.texts))
+        let text = tidy(TextCleanup.join(await transcriber.corrected(result.texts)))
         if !result.complete {
             guard !text.isEmpty else { return .nothing("Transcription failed") }
             // The rest is still typed; say that something is missing from it.

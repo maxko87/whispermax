@@ -27,8 +27,9 @@ public enum SecondLook {
     }
 
     /// Only a doubted word or a sign of a changed mind makes a look worth it.
-    public static func isWorthIt(_ words: ArraySlice<Word>) -> Bool {
-        words.contains { isDoubted($0) } || hasSign(words.map(\.text).joined(separator: " "))
+    /// `surest`: a word only counts as doubted below this certainty; above it nothing would be changed anyway.
+    public static func isWorthIt(_ words: ArraySlice<Word>, surest: Float = 0.9) -> Bool {
+        words.contains { isDoubted($0) && $0.sure < surest } || hasSign(words.map(\.text).joined(separator: " "))
     }
 
     /// What the model reads: "Can someone review my dock{?} today?"
