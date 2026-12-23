@@ -1,17 +1,17 @@
 import Foundation
 
-/// A short tone that slides from one pitch to another, as the contents of a WAV file.
+/// A short tick, as the contents of a WAV file.
 public enum Tone {
-    public static func wav(from start: Double, to end: Double, seconds: Double, peak: Double = 0.36, rate: Int = 48_000) -> Data {
-        let count = Int(seconds * Double(rate)), tail = rate / 25
-        var samples = [Int16](), phase = 0.0
+    /// Shaped like "Tink", the Mac's own tick: in over 1.5 ms, steady for 15 ms, then gone in about 20 ms.
+    /// `stretch` makes all of that longer, as playing it slower would.
+    public static func tick(pitch: Double, stretch: Double, peak: Double, rate: Int = 48_000) -> Data {
+        let count = Int(0.05 * stretch * Double(rate)), tail = rate / 25
+        var samples = [Int16]()
         samples.reserveCapacity(count + tail)
         for i in 0..<count {
-            let done = Double(i) / Double(count), time = Double(i) / Double(rate)
-            phase += 2 * .pi * start * pow(end / start, done) / Double(rate)
-            // In over 3 ms, then dying away, and down to nothing at the end so it does not click.
-            let loudness = min(1, time / 0.003) * exp(-2.2 * done) * min(1, (1 - done) / 0.15)
-            samples.append(Int16(sin(phase) * loudness * peak * 32_767))
+            let time = Double(i) / Double(rate) / stretch * 1000
+            let loudness = min(1, time / 1.5) * (time < 15 ? 1 - 0.26 * time / 15 : 0.74 * exp(-(time - 15) / 4.6))
+            samples.append(Int16(sin(2 * .pi * pitch * Double(i) / Double(rate)) * loudness * peak * 32_767))
         }
         samples += [Int16](repeating: 0, count: tail)
 
