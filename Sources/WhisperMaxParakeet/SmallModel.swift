@@ -1,3 +1,5 @@
+// 16-bit numbers do not exist on Intel Macs, which WhisperMax does not run on, but Xcode compiles this for both.
+#if arch(arm64)
 import CoreML
 import Foundation
 import WhisperMaxCore
@@ -91,3 +93,4 @@ public final class SmallModel: @unchecked Sendable {
         }
     }
 }
+#endif
