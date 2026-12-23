@@ -46,9 +46,7 @@ public final class SmallModel: @unchecked Sendable {
                 scores = try step(read, Array(ids[from..<min(ids.count, from + chunk)]), width: chunk, had: had, keys, values)
                 had += min(chunk, ids.count - from)
             }
-            let ok = pieces.numbers(for: " ok").first.map(Int.init) ?? -1, fine = ok >= 0 ? scores[ok] : 0
-            // "ok" is the whole answer when nothing needs changing: no need to read on to the end of it.
-            if ok >= 0, scores.indices.max(by: { scores[$0] < scores[$1] }) == ok { return Answer(text: "ok", sure: fine, fine: fine) }
+            let fine = pieces.numbers(for: " ok").first.map { scores[Int($0)] } ?? 0
             var out: [Int32] = [], sure: Float = 0
             while out.count < most {
                 guard Date() < deadline, !Task.isCancelled else { return nil }

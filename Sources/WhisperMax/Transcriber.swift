@@ -337,18 +337,6 @@ final class Transcriber: ObservableObject {
         return TextCleanup.join(results.map(\.text))
     }
 
-    /// Texts the speech model just wrote, with the second look's answers where they are ready. It waits at most
-    /// `within` seconds, so the corrector never holds up typing (Parakeet with "Clean up what I say" only).
-    func corrected(_ texts: [String], within: TimeInterval = 0.03) async -> [String] {
-        guard #available(macOS 15, *), SecondLookModel.isOn, let parakeet, AppSettings.shared.cleansUpSpeech else { return texts }
-        var out: [String] = []
-        for text in texts {
-            guard let words = parakeet.words(for: text) else { out.append(text); continue }
-            out.append(await SecondLookModel.shared.look(at: words, within: within).map(\.text).joined(separator: " "))
-        }
-        return out
-    }
-
     nonisolated static func options(language: String?, englishOnly: Bool, prompt: [Int]?) -> DecodingOptions {
         let lang = englishOnly ? "en" : language
         return DecodingOptions(
@@ -390,6 +378,9 @@ extension ParakeetEngine {
     func takeSecondLook() {
         guard #available(macOS 15, *) else { return }
         Task.detached(priority: .utility) { await SecondLookModel.shared.prepare() }
-        secondLook = { words in SecondLookModel.shared.prefetch(words) }
+        secondLook = { words in
+            guard AppSettings.shared.cleansUpSpeech else { return words }
+            return await SecondLookModel.shared.look(at: words)
+        }
     }
 }

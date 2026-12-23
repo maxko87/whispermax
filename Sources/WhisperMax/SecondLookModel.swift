@@ -40,61 +40,22 @@ final class SecondLookModel: @unchecked Sendable {
         }
     }
 
-    /// The model only changes words it was less sure of than this, and is only asked when there is one (or a sign
-    /// that something was taken back).
-    static let surest: Float = 0.9
-    /// Answers being worked out, one after another: the model runs one at a time.
-    private var working: [String: Task<String?, Never>] = [:]
-    private var queue: Task<Void, Never>?
-
-    /// Starts looking at these words in the background, so the answer is ready when the dictation ends.
-    func prefetch(_ words: [SecondLook.Word]) {
-        guard let model = lock.withLock({ model }) else { return }
-        for stretch in SecondLook.stretches(of: words) {
-            let part = words[stretch]
-            guard SecondLook.isWorthIt(part, surest: Self.surest) else { continue }
-            let prompt = SecondLook.prompt(part)
-            lock.withLock {
-                guard known[prompt] == nil, working[prompt] == nil else { return }
-                let before = queue
-                let task = Task<String?, Never>.detached(priority: .utility) { [weak self] in
-                    await before?.value
-                    let answer = (try? model.answer(prompt, deadline: Date().addingTimeInterval(Self.patience)))?.text
-                    self?.lock.withLock { self?.working[prompt] = nil; if let answer { if self?.known.count ?? 0 > 60 { self?.known.removeAll() }; self?.known[prompt] = answer } }
-                    return answer
-                }
-                working[prompt] = task; queue = Task { _ = await task.value }
-            }
-        }
-    }
-
-    /// The words with every answer that is ready, waiting at most `within` seconds for ones still being worked out.
-    /// An answer that is not ready by then is left out: the text is typed as it was heard.
-    func look(at words: [SecondLook.Word], within: TimeInterval) async -> [SecondLook.Word] {
-        guard lock.withLock({ model }) != nil else { return words }
-        let until = Date().addingTimeInterval(within)
+    func look(at words: [SecondLook.Word]) async -> [SecondLook.Word] {
+        guard let model = lock.withLock({ model }) else { return words }
+        let deadline = Date().addingTimeInterval(Self.patience)
         var out: [SecondLook.Word] = []
         for stretch in SecondLook.stretches(of: words) {
-            let part = words[stretch], prompt = SecondLook.prompt(part)
-            var answer: String? = lock.withLock { known[prompt] }
-            if answer == nil, SecondLook.isWorthIt(part, surest: Self.surest), let task = lock.withLock({ working[prompt] }) {
-                answer = await Self.wait(for: task, until: until)
+            let part = words[stretch]
+            guard SecondLook.isWorthIt(part) else { out += part; continue }
+            let prompt = SecondLook.prompt(part)
+            var answer = lock.withLock { known[prompt] }
+            if answer == nil, let new = try? model.answer(prompt, deadline: deadline) {
+                answer = new.text
+                lock.withLock { if known.count > 40 { known.removeAll() }; known[prompt] = new.text }
             }
-            out += answer.map { SecondLook.apply($0, to: Array(part), surest: Self.surest) } ?? Array(part)
+            out += answer.map { SecondLook.apply($0, to: Array(part)) } ?? Array(part)
         }
         return out
-    }
-
-    private static func wait(for task: Task<String?, Never>, until: Date) async -> String? {
-        let left = until.timeIntervalSinceNow
-        guard left > 0 else { return nil }
-        return await withTaskGroup(of: String?.self) { group in
-            group.addTask { await task.value }
-            group.addTask { try? await Task.sleep(nanoseconds: UInt64(left * 1e9)); return nil }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
-        }
     }
 
     private func fetch(to folder: URL) async throws {

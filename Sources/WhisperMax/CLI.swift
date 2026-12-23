@@ -33,8 +33,6 @@ enum CLI {
 
     /// Set for Parakeet: the keep-warm pass dictation runs while recording (--live with --keep-warm).
     nonisolated(unsafe) private static var warmUp: (() async -> Void)?
-    /// --second-look: puts in the corrector's answers, waiting at most the given seconds for them.
-    nonisolated(unsafe) private static var correct: ((String, TimeInterval) async -> String)?
 
     /// --clean-up: as if "Clean up what I say" is on.
     private static func tidy(_ raw: String) -> String {
@@ -77,18 +75,10 @@ enum CLI {
             engine.mendMadeUpWords()
             if let folder = value("--second-look"), #available(macOS 15, *) {
                 await SecondLookModel.shared.prepare(from: URL(fileURLWithPath: folder))
-                engine.secondLook = { SecondLookModel.shared.prefetch($0) }
-                correct = { text, within in
-                    guard let words = engine.words(for: text) else { return text }
-                    return await SecondLookModel.shared.look(at: words, within: within).map(\.text).joined(separator: " ")
-                }
+                engine.secondLook = { await SecondLookModel.shared.look(at: $0) }
             }
             warmUp = { await engine.warmUp() }
-            try await timeFiles(files) { samples in
-                let text = try await engine.transcribe(samples)
-                // Offline the answer is waited for (--look-wait seconds); live, only as long as the app would.
-                return (await correct?(text, Double(value("--look-wait") ?? "") ?? 2) ?? text, nil)
-            }
+            try await timeFiles(files) { samples in (try await engine.transcribe(samples), nil) }
             return
         }
 
@@ -137,11 +127,6 @@ enum CLI {
     /// Runs each file through `transcribe` (raw text plus an optional timing line) and prints the
     /// cleaned text and the median time over --runs runs.
     private static func timeFiles(_ files: [String], _ transcribe: @escaping ([Float]) async throws -> (String, String?)) async throws {
-        if value("--live") == "app" {
-            let saved = correct; correct = nil
-            try await liveLikeTheApp(files, correct: saved) { try await transcribe($0).0 }
-            return
-        }
         if let live = value("--live") {
             try await liveFiles(files, policy: live == "long" ? .longOnly : .eager) { try await transcribe($0).0 }
             return
@@ -216,44 +201,6 @@ enum CLI {
             print(String(format: "%@\t%.1fs audio\t%.2fs to transcribe after release\t%d pieces during speech, waited %.2fs for them, last piece %.1fs",
                          (file as NSString).lastPathComponent, Double(samples.count) / Double(rate), total, pieces, waited, Double(rest.count) / Double(rate)))
             print("  → \(tidy(TextCleanup.join(parts)))")
-        }
-    }
-
-    /// --live app: replays each file in real time and transcribes ahead at pauses, as DictationController does for
-    /// dictations under 20 seconds; at the end of the audio (the key let go) a pass starts unless the last one is
-    /// still current, and the time until its text is there is the wait.
-    private static func liveLikeTheApp(_ files: [String], correct: ((String, TimeInterval) async -> String)?, _ transcribe: @escaping ([Float]) async throws -> String) async throws {
-        let rate = AudioAnalysis.sampleRate
-        final class Pass: @unchecked Sendable { var task: Task<String?, Never>?; var done = true }
-        for file in files {
-            let samples = try AudioRecorder.loadFile(URL(fileURLWithPath: file))
-            var ahead = LookAhead(), passes = 0
-            let pass = Pass(), start = Date()
-            func begin(upTo total: Int) {
-                let audio = Array(samples[0..<total]), recent = Array(samples[max(0, total - LookAhead.contextSamples)..<total])
-                guard AudioAnalysis.hasSpeech(AudioAnalysis.summarize(audio)) else { return }
-                ahead.started(committed: 0, recent: recent, total: total); passes += 1; pass.done = false
-                let task = Task<String?, Never> { let t = try? await transcribe(audio); pass.done = true; return t }
-                pass.task = task
-            }
-            while true {
-                let available = min(samples.count, Int(Date().timeIntervalSince(start) * Double(rate)))
-                if available >= samples.count { break }
-                let recent = Array(samples[max(0, available - LookAhead.contextSamples)..<available])
-                if pass.done, available > rate / 2, ahead.isDue(committed: 0, recent: recent, total: available) { begin(upTo: available) }
-                try await Task.sleep(nanoseconds: 50_000_000)
-            }
-            // The key is let go here.
-            let released = Date(), recent = Array(samples.suffix(LookAhead.contextSamples))
-            if !ahead.isCurrent(committed: 0, recent: recent, total: samples.count) {
-                if !pass.done { _ = await pass.task?.value }
-                begin(upTo: samples.count)
-            }
-            var text = await pass.task?.value ?? nil
-            if let raw = text, let correct { text = await correct(raw, Double(value("--look-wait") ?? "") ?? 0.03) }
-            let waited = Date().timeIntervalSince(released)
-            print(String(format: "%@\t%.1fs audio\t%.2fs to transcribe after release\t%d passes during speech", (file as NSString).lastPathComponent, Double(samples.count) / Double(rate), waited, passes))
-            print("  → \(tidy(text ?? ""))")
         }
     }
 
