@@ -19,6 +19,7 @@ def plain(s):
     return " ".join(NUM.get(w,w) for w in s.split())
 def right(t,x): return plain(t) in {plain(o) for o in x["ok"]+[x["ok"][0]]} or (not re.search(r"[/@_\\]|\w\.\w|--",t+x["ok"][0]) and any(normalize(t)==normalize(o) and normalize(o) for o in x["ok"]))
 if __name__=="__main__":
+    if len(sys.argv)>2 and sys.argv[2]=="show": del sys.argv[2]   # "judge.py OUT.txt show numbers", as the README says
     O=read(sys.argv[1]); by=collections.defaultdict(list)
     for k,o in O.items():
         i=k.rsplit("-",1)[0]; o["ok"]=right(o["text"],C[i]); by[i].append((k,o))
