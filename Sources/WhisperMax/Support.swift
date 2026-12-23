@@ -232,13 +232,16 @@ final class Updater: ObservableObject {
 }
 
 enum Sounds {
-    static func start() { play("Tink", volume: 0.22) }
-    static func stop() { play("Pop", volume: 0.18) }
+    static func start() { play(NSSound(named: "Tink")?.copy() as? NSSound, volume: 0.22) }
+    /// Falls in pitch, so that off never sounds like on ("Tink" is a tick at about 700 Hz).
+    static func stop() { play(NSSound(data: falling), volume: 0.24) }
     /// The microphone gave up while the user may be looking elsewhere.
-    static func error() { play("Basso", volume: 0.2) }
+    static func error() { play(NSSound(named: "Basso")?.copy() as? NSSound, volume: 0.2) }
 
-    private static func play(_ name: String, volume: Float) {
-        guard AppSettings.shared.playSounds, let sound = NSSound(named: NSSound.Name(name))?.copy() as? NSSound else { return }
+    private static let falling = Tone.wav(from: 620, to: 400, seconds: 0.09)
+
+    private static func play(_ sound: NSSound?, volume: Float) {
+        guard AppSettings.shared.playSounds, let sound else { return }
         sound.volume = volume
         sound.play()
     }

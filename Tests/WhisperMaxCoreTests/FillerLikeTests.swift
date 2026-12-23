@@ -54,4 +54,11 @@ final class FillerLikeTests: XCTestCase {
         XCTAssertEqual(SpokenCleanup.clean("Send the newsletter this week, actually next week."), "Send the newsletter next week.")
         XCTAssertEqual(SpokenCleanup.clean("Pick me up at 6:15, sorry, 6.50."), "Pick me up at 6:50.")
     }
+
+    func testToolNamesTheSpeechModelMisspells() {
+        XCTAssertEqual(TextCleanup.clean("We're on date FNS version 3."), "We're on date-fns version 3.")
+        XCTAssertEqual(TextCleanup.clean("Use postgas for storage."), "Use Postgres for storage.")
+        XCTAssertEqual(TextCleanup.clean("Put it under budget/slash 2026."), "Put it under budget/2026.")
+        XCTAssertEqual(TextCleanup.clean("The post gas is empty."), "The post gas is empty.")
+    }
 }

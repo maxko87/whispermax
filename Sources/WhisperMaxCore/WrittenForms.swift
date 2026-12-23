@@ -32,7 +32,8 @@ enum WrittenForms {
     }
 
     static func write(_ text: String) -> String {
-        let text = commandNames(text)
+        // The speech model sometimes writes both: "budget/slash 2026".
+        let text = commandNames(Rewrite.sub(#"(?<=[a-z0-9])/slash (?=[a-z0-9])"#, "/", text))
         guard Rewrite.matches(trigger, text) else { return text }
         var out = commandLine(text)
         // "example dot com", "jane dot doe at": first the domain, then what stands before it.
@@ -158,7 +159,7 @@ enum WrittenForms {
     private static let names: [(String, String)] = [
         (#"fast ?api"#, "FastAPI"), (#"web socket"#, "WebSocket"), (#"web sockets"#, "WebSockets"), (#"type script(?! (?:pages?|on|in|by|lines)\b)"#, "TypeScript"),
         (#"java script"#, "JavaScript"), (#"docker ?file"#, "Dockerfile"), (#"docker compose"#, "Docker Compose"), (#"(?:git|get) hub(?! ?caps?\b)"#, "GitHub"), (#"git lab"#, "GitLab"),
-        (#"post ?gres"#, "Postgres"), (#"post ?gre ?sql|post ?gres ?q ?l"#, "PostgreSQL"), (#"my sequel|(?<=\b(?:to|from|in|use|using|on|and) )my SQL(?= (?:to|database|server|table|and|over)\b)"#, "MySQL"), (#"reddis"#, "Redis"), (#"es lint"#, "ESLint"), (#"versel|versal(?! studios?\b)|ver cell"#, "Vercel"), (#"cooper ?net(?:ties|es|ies)"#, "Kubernetes"), (#"data ?dog"#, "Datadog"),
+        (#"post ?gres|postgas"#, "Postgres"), (#"date ?fns|date f\.?n\.?s"#, "date-fns"), (#"vyte"#, "Vite"), (#"post ?gre ?sql|post ?gres ?q ?l"#, "PostgreSQL"), (#"my sequel|(?<=\b(?:to|from|in|use|using|on|and) )my SQL(?= (?:to|database|server|table|and|over)\b)"#, "MySQL"), (#"reddis"#, "Redis"), (#"es lint|slint(?= (?:config|rules?|errors?|warnings?|plugin)\b)"#, "ESLint"), (#"versel|versal(?! studios?\b)|ver cell"#, "Vercel"), (#"cooper ?net(?:ties|es|ies)"#, "Kubernetes"), (#"data ?dog"#, "Datadog"),
         (#"graph ?q ?l"#, "GraphQL"), (#"jason(?= (?:file|object|payload|response|schema|body|blob|parser|string|field|format|array|output)s?\b)|(?<=\b(?:returns|valid|parse|parses|nested|raw) )jason(?!')"#, "JSON"), (#"next ?js|next dot js|next j's"#, "Next.js"), (#"node ?js|node dot js"#, "Node.js"), (#"open ai"#, "OpenAI"),
         (#"chat ?g ?p ?t"#, "ChatGPT"), (#"kuber ?net(?:es|ies)"#, "Kubernetes"), (#"mongo ?d ?b"#, "MongoDB"), (#"dynamo ?d ?b"#, "DynamoDB"),
         (#"red is (?=cache|cluster|instance|server)"#, "Redis "), (#"tail ?wind css"#, "Tailwind CSS"), (#"supa ?base|super ?base"#, "Supabase"), (#"fire ?base"#, "Firebase"),
