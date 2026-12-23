@@ -137,9 +137,28 @@ enum SpokenCode {
         return Rewrite.sub(#"(?<=\w) pipe (?=(?:grep|jq|head|tail|wc|sort|uniq|xargs|less|sed|awk|tee|pbcopy)\b)"#, " | ", out)
     }
 
+    /// Function and property names, once it is clear from a file or a language that this is code.
+    private static func identifiers(_ text: String) -> String {
+        // "billing.t's"
+        var out = Rewrite.sub(#"(?<=\w\.)([tj])'s\b"#, "$1s", text)
+        // "the calculate prorated amount function", where a file or a language was named.
+        if Rewrite.matches(#"\w(?:\.| dot )(?:tsx?|jsx?|mjs|swift|java|kt)\b|\b(?:javascript|typescript|react|swift|java|kotlin|next\.?js|node)\b"#, out) {
+            out = Rewrite.sub(#"\b(the|a|my|our|this|that|called|named) ((?:"# + verb + #")(?: [a-z]+){1,3}) (?=(?:function|method|hook|helper|handler)\b)"#, out) { m in
+                let w = m[2].lowercased().split(separator: " ").map(String.init)
+                return Rewrite.matches(#"\b(?:the|a|an|to|of|for|in|new|old)\b"#, m[2]) ? m[0] : m[1] + " " + w[0] + w.dropFirst().map(\.capitalized).joined() + " "
+            }
+            // "plan.start date"
+            out = Rewrite.sub(#"\b([a-z]\w*)(?:\.| dot )([a-z]+) (date|id|name|count|type|time|url|key|at)\b"#, out) { m in
+                Rewrite.matches(#"^(?:"# + ext + "|" + tld + #")$"#, m[2]) ? m[0] : m[1] + "." + m[2] + m[3].prefix(1).uppercased() + m[3].dropFirst().lowercased()
+            }
+            out = Rewrite.sub(#"\b(returns?|returned|returning|is|gives?|shows?|get|getting|or|be|to) NAND\b"#, "$1 NaN", out)
+        }
+        return out
+    }
+
     /// What can only be put together once names and files are written: "console.log (error)".
     static func join(_ text: String) -> String {
-        var out = text
+        var out = identifiers(text)
         if out.contains("\u{6}") {
             // "handle submit ()", "array dot map ()"
             out = Rewrite.sub(#"\b((?:handle|get|set|fetch|on|use|is|has|load|save|create|update|delete|render|parse|format|validate|send|reset|toggle|open|close|init|start|stop|clear|add|remove)(?: [a-z]+){1,2}) \x{6}\(\)"#, out) { m in
@@ -176,18 +195,6 @@ enum SpokenCode {
         // "review my dock": people read and share documents, not docks.
         out = Rewrite.sub(#"\b((?:review|edit|share|shared|proofread|comment on|commented on|reviewed|edited|drafted|draft|link|linked|read)\s+(?:my|the|your|this|that|our|their|his|her|a)\s+(?:\w+\s+)?)(dock)(s?)(?=\s*[.,?!]|$|\s+(?:today|tomorrow|before|when|and|please|by|this|if|so|again|with|tonight|now|i|we|that|later|once|first)\b)"#, "$1doc$3", out)
         out = Rewrite.sub(#"\b((?:check|in|see|per|from|read|update) the )docks(?=\s+(?:for|say|says|on|about|i|we|they|page|site|and see)\b|[,.?!]|$)(?=.*\b(?:api|code|config\w*|install\w*|function|version|feature|setup|endpoint|library|error|team|syntax|flags?|how)\b)"#, "$1docs", out)
-        // "the calculate prorated amount function", where a file or a language was named.
-        if Rewrite.matches(#"\w(?:\.| dot )(?:tsx?|jsx?|mjs|swift|java|kt)\b|\b(?:javascript|typescript|react|swift|java|kotlin|next\.?js|node)\b"#, out) {
-            out = Rewrite.sub(#"\b(the|a|my|our|this|that|called|named) ((?:"# + verb + #")(?: [a-z]+){1,3}) (?=(?:function|method|hook|helper|handler)\b)"#, out) { m in
-                let w = m[2].lowercased().split(separator: " ").map(String.init)
-                return Rewrite.matches(#"\b(?:the|a|an|to|of|for|in|new|old)\b"#, m[2]) ? m[0] : m[1] + " " + w[0] + w.dropFirst().map(\.capitalized).joined() + " "
-            }
-            // "plan.start date"
-            out = Rewrite.sub(#"\b([a-z]\w*)(?:\.| dot )([a-z]+) (date|id|name|count|type|time|url|key|at)\b"#, out) { m in
-                Rewrite.matches(#"^(?:"# + ext + "|" + tld + #")$"#, m[2]) ? m[0] : m[1] + "." + m[2] + m[3].prefix(1).uppercased() + m[3].dropFirst().lowercased()
-            }
-            out = Rewrite.sub(#"\b(returns?|returned|returning|is|gives?|shows?|get|getting|or|be|to) NAND\b"#, "$1 NaN", out)
-        }
         return Rewrite.sub(#"\breact query\b"#, "React Query", out)
     }
 }
