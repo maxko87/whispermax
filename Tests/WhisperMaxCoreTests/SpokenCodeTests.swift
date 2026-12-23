@@ -32,6 +32,7 @@ final class SpokenCodeTests: XCTestCase {
         check([
             ("Move the fetch into a use effect hook.", "Move the fetch into a useEffect hook."),
             ("In billing.ts, the calculate prorated amount function returns NAND.", "In billing.ts, the calculateProratedAmount function returns NaN."),
+            ("In billing dot ts, the calculate prorated amount function uses plan dot start date.", "In billing.ts, the calculateProratedAmount function uses plan.startDate."),
             ("Geek push to the main branch.", "git push to the main branch."),
             ("Run git log dash dash one line.", "Run git log --oneline."),
             ("Do a git reset dash dash hard head tilde one.", "Do a git reset --hard HEAD~1."),

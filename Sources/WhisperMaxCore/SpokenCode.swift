@@ -6,7 +6,7 @@ import Foundation
 enum SpokenCode {
     private static let ext = "py|tsx?|jsx?|mjs|json|ya?ml|toml|md|txt|csv|sql|html|s?css|swift|go|rs|rb|java|kt|cpp|php|sh|env|lock|log|pdf|xml|ini|conf|ipynb|plist"
     private static let tld = "com|org|net|io|ai|dev|app|co|edu|gov|us|uk|ca|me|xyz|sh|tech"
-    private static let cue = #"\b(?:slash|dash|underscore|equals|semicolon|asterisks?|hash ?tag|(?:open|close|left|right) (?:paren\w*|brac\w+|curly|angle|square)|use (?:effect|state|memo|callback|ref|context|reducer|query)|geek|jeek|pseudo|dock|docks|cursor|functions?|methods?|hooks?|helper|\w+\.[a-z]+ (?:date|id|name|count|type|time|url|key|at))\b|\. [A-Z]?[a-z]+ at [\w-]+\.(?:"# + tld + #")\b|\.(?:env|jit|git)|vike\.|react query|ampersand|tilde|backslash|\bpipe\b|\bchmod|\bcolon\b|read me dot|\w dot \w|\w\.\w+ dot"#
+    private static let cue = #"\b(?:slash|dash|underscore|equals|semicolon|asterisks?|hash ?tag|(?:open|close|left|right) (?:paren\w*|brac\w+|curly|angle|square)|use (?:effect|state|memo|callback|ref|context|reducer|query)|geek|jeek|pseudo|dock|docks|cursor|functions?|methods?|hooks?|helper|\w+(?:\.| dot )[a-z]+ (?:date|id|name|count|type|time|url|key|at))\b|\. [A-Z]?[a-z]+ at [\w-]+\.(?:"# + tld + #")\b|\.(?:env|jit|git)|vike\.|react query|ampersand|tilde|backslash|\bpipe\b|\bchmod|\bcolon\b|read me dot|\w dot \w|\w\.\w+ dot"#
 
     /// "slash search question mark q equals shoes": before the question mark is taken for the end of a sentence.
     static func queries(_ text: String) -> String {
@@ -177,13 +177,13 @@ enum SpokenCode {
         out = Rewrite.sub(#"\b((?:review|edit|share|shared|proofread|comment on|commented on|reviewed|edited|drafted|draft|link|linked|read)\s+(?:my|the|your|this|that|our|their|his|her|a)\s+(?:\w+\s+)?)(dock)(s?)(?=\s*[.,?!]|$|\s+(?:today|tomorrow|before|when|and|please|by|this|if|so|again|with|tonight|now|i|we|that|later|once|first)\b)"#, "$1doc$3", out)
         out = Rewrite.sub(#"\b((?:check|in|see|per|from|read|update) the )docks(?=\s+(?:for|say|says|on|about|i|we|they|page|site|and see)\b|[,.?!]|$)(?=.*\b(?:api|code|config\w*|install\w*|function|version|feature|setup|endpoint|library|error|team|syntax|flags?|how)\b)"#, "$1docs", out)
         // "the calculate prorated amount function", where a file or a language was named.
-        if Rewrite.matches(#"\w\.(?:tsx?|jsx?|mjs|swift|java|kt)\b|\b(?:javascript|typescript|react|swift|java|kotlin|next\.?js|node)\b"#, out) {
+        if Rewrite.matches(#"\w(?:\.| dot )(?:tsx?|jsx?|mjs|swift|java|kt)\b|\b(?:javascript|typescript|react|swift|java|kotlin|next\.?js|node)\b"#, out) {
             out = Rewrite.sub(#"\b(the|a|my|our|this|that|called|named) ((?:"# + verb + #")(?: [a-z]+){1,3}) (?=(?:function|method|hook|helper|handler)\b)"#, out) { m in
                 let w = m[2].lowercased().split(separator: " ").map(String.init)
                 return Rewrite.matches(#"\b(?:the|a|an|to|of|for|in|new|old)\b"#, m[2]) ? m[0] : m[1] + " " + w[0] + w.dropFirst().map(\.capitalized).joined() + " "
             }
             // "plan.start date"
-            out = Rewrite.sub(#"\b([a-z]\w*)\.([a-z]+) (date|id|name|count|type|time|url|key|at)\b"#, out) { m in
+            out = Rewrite.sub(#"\b([a-z]\w*)(?:\.| dot )([a-z]+) (date|id|name|count|type|time|url|key|at)\b"#, out) { m in
                 Rewrite.matches(#"^(?:"# + ext + "|" + tld + #")$"#, m[2]) ? m[0] : m[1] + "." + m[2] + m[3].prefix(1).uppercased() + m[3].dropFirst().lowercased()
             }
             out = Rewrite.sub(#"\b(returns?|returned|returning|is|gives?|shows?|get|getting|or|be|to) NAND\b"#, "$1 NaN", out)
