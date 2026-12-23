@@ -10,9 +10,9 @@ enum WrittenForms {
 
     static func write(_ text: String) -> String {
         guard Rewrite.matches(trigger, text) else { return text }
-        var out = text
+        var out = commandLine(text)
         // "example dot com", "jane dot doe at": first the domain, then what stands before it.
-        out = Rewrite.sub(#"\b([a-z0-9-]+)\s+dot\s+(?=(?:[a-z0-9-]+\s+dot\s+)?(?:"# + tld + #")\b)"#, "$1.", out)
+        out = Rewrite.sub(#"\b(?!(?:a|an|the|this|that|every|another|his|her|their|our|of|former|big|old|late)\s)([a-z0-9-]+)\s+dot\s+(?=(?:[a-z0-9-]+\s+dot\s+)?(?:"# + tld + #")\b)"#, "$1.", out)
         let domain = #"((?:[a-z0-9-]+\.)+(?:"# + tld + #"))\b"#
         // jane dot doe at example.com; jane underscore doe at example.com
         out = Rewrite.sub(#"\b([a-z0-9]+(?:(?:\s+(?:dot|underscore|dash|hyphen|plus)\s+|[._-])[a-z0-9]+)+)\s+at\s+"# + domain, out) {
@@ -23,20 +23,41 @@ enum WrittenForms {
         out = Rewrite.sub(#"\b((?:e-?mail(?: address)?(?: is|:)?|(?:me|us|him|her|them|out) at|(?:send|sent|forward|forwarded|email|emailed|write|copy|cc|reply)(?: \w+){0,5}? to|cc|address is|it's|contact|ping)\s+)([a-z]+)\s+at\s+"# + domain, out) {
             notLocal.contains($0[2].lowercased()) ? $0[0] : $0[1] + $0[2].lowercased() + "@" + $0[3].lowercased()
         }
+        // Nothing but the address: "sam at example.com".
+        out = Rewrite.sub(#"^\s*([a-z]+)\s+at\s+"# + domain + #"[.]?\s*$"#, out) {
+            notLocal.contains($0[1].lowercased()) ? $0[0] : $0[1].lowercased() + "@" + $0[2].lowercased()
+        }
+        // https colon slash slash docs.example.com
+        out = Rewrite.sub(#"\b(https?)\s+colon\s+(?:slash|/)\s*(?:slash|/)?\s*(?=[a-z0-9])"#, out) { $0[1].lowercased() + "://" }
         // acme.com slash pricing slash teams
         out = Rewrite.sub(#"\b"# + domain + #"((?:\s*(?:forward\s+)?(?:slash|/)\s*[a-z0-9][a-z0-9-]*(?:\s+dash\s+[a-z0-9]+)*)+)"#, out) {
             $0[1].lowercased() + joined(slashed($0[2])).lowercased()
         }
+        out = Rewrite.sub(#"(https?://\S+|"# + domain + #"/\S+)\s+question mark\s+(\w+)\s+equals\s+(\w+)"#, out) { $0[1] + "?" + $0[3].lowercased() + "=" + $0[4].lowercased() }
         out = Rewrite.sub(#"\b([a-z0-9]+(?:\s+dash\s+[a-z0-9]+)+)(?=\s+dot\s+(?:"# + ext + #")\b)"#, out) { joined($0[1]).lowercased() }
+        out = Rewrite.sub(#"\blocal host(?=\s*(?:colon|:)\s*\d)"#, "localhost", out)
+        out = Rewrite.sub(#"\b(https?)\s+(?=localhost\b)"#, out) { $0[1].lowercased() + "://" }
         out = Rewrite.sub(#"\blocalhost\s+colon\s+(\d+)((?:\s+slash\s+[a-z0-9_-]+)*)"#, out) { "localhost:" + $0[1] + slashed($0[2]).lowercased() }
+        // src slash components slash button; feature slash dark dash mode
+        out = Rewrite.sub(#"\b(?<!\bslash )(source|src|app|api|lib|docs|etc|usr|var|tmp|bin|packages|tests?|components|utils|services|public|assets|scripts|config|feature|feat|fix|bugfix|hotfix|chore|release|refactor|origin|upstream)((?:\s+slash\s+[a-z0-9_.-]+(?:\s+dash\s+[a-z0-9]+)*)+)"#, out) {
+            $0[1].lowercased() + joined(slashed($0[2])).lowercased()
+        }
         out = Rewrite.sub(#"\bslash\s+((?:var|etc|usr|tmp|home|opt|users|api|dev|bin)(?:\s+slash\s+[a-z0-9_.-]+)*)"#, out) { "/" + slashed($0[1]).lowercased() }
         // cd dot dot slash source
         out = Rewrite.sub(#"\b(?:dot dot slash\s+)+"#, out) { String(repeating: "../", count: $0[0].components(separatedBy: "slash").count - 1) }
-        // src slash components slash button
-        out = Rewrite.sub(#"\b(source|src|app|api|lib|docs|etc|usr|var|tmp|bin|packages|tests?|components|utils|services|public|assets|scripts|config)((?:\s+slash\s+[a-z0-9_.-]+)+)"#, out) {
-            $0[1].lowercased() + slashed($0[2])
+        // stripe underscore customer underscore id; "to underscore the point" is a verb.
+        out = Rewrite.sub(#"\bunderscore underscore ([a-z0-9]+) underscore underscore\b"#, out) { "__" + $0[1].lowercased() + "__" }
+        out = Rewrite.sub(#"\b(?!(?:to|we|i|they|you|he|she|it|that|this|which|should|would|will|can|could|must|and|really|only|just|really)\s+underscore\b(?!.*\bunderscore\b.*\bunderscore\b))([a-z0-9]+)((?:\s+underscore\s+(?!(?:the|a|an|this|that|how|why|our|your|his|her|their|my|what)\b)[a-z0-9]+)+)\b"#, out) {
+            ($0[1] + $0[2].replacingOccurrences(of: #"\s+underscore\s+"#, with: "_", options: [.regularExpression, .caseInsensitive])).lowercased()
         }
-        out = Rewrite.sub(#"\b([a-z0-9]+)\s+underscore\s+([a-z0-9]+)\b"#, out) { ($0[1] + "_" + $0[2]).lowercased() }
+        // dot env, dot env dot local, dot gitignore: files whose name starts with the dot
+        out = Rewrite.sub(#"(^|\s|/)dot\s+(env(?:(?:\s+dot\s+|\.)(?:local|example|production|development|test|staging))?|gitignore|zshrc|bashrc|bash_profile|npmrc|nvmrc|dockerignore|prettierrc|eslintrc|editorconfig)\b"#, out) {
+            $0[1] + "." + $0[2].lowercased().replacingOccurrences(of: " dot ", with: ".")
+        }
+        out = Rewrite.sub(#"(\.env)\s+dot\s+(local|example|production|development|test|staging)\b"#, out) { $0[1] + "." + $0[2].lowercased() }
+        out = Rewrite.sub(#"\b(in|to|the|of|and|a|into|from|with|our|my|your)\.(env|gitignore)\b"#, "$1 .$2", out)
+        // A text file, but only at the end of a path: "/users/sam/notes dot text".
+        out = Rewrite.sub(#"(/[\w.-]+)\s+dot\s+text\b"#, "$1.txt", out)
         // config dot yaml, dot env
         out = Rewrite.sub(#"\b([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)\s+dot\s+("# + ext + #")\b"#, out) {
             let name = $0[1], kind = $0[2].lowercased()
@@ -46,8 +67,53 @@ enum WrittenForms {
         }
         out = Rewrite.sub(#"\b(\d+(?:\.\d+)?)\s+(?:megs|mega ?bytes)\b"#, "$1 MB", out)
         out = Rewrite.sub(#"\b(\d+(?:\.\d+)?)\s+(?:gigs|giga ?bytes)\b"#, "$1 GB", out)
+        // "returns 5.02 bad gateway"
+        out = Rewrite.sub(#"\b([45])\.(0\d)(?=\s+(?:errors?|bad gateway|not found|status|gateway|responses?|forbidden|service)\b)"#, "$1$2", out)
+        out = Rewrite.sub(#"\b((?:camel|pascal|snake|kebab)) case ((?!(?:for|in|when|not|is|names?|naming|variables?|or|and|to|like|style|instead|everywhere|here|please|the|a|on|by|with|keys?|fields?|properties|functions?|as|if|but)\b)[a-z0-9]+(?: [a-z0-9]+){1,4})(?=[.,;!?]|$)"#, out) { cased($0[2], $0[1].lowercased()) }
         for (pattern, name) in names { out = Rewrite.sub(#"\b"# + pattern + #"\b"#, NSRegularExpression.escapedTemplate(for: name), out) }
-        return out
+        return bareName(out)
+    }
+
+    private static func cased(_ words: String, _ style: String) -> String {
+        let w = words.lowercased().split(separator: " ").map(String.init)
+        switch style {
+        case "snake": return w.joined(separator: "_")
+        case "kebab": return w.joined(separator: "-")
+        case "pascal": return w.map(\.capitalized).joined()
+        default: return w[0] + w.dropFirst().map(\.capitalized).joined()
+        }
+    }
+
+    /// A file name, address or path said alone is not a sentence: no capital, no full stop.
+    private static func bareName(_ text: String) -> String {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard !t.contains(" "), Rewrite.matches(#"^(?:[~.]{0,2}/)?[\w./@:~+-]+$"#, t),
+              Rewrite.matches(#"[\w]\.(?:"# + ext + "|" + tld + #")[.]?$|^(?:https?:|localhost|[~.]{0,2}/|--?\w|\.\w)|\w/\w|\w@\w|_"#, t) else { return text }
+        let name = t.hasSuffix(".") && !t.hasSuffix("..") ? String(t.dropLast()) : t
+        let rest = name.dropFirst().prefix { $0 != "." && $0 != "/" }
+        return rest.contains(where: \.isUppercase) || ["readme", "dockerfile", "makefile", "license"].contains(where: { name.lowercased().hasPrefix($0) }) ? name : name.prefix(1).lowercased() + name.dropFirst()
+    }
+
+    private static let commands = "git|docker|npm|npx|yarn|pnpm|pip|brew|curl|grep|ls|rm|cp|mv|cd|chmod|sudo|kubectl|python|node|cargo|swift|tar|ssh|make|terraform|aws|gcloud"
+
+    /// Flags and folders said to a terminal: "git commit dash m", "dash dash no dash cache", "cd dot dot".
+    private static func commandLine(_ text: String) -> String {
+        guard Rewrite.matches(#"\b(?:dash|tilde|dot|[a-z]+-[a-z]{1,2})\b"#, text) else { return text }
+        var out = Rewrite.sub(#"(^|\s)(?:dash dash|double dash)\s+([a-z0-9]+(?:\s+dash\s+[a-z0-9]{2,})*)\b"#, text) { $0[1] + "--" + joined($0[2]).lowercased() }
+        out = Rewrite.sub(#"\btilde\s+slash\s+"#, "~/", out)
+        out = Rewrite.sub(#"(?<!\bdot)(^|\s)dot slash\s+(?=[a-z0-9])"#, out) { $0[1] + "./" }
+        guard Rewrite.matches(#"\b(?:"# + commands + #"|c d)\b"#, out) else { return out }
+        out = Rewrite.sub(#"\bc ?d\s+dot dot\b(?!\s+slash)[.]?"#, out) { _ in "cd \u{4}\u{4}" }
+        out = Rewrite.sub(#"\b(git add) dot(?=[.,]?$|\s+(?:and|then)\b)[.]?"#, out) { $0[1].lowercased() + " \u{4}" }
+        // One to three letters after "dash", behind a command in the same sentence.
+        out = Rewrite.sub(#"\b((?:"# + commands + #")\b[^.!?]*?)\s+dash\s+([a-z]{1,2})\b(?!')"#, out) { flag($0) }
+        out = Rewrite.sub(#"\b((?:"# + commands + #")\b[^.!?]*?)\s+dash\s+([a-z]{1,2})\b(?!')"#, out) { flag($0) }
+        out = Rewrite.sub(#"\b(rm|commit|checkout|ls|curl|grep)-([a-z]{1,2})\b"#, out) { $0[1] + " -" + ($0[1].lowercased() == "curl" ? $0[2].uppercased() : $0[2].lowercased()) }
+        return Rewrite.sub(#"\bch[ie]?mod ?(\d{3,4})\b"#, "chmod $1", out)
+    }
+
+    private static func flag(_ m: [String]) -> String {
+        m[1] + " -" + (Rewrite.matches(#"\bcurl\b"#, m[1]) && m[2].count == 1 && "xhd".contains(m[2].lowercased()) && m[2].lowercased() != "d" ? m[2].uppercased() : m[2].lowercased())
     }
 
     private static let notLocal: Set<String> = ["it", "me", "us", "them", "him", "her", "this", "that", "pricing", "look", "page", "site", "docs", "available", "live", "back", "available", "up", "one", "everything", "something", "account", "online"]
@@ -68,16 +134,16 @@ enum WrittenForms {
     private static let names: [(String, String)] = [
         (#"fast ?api"#, "FastAPI"), (#"web socket"#, "WebSocket"), (#"web sockets"#, "WebSockets"), (#"type script(?! (?:pages?|on|in|by|lines)\b)"#, "TypeScript"),
         (#"java script"#, "JavaScript"), (#"docker ?file"#, "Dockerfile"), (#"docker compose"#, "Docker Compose"), (#"(?:git|get) hub(?! ?caps?\b)"#, "GitHub"), (#"git lab"#, "GitLab"),
-        (#"post ?gres"#, "Postgres"), (#"post ?gre ?sql|post ?gres ?q ?l"#, "PostgreSQL"), (#"my sequel|(?<=\b(?:to|from|in|use|using|on|and) )my SQL(?= (?:to|database|server|table|and|over)\b)"#, "MySQL"), (#"reddis"#, "Redis"), (#"es lint"#, "ESLint"), (#"versel|ver cell"#, "Vercel"), (#"cooper ?net(?:ties|es|ies)"#, "Kubernetes"), (#"data ?dog"#, "Datadog"),
-        (#"graph ?q ?l"#, "GraphQL"), (#"jason(?= (?:file|object|payload|response|schema|body|blob|parser|string|field|format|array|output)s?\b)|(?<=\b(?:returns|valid|parse|parses|nested|raw) )jason(?!')"#, "JSON"), (#"next ?js|next dot js"#, "Next.js"), (#"node ?js|node dot js"#, "Node.js"), (#"open ai"#, "OpenAI"),
+        (#"post ?gres"#, "Postgres"), (#"post ?gre ?sql|post ?gres ?q ?l"#, "PostgreSQL"), (#"my sequel|(?<=\b(?:to|from|in|use|using|on|and) )my SQL(?= (?:to|database|server|table|and|over)\b)"#, "MySQL"), (#"reddis"#, "Redis"), (#"es lint"#, "ESLint"), (#"versel|versal(?! studios?\b)|ver cell"#, "Vercel"), (#"cooper ?net(?:ties|es|ies)"#, "Kubernetes"), (#"data ?dog"#, "Datadog"),
+        (#"graph ?q ?l"#, "GraphQL"), (#"jason(?= (?:file|object|payload|response|schema|body|blob|parser|string|field|format|array|output)s?\b)|(?<=\b(?:returns|valid|parse|parses|nested|raw) )jason(?!')"#, "JSON"), (#"next ?js|next dot js|next j's"#, "Next.js"), (#"node ?js|node dot js"#, "Node.js"), (#"open ai"#, "OpenAI"),
         (#"chat ?g ?p ?t"#, "ChatGPT"), (#"kuber ?net(?:es|ies)"#, "Kubernetes"), (#"mongo ?d ?b"#, "MongoDB"), (#"dynamo ?d ?b"#, "DynamoDB"),
-        (#"red is (?=cache|cluster|instance|server)"#, "Redis "), (#"tail ?wind css"#, "Tailwind CSS"), (#"supa ?base"#, "Supabase"), (#"fire ?base"#, "Firebase"),
+        (#"red is (?=cache|cluster|instance|server)"#, "Redis "), (#"tail ?wind css"#, "Tailwind CSS"), (#"supa ?base|super ?base"#, "Supabase"), (#"fire ?base"#, "Firebase"),
         (#"pie torch|py torch"#, "PyTorch"), (#"num pie|num py"#, "NumPy"), (#"py test"#, "pytest"), (#"pi ?dantic|pie dantic"#, "Pydantic"),
         (#"terra form"#, "Terraform"), (#"web ?hook"#, "webhook"), (#"web ?hooks"#, "webhooks"), (#"vs code"#, "VS Code"), (#"x code"#, "Xcode"),
         (#"get ignore|git ignore"#, ".gitignore"), (#"get rebase"#, "git rebase"), (#"get stash"#, "git stash"),
     ]
 
-    private static let trigger: String = #"\b(?:dot|colon|slash|underscore|megs|megabytes|mega bytes|gigs|gigabytes|giga bytes)\b|\sat\s+[a-z0-9.-]+\.(?:"# + tld + #")\b|\b(?:"# + names.map(\.0).joined(separator: "|") + #")\b"#
+    private static let trigger: String = #"\b(?:dot|colon|slash|underscore|dash|(?:camel|pascal|snake|kebab) case|(?:rm|commit|checkout|ls|curl|grep)-[a-z]{1,2}|ch[ie]?mod ?\d+|[45]\.0\d|megs|megabytes|mega bytes|gigs|gigabytes|giga bytes)\b|\sat\s+[a-z0-9.-]+\.(?:"# + tld + #")\b|\b(?:"# + names.map(\.0).joined(separator: "|") + #")\b"#
 }
 
 /// Regular expressions, compiled once.

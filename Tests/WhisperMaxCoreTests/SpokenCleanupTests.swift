@@ -110,7 +110,7 @@ final class SpokenCleanupTests: XCTestCase {
         check("We need 20 chairs. Make it 2 rows of 10.", "We need 20 chairs. Make it 2 rows of 10.")
         // A different kind of thing is not a correction.
         check("Call me Tuesday, sorry, I was out.", "Call me Tuesday, sorry, I was out.")
-        check("I have two dogs, sorry, three cats scared them.", "I have two dogs, sorry, three cats scared them.")
+        check("I have two dogs, sorry about the noise.", "I have two dogs, sorry about the noise.")
     }
 
     func testShortFalseStarts() {

@@ -3,3 +3,5 @@ dist/
 WhisperMax.xcodeproj/
 .DS_Store
 .swiftpm/
+bench/unusual/out/
+bench/corrections/*.json

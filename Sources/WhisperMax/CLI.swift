@@ -8,8 +8,9 @@ import WhisperMaxParakeet
 /// as live dictation, and prints timings. Used to benchmark models.
 ///
 ///   WhisperMax --transcribe a.wav b.m4a [--model <id>] [--encoder ane|gpu] [--vocab "Acme, Kubernetes"]
-///              [--runs 3] [--gap 30] [--clean-up] [--live eager|long [--keep-warm]]
+///              [--runs 3] [--gap 30] [--clean-up] [--raw] [--live eager|long [--keep-warm]]
 ///
+/// --raw also prints what the speech model wrote before any tidying.
 /// --model takes a Whisper id or parakeet-tdt-0.6b-v2 / parakeet-tdt-0.6b-v3. --runs repeats each
 /// file and reports the median. --gap waits that many seconds before each file, to see how much
 /// slower the first dictation after a pause is. --live plays each file in real time, as if spoken,
@@ -142,6 +143,7 @@ enum CLI {
             let spread = runs > 1 ? String(format: " (%.3f-%.3f)", times.first!, times.last!) : ""
             print(String(format: "%@\t%.1fs audio\t%.3fs to transcribe%@\tspeech=%.1fs", (file as NSString).lastPathComponent, summary.duration, times[times.count / 2], spread, summary.speechSeconds))
             if let detail { print(detail) }
+            if CommandLine.arguments.contains("--raw") { print("  raw \(raw)") }
             print("  → \(tidy(raw))")
         }
     }

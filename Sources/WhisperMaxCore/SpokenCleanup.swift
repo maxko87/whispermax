@@ -15,22 +15,24 @@ public enum SpokenCleanup {
     }
 
     public static func clean(_ text: String) -> String {
-        text.split(separator: "\n", omittingEmptySubsequences: false).map { cleanLine(String($0)) }.joined(separator: "\n")
+        SpokenMarks.write(text).split(separator: "\n", omittingEmptySubsequences: false).map { cleanLine(String($0)) }.joined(separator: "\n")
     }
 
     /// Compiles the rules, so that the first dictation does not wait for it.
-    public static func prepare() { _ = clean("So send it to ops at example dot com, you know.") }
+    public static func prepare() { _ = clean("So send it to ops at example dot com, you know, on the desk, sorry, on the shelf, new line, git push dash dash help.") }
 
     private static func cleanLine(_ line: String) -> String {
         guard !line.isEmpty else { return line }
-        var out = WrittenForms.write(settleCorrections(poundIsMoney ? line : spellOutPounds(line)))
+        var out = poundIsMoney ? line : spellOutPounds(line)
+        out = WrittenForms.write(SpokenCorrections.settle(settleCorrections(out)))
         out = dropAsides(out)
         out = dropBareLike(out)
         out = FalseStarts.settle(out)
         out = dropOpeners(out)
         out = Rewrite.sub(#"[ \t]{2,}"#, " ", out)
         out = Rewrite.sub(#"\s+([,.!?;:])(?![\w/]|\./)"#, "$1", out)
-        out = out.trimmingCharacters(in: .whitespaces)
+        // \u{4} is a full stop that belongs to a command ("git add ."), kept from the line above.
+        out = out.replacingOccurrences(of: "\u{4}", with: ".").replacingOccurrences(of: "\u{5}", with: ":").trimmingCharacters(in: .whitespaces)
         // Never turn something into nothing.
         return out.contains(where: { $0.isLetter || $0.isNumber }) ? out : line
     }

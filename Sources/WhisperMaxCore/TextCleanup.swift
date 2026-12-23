@@ -16,7 +16,7 @@ public enum TextCleanup {
         // Bracketed tags like [BLANK_AUDIO], (music), *coughs*.
         text = text.replacingOccurrences(of: #"\[[^\]]*\]|\([^)]*\b(music|applause|laughs?|laughter|silence|inaudible|coughs?|sighs?)\b[^)]*\)|\*[^*]+\*"#,
                                          with: " ", options: [.regularExpression, .caseInsensitive])
-        text = removeFillers(text)
+        text = answer(text) ?? removeFillers(text)
         // "dot dot dot" said aloud is an ellipsis. It is put in at the end, so that no rule below takes it for noise.
         if text.range(of: "dot", options: .caseInsensitive) != nil {
             text = Rewrite.sub(#"(?:^|[,.]?\s+)dot(?:[,.]?\s+dot){2,}\b(?!\s+(?:slash|com|org|net|io)\b)[,.]?"#, "\u{3}", text)
@@ -31,7 +31,13 @@ public enum TextCleanup {
         while text.hasPrefix("...") || text.hasPrefix("…") {
             text = String(text.drop(while: { $0 == "." || $0 == "…" })).trimmingCharacters(in: .whitespaces)
         }
+        text = colonTimes(text)
         return capitalizeFirst(Rewrite.sub(#"^\x{3}\s*"#, "...", text).replacingOccurrences(of: "\u{3}", with: "..."))
+    }
+
+    /// "Uh-huh", "Mm-hmm" and "Hmm" said alone are the whole message, not a filler.
+    private static func answer(_ text: String) -> String? {
+        Rewrite.matches(#"^\s*(?:uh[ -]?huh|mm+[ -]?h+mm*|h+m{2,}|uh[ -]?oh|uh[ -]uh)[.!?]?\s*$"#, text) ? text.trimmingCharacters(in: .whitespaces) : nil
     }
 
     /// Removes standalone "um", "uh", "erm" and friends, keeping sentence capitalization intact.
@@ -92,6 +98,10 @@ public enum TextCleanup {
             return earlier.contains { ["turn", "turns", "turned", "turning", "switch", "switched", "heat", "light", "lights", "log", "logged", "going", "go", "goes", "went", "put", "leave", "left", "move", "moved", "come", "comes", "came"].contains($0) }
         case "her":
             return ["give", "gives", "gave", "giving", "tell", "tells", "told", "show", "showed", "send", "sent", "hand", "handed", "bring", "brought", "get", "got", "offer", "offered", "owe", "owed", "teach", "taught", "read", "buy", "bought", "make", "made", "find", "found"].contains(before)
+        case "him":
+            return after == "and"
+        case "like":
+            return ["you", "i", "we", "they", "he", "she"].contains(before) && ["him", "her", "them", "me", "you"].contains(after)
         case "do":
             return earlier.suffix(2).contains("what") || earlier.suffix(3).contains("thing")
         case "made":
@@ -99,6 +109,9 @@ public enum TextCleanup {
         default: return false
         }
     }
+
+    /// Marks people say by name, often twice in a row.
+    static let symbols: Set<String> = ["slash", "backslash", "dot", "dash", "hyphen", "underscore", "equals", "asterisk", "star", "hash", "hashtag", "colon", "plus", "tilde", "quote", "backtick", "pipe", "ampersand"]
 
     /// Drops stutters that a verbatim model writes down: a word or a run of up to three words said
     /// twice in a row ("I I would", "would would", "I would I would"). Whisper already leaves these
@@ -114,14 +127,22 @@ public enum TextCleanup {
         var i = 0
         while i < words.count {
             var collapsed = false
+            // Three times or more is on purpose: "it prints retry retry retry".
+            if isBare(words[i]), words[i].count > 4 {
+                let word = words[i].lowercased()
+                let run = words[i...].prefix { trailingTrimmed($0).lowercased() == word }.count
+                if run >= 3 { i += run; continue }
+            }
             for n in stride(from: 3, through: 1, by: -1) where i + 2 * n <= words.count {
                 let first = Array(words[i..<(i + n)])
                 var second = Array(words[(i + n)..<(i + 2 * n)])
                 second[n - 1] = trailingTrimmed(second[n - 1])
                 guard first.allSatisfy(isBare), second.allSatisfy(isBare),
                       first.map({ $0.lowercased() }) == second.map({ $0.lowercased() }) else { continue }
-                // A path said aloud: "slash nginx slash nginx dot conf".
-                if n > 1, first.contains(where: { ["slash", "dot", "dash"].contains($0.lowercased()) }) { continue }
+                // A path said aloud: "slash nginx slash nginx dot conf"; "dash dash verbose", "https colon slash slash".
+                if first.contains(where: { symbols.contains($0.lowercased()) }) { continue }
+                // Nothing but the double: "Testing testing", "Night night", "Bora Bora".
+                if n == 1, words.count == 2, first[0].count > 3 { continue }
                 if n == 1, deliberateDoubles.contains(first[0].lowercased()) { continue }
                 if isAllNumbers(words[i..<(i + 2 * n)], in: words) { continue }
                 if n == 1, isGrammatical(first[0].lowercased(), at: i, in: words) { continue }
@@ -153,6 +174,22 @@ public enum TextCleanup {
         }
         result += ns.substring(from: last)
         return result
+    }
+
+    /// Where a time is written 10.30 as often as 10:30.
+    static let dottedTimes = ["GB", "IE", "ZA", "IN", "AU", "NZ", "FI", "DK", "IT", "ID"].contains(Locale.current.region?.identifier ?? "")
+
+    /// With a British accent the speech model writes "10.30 a.m." and "at 6.45".
+    static func colonTimes(_ text: String, british: Bool = dottedTimes) -> String {
+        guard !british, text.contains(where: \.isNumber) else { return text }
+        let time = #"\b(1[0-2]|[1-9])\.([0-5]\d)"#
+        var out = Rewrite.sub(time + #"(?=\s?[ap]\.?m\b)"#, "$1:$2", text)
+        // "at 10.30 tomorrow", "until 6.45.", but "at 7.25 percent", "at 3.14 meters", "from 2.10 to 2.12".
+        let after = #"(?=\s+(?:tomorrow|tonight|today|sharp|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:mon|tues|wednes|thurs|fri|satur|sun)day|in the (?:morning|afternoon|evening)|at night|for (?:breakfast|lunch|dinner|coffee|drinks))\b)"#
+        out = Rewrite.sub(time + after, "$1:$2", out)
+        let clock = #"\b(leaves?|arrives?|starts?|begins?|ends?|opens?|closes?|meet(?:ing)?|dinner|lunch|breakfast|class|train|bus|flight|call|alarm|pick (?:me|you|him|her|us|them) up|standup|stand up|appointment|wake (?:me|him|her|us|them))\b"#
+        out = Rewrite.sub(#"("# + clock + #"[^.!?;:]{0,40}?\b(?:at|by|to|until|till|for|from|before|after|around)\s+)"# + time + #"(?=\s*(?:[,!?]|\.(?!\d)|$|(?:and|so|or|but|because|please)\b))"#, "$1$3:$4", out)
+        return out
     }
 
     static func capitalizeFirst(_ text: String) -> String {

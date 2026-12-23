@@ -110,6 +110,14 @@ public final class ParakeetEngine: @unchecked Sendable {
         return try await serial.run {
             var state = TdtDecoderState.make(decoderLayers: layers)
             let result = try await manager.transcribe(audio, decoderState: &state, reuse: memory?.windows)
+            // The model sometimes writes nothing at all for a clear "Yes" or "1776".
+            if !result.text.contains(where: { $0.isLetter || $0.isNumber }), MissedSpeech.soundSteps(audio).filter({ $0 }).count >= 2 {
+                for other in Self.otherWays(to: audio) {
+                    var state = TdtDecoderState.make(decoderLayers: layers)
+                    let heard = try await manager.transcribe(other, decoderState: &state)
+                    if heard.text.contains(where: { $0.isLetter || $0.isNumber }) { return heard.text }
+                }
+            }
             guard checks else { return result.text }
             return await Self.addMissedSpeech(to: result, audio: audio) { part in
                 if let known = memory?.listened(to: part) { return known }
@@ -123,6 +131,16 @@ public final class ParakeetEngine: @unchecked Sendable {
 
     /// The most audio the model takes in one pass.
     private static let windowSamples = ASRConstants.maxModelSamples
+
+    /// The same short recording presented differently: more silence behind it, then in front with a trace
+    /// of noise, then quieter. One of these nearly always works when the recording as it is gives nothing.
+    static func otherWays(to audio: [Float]) -> [[Float]] {
+        guard audio.count + 24_000 <= windowSamples else { return [] }
+        var seed: UInt32 = 1
+        func noise() -> Float { seed = seed &* 1_664_525 &+ 1_013_904_223; return (Float(seed >> 16) / 32_768 - 1) * 0.0005 }
+        let second = [Float](repeating: 0, count: 16_000)
+        return [audio + second, (second + audio + second[..<8_000]).map { $0 + noise() }, audio.map { $0 * 0.12 }]
+    }
 
     /// Listens again to stretches of a recording that have sound but no words. Costs one short
     /// pass (about 0.08 s) when there is such a stretch, up to four when much is missing, nothing otherwise.
