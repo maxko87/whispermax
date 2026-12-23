@@ -1,6 +1,7 @@
 import CoreML
 import FluidAudio
 import Foundation
+import WhisperMaxCore
 
 /// NVIDIA's Parakeet TDT speech models, run on the Neural Engine through FluidAudio.
 /// About ten times faster than Whisper Large v3 Turbo: a 10 second clip takes about 0.1 s on an M1 Max.
@@ -30,6 +31,9 @@ public final class ParakeetEngine: @unchecked Sendable {
     public let variant: Variant
     /// Gets the text and the words the model was unsure of (lower case), and may mend some of them.
     public var mend: (@Sendable (String, Set<String>) -> String)?
+    /// Gets every word with how sure the model was of it, and may change some. Not while the model is busy
+    /// with a recording: it runs after that, so a warm-up or the next dictation never waits for it.
+    public var secondLook: (@Sendable ([SecondLook.Word]) async -> [SecondLook.Word])?
     private let manager: AsrManager
     private let decoderLayers: Int
     private let serial = Serial()
@@ -110,7 +114,7 @@ public final class ParakeetEngine: @unchecked Sendable {
         // Short recordings too: in a single pass the model can stop after the first sentence.
         let checks = variant == .englishV2
         let mend = checks ? mend : nil
-        return try await serial.run {
+        let heard: (text: String, pieces: [MissedSpeech.Piece]) = try await serial.run {
             var state = TdtDecoderState.make(decoderLayers: layers)
             let result = try await manager.transcribe(audio, decoderState: &state, reuse: memory?.windows)
             // The model sometimes writes nothing at all for a clear "Yes" or "1776".
@@ -118,10 +122,10 @@ public final class ParakeetEngine: @unchecked Sendable {
                 for other in Self.otherWays(to: audio) {
                     var state = TdtDecoderState.make(decoderLayers: layers)
                     let heard = try await manager.transcribe(other, decoderState: &state)
-                    if heard.text.contains(where: { $0.isLetter || $0.isNumber }) { return heard.text }
+                    if heard.text.contains(where: { $0.isLetter || $0.isNumber }) { return (heard.text, []) }
                 }
             }
-            guard checks else { return result.text }
+            guard checks else { return (result.text, []) }
             let heard = await Self.addMissedSpeech(to: result, audio: audio) { part in
                 if let known = memory?.listened(to: part) { return known }
                 var state = TdtDecoderState.make(decoderLayers: layers)
@@ -129,27 +133,34 @@ public final class ParakeetEngine: @unchecked Sendable {
                 memory?.keep(heard, for: part)
                 return heard
             }
-            guard let mend else { return heard.text }
+            guard let mend else { return heard }
             let doubted = Self.doubted(in: heard.pieces)
-            return doubted.isEmpty ? heard.text : mend(heard.text, doubted)
+            return (doubted.isEmpty ? heard.text : mend(heard.text, doubted), heard.pieces)
         }
+        guard checks, let secondLook, !heard.pieces.isEmpty else { return heard.text }
+        // Mending never changes how many words there are, so what the model thought of each still fits.
+        let words = heard.text.split(separator: " ").map(String.init), sure = Self.certainties(of: heard.pieces)
+        guard words.count == sure.count else { return heard.text }
+        return await secondLook(zip(words, sure).map { SecondLook.Word($0, sure: $1) }).map(\.text).joined(separator: " ")
     }
 
     /// The words with a piece the model gave less than a 90% chance, in lower case without punctuation.
     static func doubted(in pieces: [MissedSpeech.Piece]) -> Set<String> {
-        var words = Set<String>(), word = "", sure: Float = 1
-        func finish() {
-            let bare = word.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted)
-            if sure < 0.9, !bare.isEmpty { words.insert(bare) }
-            (word, sure) = ("", 1)
-        }
+        Set(words(in: pieces).filter { $0.sure < 0.9 }.map { $0.text.lowercased().trimmingCharacters(in: CharacterSet.letters.inverted) }.filter { !$0.isEmpty })
+    }
+
+    static func certainties(of pieces: [MissedSpeech.Piece]) -> [Float] { words(in: pieces).map(\.sure) }
+
+    /// Whole words, each as sure as its least sure piece. Marks don't count.
+    private static func words(in pieces: [MissedSpeech.Piece]) -> [SecondLook.Word] {
+        var words: [SecondLook.Word] = []
         for piece in pieces {
-            if piece.text.first == " " || piece.text.first == "▁" { finish() }
-            word += piece.text.trimmingCharacters(in: CharacterSet(charactersIn: " ▁"))
-            if piece.text.contains(where: \.isLetter) { sure = min(sure, piece.confidence) }
+            let text = piece.text.trimmingCharacters(in: CharacterSet(charactersIn: " ▁"))
+            if words.isEmpty || piece.text.first == " " || piece.text.first == "▁" { words.append(.init("")) }
+            words[words.count - 1].text += text
+            if text.contains(where: \.isLetter) { words[words.count - 1].sure = min(words[words.count - 1].sure, piece.confidence) }
         }
-        finish()
-        return words
+        return words.filter { !$0.text.isEmpty }
     }
 
     /// The most audio the model takes in one pass.

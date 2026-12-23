@@ -22,7 +22,7 @@ let package = Package(
         // The only code that touches FluidAudio, behind a small API.
         .target(
             name: "WhisperMaxParakeet",
-            dependencies: [.product(name: "FluidAudio", package: "FluidAudio")],
+            dependencies: ["WhisperMaxCore", .product(name: "FluidAudio", package: "FluidAudio")],
             path: "Sources/WhisperMaxParakeet"
         ),
         .executableTarget(

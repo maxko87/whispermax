@@ -164,6 +164,21 @@ public final class MadeUpWords: @unchecked Sendable {
 
     // MARK: How words sound
 
+    /// How alike two bits of text sound: 1 the same, 0 nothing in common.
+    static func likeness(_ a: String, _ b: String) -> Float {
+        func heard(_ s: String) -> [UInt8] { sound(of: s.lowercased().utf8.filter { (97...122).contains($0) }) }
+        let a = heard(a), b = heard(b)
+        guard !a.isEmpty, !b.isEmpty else { return 0 }
+        var row: [Float] = [0]
+        for y in b { row.append(row.last! + gap(y)) }
+        for x in a {
+            var next = [row[0] + gap(x)]
+            for (j, y) in b.enumerated() { next.append(min(row[j] + cost[Int(x) << 7 | Int(y)], row[j + 1] + gap(x), next[j] + gap(y))) }
+            row = next
+        }
+        return max(0, 1 - row.last! / max(weight(a), weight(b)))
+    }
+
     private static func isVowel(_ c: UInt8) -> Bool { c == 97 || c == 101 || c == 105 || c == 111 || c == 117 }
     private static func gap(_ c: UInt8) -> Float { isVowel(c) ? 0.5 : 1 }
     private static func weight(_ sound: [UInt8]) -> Float { sound.reduce(0) { $0 + gap($1) } }
