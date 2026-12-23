@@ -57,7 +57,7 @@ enum SpokenCorrections {
 
     private static let kinds: [(String, String)] = [
         ("rephrase", #"(?:(?:actually|sorry|wait|no),?\s+)?let me (?:rephrase|say|try|start|correct|restate|redo|put)(?: (?:that|this|it|again|over|myself|differently|another way|better|a different way|once more))*"#),
-        ("scratch", #"(?:(?:actually|no|wait|sorry),?\s+)?(?:scratch|strike) that"#),
+        ("scratch", #"(?:(?:actually|no|wait|sorry),?\s+)?(?:scratch|strike) that(?! (?:first|second|third|last|next|one|whole|entire|extra|old|clause|line|section|sentence|paragraph|item|part|word|name|out|itch)\b)"#),
         ("nowait", #"no,?\s+(?:no,?\s+)?(?:wait|weight)|(?:oh,?\s+)?(?:wait|weight),?\s+no|oh,?\s+wait|hold on|no,?\s+sorry|sorry,?\s+no|my mistake|correction|oops"#),
         ("actuallyno", #"actually,?\s+no|no,?\s+actually"#), ("rather", #"or,?\s+rather"#), ("meant", #"i meant(?: to say)?"#), ("mean", "i mean"),
         ("makethat", #"(?:(?:no|actually|sorry|wait),?\s+)?make (?:that|it)"#), ("wait", "wait|weight"), ("sorry", "sorry|excuse me"), ("actually", "actually"), ("no", "no"), ("orbare", "rather|well"),

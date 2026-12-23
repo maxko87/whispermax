@@ -24,7 +24,7 @@ public enum SpokenCleanup {
     private static func cleanLine(_ line: String) -> String {
         guard !line.isEmpty else { return line }
         var out = poundIsMoney ? line : spellOutPounds(line)
-        out = WrittenForms.write(SpokenCorrections.settle(settleCorrections(out)))
+        out = WrittenForms.write(SpokenCorrections.settle(SpokenTakebacks.settle(settleCorrections(out))))
         // "at 6:15, sorry, 6.50": only now does the second one stand where a time does.
         out = TextCleanup.bareTimes(TextCleanup.colonTimes(out))
         out = FillerLike.drop(out)
