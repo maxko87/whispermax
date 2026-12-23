@@ -12,7 +12,7 @@ final class FillerLikeTests: XCTestCase {
     func testMeaningStays() {
         for s in ["It looks like rain.", "He was like, no way.", "We need tools like Docker on the server.", "My answer like yours accounts for differences.",
                   "We prove that, like the Euclidean case, it holds.", "Do you like it?", "Is it like that?", "Some software providers like to package it.",
-                  "The function behaved like an old one.", "Would you like full access?", "like"] {
+                  "The function behaved like an old one.", "Would you like full access?", "Do you like him, or do you like like him?", "like"] {
             XCTAssertEqual(SpokenCleanup.clean(s), s)
         }
     }

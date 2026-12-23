@@ -36,6 +36,7 @@ enum FillerLike {
         let says: Set<String> = ["was", "were", "is", "are", "am", "i'm", "he's", "she's", "they're", "we're", "be", "being", "all", "just"]
         let thing: Set<String> = ["me", "him", "them", "us", "mine", "yours", "hers", "ours", "theirs", "this", "that", "these", "those"]
         let compares: Set<String> = ["(", "behave", "behaves", "behaved", "act", "acts", "acted", "work", "works", "worked", "look", "looks", "looked", "sound", "sounds", "sounded", "feel", "feels", "felt", "seem", "seems", "seemed"]
+        if before == "like" || after == "like" { return true }      // "do you like like him"
         if before != ",", after == "to" || compares.contains(before) { return true }
         return after == "," && says.contains(before) || (before != "," && thing.contains(after)) && !["at", "for", "by", "on", "from", "until", "and", "but", "or", "so"].contains(before)
     }
