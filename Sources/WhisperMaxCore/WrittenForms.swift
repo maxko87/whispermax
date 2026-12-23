@@ -8,7 +8,31 @@ enum WrittenForms {
     private static let ext = "py|ts|tsx|js|jsx|mjs|json|yaml|yml|toml|md|txt|csv|tsv|sql|html|css|scss|swift|go|rs|rb|java|kt|cpp|php|sh|env|lock|log|pdf|docx|xlsx|pptx|png|jpg|jpeg|svg|gif|mp4|mp3|wav|zip|gitignore|dockerignore|bashrc|zshrc|xml|ini|conf|cfg|ipynb|plist"
     private static let role = "ops|support|info|hello|hi|sales|billing|admin|team|press|jobs|careers|help|contact|hr|legal|security|accounts|accounting|orders|office|events|feedback|marketing|finance|payroll|noreply|no-reply|returns|service|frontdesk|reception|bookings|reservations|rentals|leasing|membership|donations|volunteer|invoices"
 
+    /// Names of commands the speech model has never seen written: "jit commit", "cube control get pods",
+    /// "chimod 755". Only spellings that mean nothing else, or that stand where only a command can.
+    static func commandNames(_ text: String) -> String {
+        guard Rewrite.matches(#"\b(?:jit|jid|get|git|cube|cubectil|cubicle|kube|npm|npx|dot e\.? n\.? ?v|t'sconfig|all caps)\b|\bch[ie]*mod\s?[0-7+]"#, text) else { return text }
+        let sub = "commit|push|pull|status|checkout|rebase|stash|merge|clone|fetch|diff|bisect|blame|cherry-pick|reflog|init|branch|log|reset|revert|add|tag|worktree"
+        var out = Rewrite.sub(#"\b(?:jit|jid)\s+(?=(?:"# + sub + #")\b)"#, "git ", text)
+        out = Rewrite.sub(#"\b(last|previous|latest|first|a|my|the|new|every|each|that|this|single|empty|undo|squash)\s+get\s+(?=commits?\b(?!\s+(?:access|rights|to)\b))"#, "$1 git ", out)
+        out = Rewrite.sub(#"\bget\s+(?=(?:rebase|cherry-pick|reflog|bisect)\b)"#, "git ", out)
+        // The whole dictation: "Get status."
+        out = Rewrite.sub(#"^\s*(?:get|git|jit)\s+(status|push|pull|diff|log|stash|rebase|fetch|checkout|commit|clone|init|blame|bisect)[.!]?\s*$"#, out) { "git " + $0[1].lowercased() }
+        out = Rewrite.sub(#"\b(?:cubectil|cube ?ctl|kube ?ctl|kube control|kube cuttle|cube (?:control|cuttle|cuddle)(?=\s+(?:get|apply|describe|logs|exec|delete|create|rollout|scale|port-forward|config)\b))\b"#, "kubectl", out)
+        out = Rewrite.sub(#"\b(?:chi?mod|chee?mod|ch mod)\s?(\+\s?x|[0-7]{3,4})\b"#, out) { "chmod " + $0[1].replacingOccurrences(of: " ", with: "") }
+        out = Rewrite.sub(#"\b(npm|npx|pnpm)\s+(?=(?:run|rundev|install|i|ci|test|start|build|publish|init|audit|update|exec|link|tsc|create)\b)"#, out) { $0[1].lowercased() + " " }
+        out = Rewrite.sub(#"\bnpm rundev\b"#, "npm run dev", out)
+        out = Rewrite.sub(#"\b(npm run [a-z]+) colon ([a-z]+)\b"#, out) { $0[1].lowercased() + ":" + $0[2].lowercased() }
+        out = Rewrite.sub(#"(^|\s)dot e\.? n\.? ?v\b\.?"#, "$1.env", out)
+        out = Rewrite.sub(#"\bt'sconfig\b"#, "tsconfig", out)
+        // "database underscore URL in all caps", "all caps max underscore retries"
+        out = Rewrite.sub(#"\ball caps,?\s+([a-z0-9]+(?:\s+underscore\s+[a-z0-9]+)+)"#, out) { joined($0[1]).uppercased() }
+        out = Rewrite.sub(#"\b([a-z0-9]+(?:\s+underscore\s+[a-z0-9]+)+),?\s+(?:in\s+)?all caps\b"#, out) { joined($0[1]).uppercased() }
+        return out
+    }
+
     static func write(_ text: String) -> String {
+        let text = commandNames(text)
         guard Rewrite.matches(trigger, text) else { return text }
         var out = commandLine(text)
         // "example dot com", "jane dot doe at": first the domain, then what stands before it.
