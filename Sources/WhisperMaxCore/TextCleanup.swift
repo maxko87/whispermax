@@ -31,13 +31,13 @@ public enum TextCleanup {
         while text.hasPrefix("...") || text.hasPrefix("…") {
             text = String(text.drop(while: { $0 == "." || $0 == "…" })).trimmingCharacters(in: .whitespaces)
         }
-        text = spelledNumbers(bareTimes(colonTimes(text)))
+        text = spelledNumbers(bareTimes(colonTimes(SpokenNumbers.write(text))))
         return capitalizeFirst(Rewrite.sub(#"^\x{3}\s*"#, "...", text).replacingOccurrences(of: "\u{3}", with: "..."))
     }
 
     /// "Uh-huh", "Mm-hmm" and "Hmm" said alone are the whole message, not a filler.
     private static func answer(_ text: String) -> String? {
-        Rewrite.matches(#"^\s*(?:uh[ -]?huh|mm+[ -]?h+mm*|h+m{2,}|uh[ -]?oh|uh[ -]uh)[.!?]?\s*$"#, text) ? text.trimmingCharacters(in: .whitespaces) : nil
+        Rewrite.matches(#"^\s*(?:uh[ -]?huh|mm+[ -]?h+mm*|h+m+|uh[ -]?oh|uh[ -]uh)[.!?]?\s*$"#, text) ? text.trimmingCharacters(in: .whitespaces) : nil
     }
 
     /// Removes standalone "um", "uh", "erm" and friends, keeping sentence capitalization intact.
@@ -220,6 +220,7 @@ public enum TextCleanup {
         // "at 10.30 tomorrow", "until 6.45.", but "at 7.25 percent", "at 3.14 meters", "from 2.10 to 2.12".
         let after = #"(?=\s+(?:tomorrow|tonight|today|sharp|on (?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:mon|tues|wednes|thurs|fri|satur|sun)day|in the (?:morning|afternoon|evening)|at night|for (?:breakfast|lunch|dinner|coffee|drinks))\b)"#
         out = Rewrite.sub(time + after, "$1:$2", out)
+        out = Rewrite.sub(#"\b((?:noon|midnight)\s+(?:to|until|till)\s+)"# + time + #"(?!\d)"#, "$1$2:$3", out)
         let clock = #"\b(leaves?|arrives?|starts?|begins?|ends?|opens?|closes?|meet(?:ing)?|dinner|lunch|breakfast|class|train|bus|flight|call|alarm|pick (?:me|you|him|her|us|them) up|standup|stand up|appointment|wake (?:me|him|her|us|them))\b"#
         out = Rewrite.sub(#"("# + clock + #"[^.!?;:]{0,40}?\b(?:at|by|to|until|till|for|from|before|after|around)\s+)"# + time + #"(?=\s*(?:[,!?]|\.(?!\d)|$|(?:and|so|or|but|because|please)\b))"#, "$1$3:$4", out)
         return out
@@ -239,10 +240,7 @@ public enum TextCleanup {
         guard text.contains("-") else { return text }
         let label = #"\b(section|room|unit|number|code|suite|apartment|apt|flight|gate|extension|building|highway|route|order|ticket|locker|case|pin|zip|dial|invoice|seat|row|table|bus|bay|floor|page|chapter|channel)(\s+(?:is\s+|number\s+)?)"#
         return Rewrite.sub(label + #"(\d(?:-\d){2,9})(?![\w-])"#, text) {
-            let d = Array($0[3].replacingOccurrences(of: "-", with: ""))
-            // Seven or ten digits are a phone number.
-            let groups = d.count == 7 ? [d[..<3], d[3...]] : d.count == 10 ? [d[..<3], d[3..<6], d[6...]] : [d[...]]
-            return $0[1] + $0[2] + groups.map { String($0) }.joined(separator: "-")
+            $0[1] + $0[2] + SpokenNumbers.phone($0[3].replacingOccurrences(of: "-", with: ""))
         }
     }
 
