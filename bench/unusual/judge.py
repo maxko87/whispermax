@@ -5,7 +5,7 @@ C=json.load(open(os.path.join(HERE,"cases.json")))
 def read(p):
     o={};k=None
     for l in open(p,encoding="utf-8",errors="replace"):
-        m=re.match(r"(\S+)\.wav\t([\d.]+)s audio",l)
+        m=re.match(r"(\S+)\.(?:wav|flac|mp3|m4a)\t([\d.]+)s audio",l)
         if m: k=m[1]; o[k]={"sec":float(m[2]),"raw":"","text":""}; f=None
         elif l.startswith("  raw ") and k: o[k]["raw"]=l[6:].rstrip("\n"); f="raw"
         elif l.startswith("  → ") and k: o[k]["text"]=l[4:].rstrip("\n"); f="text"
