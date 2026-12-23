@@ -54,9 +54,13 @@ public enum TextCleanup {
             return prefix + next
         }
         // Filler mid-sentence: "I was, uh, thinking" -> "I was thinking"
+        // After "yeah" or "okay" the pause was real: "Yeah, um, that works" -> "Yeah, that works"
+        out = Rewrite.sub(#"\b(yeah|yes|no|okay|ok|well|sure|right|hi|hey|thanks|oh|ah),\s+"# + filler + #",\s+"#, "$1, ", out)
         let middle = try! NSRegularExpression(pattern: #",?\s+"# + filler + #"\b,?(?=\s|[.!?]|$)"#, options: [.caseInsensitive])
         out = middle.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: "")
-        return out
+        // "So, er, I think": only between pauses, and never the emergency room.
+        out = Rewrite.sub(#",\s+(?-i:er),\s+"#, " ", out)
+        return Rewrite.sub(#"(^|[.!?]\s+)(?-i:[Ee]r),\s+(\w)"#, out) { $0[1] + $0[2].uppercased() }
     }
 
     /// Words people double on purpose ("very very", "no no", "had had"), never collapsed.
@@ -143,7 +147,9 @@ public enum TextCleanup {
                 if first.contains(where: { symbols.contains($0.lowercased()) }) { continue }
                 // Nothing but the double: "Testing testing", "Night night", "Bora Bora".
                 if n == 1, words.count == 2, first[0].count > 3 { continue }
-                if n == 1, deliberateDoubles.contains(first[0].lowercased()) { continue }
+                // "Is is the demo still on?" is never on purpose; "what it is is a mess" can be.
+                let opens = (i == 0 || ".?!".contains(words[i - 1].last ?? " ")) && i + 2 < words.count && !["a", "an", "not", "used"].contains(words[i + 2].lowercased())
+                if n == 1, deliberateDoubles.contains(first[0].lowercased()), !(opens && first[0].lowercased() == "is") { continue }
                 if isAllNumbers(words[i..<(i + 2 * n)], in: words) { continue }
                 if n == 1, isGrammatical(first[0].lowercased(), at: i, in: words) { continue }
                 // A name said twice is the name: "Duran Duran", "Walla Walla".
@@ -160,7 +166,34 @@ public enum TextCleanup {
             // After a collapse, look again at the same spot ("then then then").
             if !collapsed { i += 1 }
         }
-        return words.joined(separator: " ")
+        return pausedRepeats(words).joined(separator: " ")
+    }
+
+    /// Small words said again after a pause: "the, the, the small room", "I'll be there in, in ten
+    /// minutes". Only words that cannot end one thought and start the next, so "I like it, it works"
+    /// and "I love you, you know" stay.
+    private static func pausedRepeats(_ text: [String]) -> [String] {
+        let small: Set<String> = ["the", "a", "an", "my", "your", "our", "his", "their", "to", "of", "for", "with", "from", "at", "in", "on", "by", "into", "and", "but", "or", "if", "when", "because", "i", "we", "they", "he", "she", "is"]
+        var words = text, i = 0
+        while i + 1 < words.count {
+            let first = words[i].lowercased()
+            guard first.hasSuffix(","), case let word = String(first.dropLast()), small.contains(word),
+                  words[i + 1].lowercased().trimmingCharacters(in: [","]) == word, i + 2 < words.count else { i += 1; continue }
+            let before = i > 0 ? words[i - 1].lowercased() : "", after = words[i + 2].lowercased().trimmingCharacters(in: .punctuationCharacters)
+            let earlier = words[max(0, i - 6)..<i].map { $0.lowercased() }
+            let real = switch word {
+            case "is": ["it", "that", "this", "what", "he", "she", "there", "who", "where", "one"].contains(before) || earlier.contains("what")
+                || ["it", "he", "she", "this", "that", "there", "the", "a", "my", "your", "our", "anyone", "everyone"].contains(after)
+            case "at": ["least", "most", "all", "first", "last"].contains(after)
+            case "for": after == "example" || after == "instance"
+            case "in", "on": isGrammatical(word, at: i, in: words) || ["fact", "particular", "general", "addition", "short", "top"].contains(after)
+            default: false
+            }
+            if real { i += 1; continue }
+            if words[i].first?.isUppercase == true, let c = words[i + 1].first { words[i + 1] = c.uppercased() + words[i + 1].dropFirst() }
+            words.remove(at: i)
+        }
+        return words
     }
 
     private static func replace(_ regex: NSRegularExpression, in text: String, with transform: (NSTextCheckingResult, NSString) -> String) -> String {

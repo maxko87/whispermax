@@ -43,7 +43,10 @@ enum SpokenCorrections {
         if reach > 0, modals.contains(around.b[reach - 1]), ["det", "pron", "num", "day", "prep"].contains(around.rk[0]) { return (reach, 0, 1) }
         // "Hide them by default. Actually no, don't use a default": this adds to the sentence before.
         if sweeping, ["don't", "not", "never", "but", "because", "and"].contains(around.r[0]) { return (reach, 0, 1) }
-        return (reach, exp(scores[best] - top) / total, sweeping ? 0.85 : certainty)
+        // "this week, actually next week": two of these never stand together, so the first goes too.
+        let pointing = set("this next last the a an my your our his her their every each")
+        let wider = reach > 0 && pointing.contains(around.b[reach - 1]) && pointing.contains(around.r[0]) && options.contains(reach - 1)
+        return (wider ? reach - 1 : reach, exp(scores[best] - top) / total, sweeping ? 0.85 : certainty)
     }
 
     private static let modals = set("should can could will would must might may shall can't couldn't won't wouldn't shouldn't don't doesn't didn't let's")

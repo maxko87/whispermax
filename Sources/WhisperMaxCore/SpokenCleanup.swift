@@ -25,6 +25,8 @@ public enum SpokenCleanup {
         guard !line.isEmpty else { return line }
         var out = poundIsMoney ? line : spellOutPounds(line)
         out = WrittenForms.write(SpokenCorrections.settle(settleCorrections(out)))
+        // "at 6:15, sorry, 6.50": only now does the second one stand where a time does.
+        out = TextCleanup.bareTimes(TextCleanup.colonTimes(out))
         out = FillerLike.drop(out)
         out = FillerLike.restore(dropBareLike(dropAsides(out)))
         out = FalseStarts.settle(out)

@@ -39,4 +39,19 @@ final class FillerLikeTests: XCTestCase {
             XCTAssertEqual(SpokenCleanup.clean(s), s)
         }
     }
+
+    func testSmallWordsSaidAgainAfterAPause() {
+        for (said, meant) in [("Please book the, the, the small conference room.", "Please book the small conference room."), ("I'll be there in, in about ten minutes.", "I'll be there in about ten minutes."),
+                              ("Our goal is, is to cut costs.", "Our goal is to cut costs."), ("It's broken on, on mobile.", "It's broken on mobile."), ("Is is the demo still on?", "Is the demo still on?"),
+                              ("So we should wait, er, a bit.", "So we should wait a bit."), ("Yeah, um, that works for me.", "Yeah, that works for me.")] {
+            XCTAssertEqual(TextCleanup.clean(said), meant)
+        }
+        for s in ["I like it, it works.", "I love you, you know.", "You need to log in, in a private window.", "Turn it on, on Friday.", "The question is, is it ready?", "I know what it is, is it broken?",
+                  "What's it for, for example?", "What it is is a mess.", "Is is a keyword in Python.", "Take him to the ER, now."] { XCTAssertEqual(TextCleanup.clean(s), s) }
+    }
+
+    func testCorrectionsTakeTheirPointingWordAlong() {
+        XCTAssertEqual(SpokenCleanup.clean("Send the newsletter this week, actually next week."), "Send the newsletter next week.")
+        XCTAssertEqual(SpokenCleanup.clean("Pick me up at 6:15, sorry, 6.50."), "Pick me up at 6:50.")
+    }
 }
