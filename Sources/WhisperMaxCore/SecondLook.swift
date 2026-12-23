@@ -42,9 +42,6 @@ public enum SecondLook {
     }
 
     /// The words with the model's answer ("dock = doc; at noon, no wait, = ") carried out, as far as it is safe.
-    /// The word list that keeps answers honest: no made-up words, no swapping one name or rare word for another.
-    nonisolated(unsafe) public static var known: MadeUpWords? = MadeUpWords.bundled
-
     public static func apply(_ answer: String, to words: [Word], likeness least: Float = 0.4, surest: Float = 1.1) -> [Word] {
         guard answer != "ok" else { return words }
         var changes: [(range: Range<Int>, new: [String], old: String)] = []
@@ -63,7 +60,7 @@ public enum SecondLook {
             if change.range.count > change.new.count + 2 { return hasSign(o) && change.new.allSatisfy { w in bare.contains(Self.bare(w)) } }
             if !takenBack.isEmpty, change.new.allSatisfy({ takenBack.contains(Self.bare($0)) }) { return true }
             guard !(o + n).contains(where: \.isNumber), !isStyle(o, n), words[change.range].contains(where: { $0.sure < surest }) else { return false }
-            return likeness(o, n) >= least && isLearnable(old: Array(words[change.range]), new: change.new, opens: change.range.lowerBound == 0 || words[change.range.lowerBound - 1].text.last.map { ".?!".contains($0) } == true)
+            return likeness(o, n) >= least
         }
         var out = words
         for change in changes.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
@@ -85,30 +82,6 @@ public enum SecondLook {
     }
 
     // MARK: What is safe
-
-    /// The same rules that kept the lessons honest: what the words around cannot settle is left as it was heard.
-    static func isLearnable(old: [Word], new: [String], opens: Bool) -> Bool {
-        let o = old.map(\.text), n = new
-        // "defence" for "defense": a spelling, not a mishearing.
-        if spelling(o.joined(separator: " ")) == spelling(n.joined(separator: " ")) { return false }
-        guard let known else { return true }
-        let bare = { (w: String) in w.filter { $0.isLetter } }
-        // Only words that exist may come in.
-        if n.contains(where: { !bare($0).isEmpty && !known.knows(bare($0)) }) { return false }
-        // One name for another ("Arik" for "Aris"): capitals on both sides, not just at the start of a sentence.
-        let named = o.enumerated().contains { i, w in w.first?.isUppercase == true && !(i == 0 && opens) }
-        if named, n.contains(where: { $0.first?.isUppercase == true }) { return false }
-        // One rare word for another.
-        let rare = { (w: String) in !bare(w).isEmpty && !known.isCommon(bare(w)) }
-        if o.allSatisfy({ known.knows(bare($0)) || bare($0).isEmpty }), o.contains(where: rare), n.contains(where: rare) { return false }
-        return true
-    }
-
-    private static func spelling(_ s: String) -> String {
-        var s = s.lowercased().filter { $0.isLetter || $0 == " " }
-        for (a, b) in [("our", "or"), ("isation", "ization"), ("ise", "ize"), ("yse", "yze"), ("ence", "ense"), ("ogue", "og"), ("tre", "ter"), ("ll", "l"), ("ae", "e")] { s = s.replacingOccurrences(of: a, with: b) }
-        return s
-    }
 
     static func isDoubted(_ word: Word) -> Bool { word.sure < 0.9 && word.text.contains(where: \.isLetter) }
 

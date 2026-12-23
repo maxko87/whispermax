@@ -58,12 +58,6 @@ public final class MadeUpWords: @unchecked Sendable {
         }
     }
 
-    /// Whether this is a known word, or one with a usual ending or beginning (case and marks ignored).
-    public func knows(_ word: String) -> Bool { isReal(Array(word.lowercased().utf8.filter { $0 >= 97 && $0 <= 122 })) }
-
-    /// Whether this is a word people use every day.
-    public func isCommon(_ word: String) -> Bool { isEveryday(Array(word.lowercased().utf8.filter { $0 >= 97 && $0 <= 122 })[...]) }
-
     /// A real word to put in place of this one, if it is made up and one is clearly the closest.
     func mend(_ written: String) -> String? {
         let ending = written.hasSuffix("'s") ? "'s" : "", word = String(written.dropLast(ending.count))
