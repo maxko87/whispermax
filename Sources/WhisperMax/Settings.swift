@@ -210,7 +210,7 @@ final class AppSettings: ObservableObject {
     /// Drop fillers and settle simple self-corrections (English, see `SpokenCleanup`).
     @Published var cleanUpSpeech: Bool { didSet { d.set(cleanUpSpeech, forKey: "cleanUpSpeech") } }
     /// After the rules, a language model on this Mac takes one more look (see `Polisher`). Off by default:
-    /// it is a 6 GB download and adds about a second.
+    /// it is a 7 GB download and adds about a second.
     @Published var smarterCleanUp: Bool { didSet { d.set(smarterCleanUp, forKey: "smarterCleanUp") } }
     /// Listen for the names and terms around the cursor in the app being dictated into (see `ScreenContext`).
     @Published var useScreenWords: Bool { didSet { d.set(useScreenWords, forKey: "useScreenWords") } }

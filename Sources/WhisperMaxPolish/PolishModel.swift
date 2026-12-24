@@ -8,8 +8,8 @@ import WhisperMaxCore
 /// The language model behind "Smarter clean-up" (see `Polish`), run on this Mac's GPU with Apple's MLX.
 public final class PolishModel: @unchecked Sendable {
     /// Where it comes from: a fixed revision, so an update upstream never changes what WhisperMax types.
-    public static let repository = "mlx-community/Qwen3.5-9B-MLX-4bit"
-    public static let revision = "938d8919941c6e7efd3c7150eff7fe9d12afa631"
+    public static let repository = "mlx-community/Qwen3.5-9B-5bit"
+    public static let revision = "64b670725ad59d26c7b77430a3a4ae671afb776a"
     /// The files it needs, with their sizes in bytes, for progress and for checking a download finished.
     public static let files: [(name: String, bytes: Int64)] = [
         ("config.json", 3_331),
@@ -17,8 +17,8 @@ public final class PolishModel: @unchecked Sendable {
         ("tokenizer_config.json", 1_139),
         ("chat_template.jinja", 7_756),
         ("model.safetensors.index.json", 123_592),
-        ("model-00001-of-00002.safetensors", 5_349_771_222),
-        ("model-00002-of-00002.safetensors", 600_449_850),
+        ("model-00001-of-00002.safetensors", 5_365_423_170),
+        ("model-00002-of-00002.safetensors", 1_703_890_409),
     ]
     public static var totalBytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
 

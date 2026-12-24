@@ -20,8 +20,8 @@ final class Polisher: ObservableObject {
 
     @Published private(set) var state: State
 
-    static let folder = Transcriber.baseFolder.appendingPathComponent("models/smarter-cleanup/qwen3.5-9b-4bit", isDirectory: true)
-    /// The model takes about 6 GB of memory while loaded.
+    static let folder = Transcriber.baseFolder.appendingPathComponent("models/smarter-cleanup/qwen3.5-9b-5bit", isDirectory: true)
+    /// The model takes about 7 GB of memory while loaded.
     static var hasEnoughMemory: Bool { ProcessInfo.processInfo.physicalMemory >= 16 * 1024 * 1024 * 1024 }
     static var sizeLabel: String { ByteCountFormatter.string(fromByteCount: PolishModel.totalBytes, countStyle: .file) }
     /// The model is let go after this long without a dictation, and loaded again at the next one.
