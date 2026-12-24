@@ -14,6 +14,15 @@ public struct DictationPieces: Sendable {
     public init() {}
 
     public mutating func add(_ text: String) { pieces.append(.text(text)) }
+    /// The text of every piece so far, or nil while one of them still needs another try.
+    public var texts: [String]? {
+        var out: [String] = []
+        for piece in pieces {
+            guard case .text(let text) = piece else { return nil }
+            out.append(text)
+        }
+        return out
+    }
     public mutating func addFailed(_ audio: [Float]) { pieces.append(.failed(audio)) }
 
     /// The text of every piece in order, ending with `ready`, the text of what came after the last

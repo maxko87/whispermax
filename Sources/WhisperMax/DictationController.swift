@@ -212,6 +212,7 @@ final class DictationController {
 
         isRecording = true
         if settings.cleansUpSpeech { DispatchQueue.global(qos: .utility).async { SpokenCleanup.prepare() } }
+        if settings.cleansUpSmarter { Polisher.shared.prepare() }
         // The microphone would pick up the last recording's stop sound.
         stopSound?.cancel()
         stopSound = nil
@@ -330,8 +331,12 @@ final class DictationController {
         let pass = Task(priority: .userInitiated) { try? await self.transcriber.transcribe(audio, language: nil, vocabulary: "", memory: memory) }
         session.aheadText = pass
         Task {
-            _ = await pass.value
+            let text = await pass.value
             if session.aheadText == pass { session.aheadRunning = false }
+            // Smarter clean-up starts on what would be typed if nothing more is said.
+            if self.settings.cleansUpSmarter, let text, let done = session.pieces.texts {
+                Polisher.shared.lookEarly(at: self.tidy(TextCleanup.join(done + [text])))
+            }
         }
     }
 
@@ -412,13 +417,22 @@ final class DictationController {
                 throw error
             }
         }
-        let text = tidy(TextCleanup.join(result.texts))
+        var text = tidy(TextCleanup.join(result.texts))
         if !result.complete {
             guard !text.isEmpty else { return .nothing("Transcription failed") }
             // The rest is still typed; say that something is missing from it.
             if !isRecording { overlay.show(.message("Part of that could not be transcribed")) }
         }
+        if settings.cleansUpSmarter, result.complete {
+            text = await Polisher.shared.polish(text, within: Self.smarterPatience(for: text))
+        }
         return .text(text)
+    }
+
+    /// How long smarter clean-up may take before the text is typed without it: about a second for a
+    /// sentence, more for a long dictation (most of which it has usually read at pauses already).
+    static func smarterPatience(for text: String) -> TimeInterval {
+        min(4, 1.2 + Double(text.split(separator: " ").count) * 0.025)
     }
 
     private func tidy(_ raw: String) -> String {

@@ -44,6 +44,9 @@ targetTemplates:
       # without its text-to-speech and diarization parts (see Package.swift).
       - package: WhisperMaxLocal
         product: WhisperMaxParakeet
+      # Smarter clean-up: MLX and swift-transformers come in through the local package (see Package.swift).
+      - package: WhisperMaxLocal
+        product: WhisperMaxPolish
     settings:
       base:
         INFOPLIST_FILE: Resources/Info.plist

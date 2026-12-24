@@ -3,6 +3,7 @@ import Foundation
 import WhisperKit
 import WhisperMaxCore
 import WhisperMaxParakeet
+import WhisperMaxPolish
 
 /// Command-line harness that runs audio files through exactly the same model, options and cleanup
 /// as live dictation, and prints timings. Used to benchmark models.
@@ -16,6 +17,11 @@ import WhisperMaxParakeet
 /// slower the first dictation after a pause is. --live plays each file in real time, as if spoken,
 /// transcribes finished stretches during playback the way dictation does (eager: at every pause
 /// after a few seconds; long: only after 20 seconds), and times the text from the end of the audio.
+///
+///   WhisperMax --polish-texts in.json out.json [--model-folder <dir>] [--patience <seconds>]
+///
+/// Smarter clean-up on texts instead of audio: in.json maps ids to texts already through the rules;
+/// out.json gets the model's answer, what would be typed after `Polish.accept`, and the timings.
 enum CLI {
     static func run() -> Never {
         Task {
@@ -57,6 +63,10 @@ enum CLI {
             return
         }
 #endif
+        if let i = CommandLine.arguments.firstIndex(of: "--polish-texts"), i + 2 < CommandLine.arguments.count {
+            try await polishTexts(from: CommandLine.arguments[i + 1], to: CommandLine.arguments[i + 2])
+            return
+        }
         if CommandLine.arguments.contains("--apple") {
             if #available(macOS 26.0, *) { try await appleMain() } else { print("needs macOS 26") }
             return
@@ -197,6 +207,25 @@ enum CLI {
                          (file as NSString).lastPathComponent, Double(samples.count) / Double(rate), total, pieces, waited, Double(rest.count) / Double(rate)))
             print("  → \(tidy(TextCleanup.join(parts)))")
         }
+    }
+
+    private static func polishTexts(from input: String, to output: String) async throws {
+        let folder = value("--model-folder").map { URL(fileURLWithPath: $0) } ?? Polisher.folder
+        let patience = value("--patience").flatMap(Double.init) ?? 60
+        let texts = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: URL(fileURLWithPath: input)))
+        let start = Date()
+        let model = try await PolishModel.load(from: folder)
+        print(String(format: "Loaded in %.1fs", Date().timeIntervalSince(start)))
+        var out: [String: [String: String]] = [:]
+        for (n, (id, text)) in texts.sorted(by: { $0.key < $1.key }).enumerated() {
+            let answer = Polish.isWorthAsking(text) ? await model.polish(text, deadline: Date().addingTimeInterval(patience)) : nil
+            out[id] = ["text": answer.map { Polish.accept($0.text, for: text) } ?? text, "answer": answer?.text ?? "",
+                       "reading": String(format: "%.3f", answer?.reading ?? 0), "total": String(format: "%.3f", answer?.total ?? 0),
+                       "pieces": String(answer?.pieces ?? 0)]
+            if n % 25 == 0 { print(n, out[id]!["total"]!) }
+        }
+        try JSONSerialization.data(withJSONObject: out, options: [.sortedKeys, .prettyPrinted]).write(to: URL(fileURLWithPath: output))
+        print("done", out.count)
     }
 
     private static func fileArgs() -> [String] {

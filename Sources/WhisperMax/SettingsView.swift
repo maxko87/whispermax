@@ -7,6 +7,7 @@ struct SettingsView: View {
     @ObservedObject var transcriber: Transcriber
     @ObservedObject var history: History
     @ObservedObject var updater: Updater
+    @ObservedObject var polisher = Polisher.shared
     @State private var devices: [InputDevice] = AudioDevices.inputDevices()
     @State private var updateMessage: String?
     /// For rendering screenshots in debug builds: only the model and preference sections, so no
@@ -178,6 +179,25 @@ struct SettingsView: View {
                      : "English only.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if settings.language == "en" {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Smarter clean-up", isOn: $settings.smarterCleanUp)
+                        .disabled(!settings.cleanUpSpeech || !Polisher.hasEnoughMemory)
+                    Text(Polisher.hasEnoughMemory
+                         ? "A language model on this Mac reads each dictation once more and fixes misheard words, such as \u{201C}leash\u{201D} for \u{201C}lease\u{201D}, and changes of mind the rules miss. Text appears about a second later. A \(Polisher.sizeLabel) download."
+                         : "Needs a Mac with 16 GB of memory or more.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let status = smarterStatus {
+                        Text(status).font(.caption).foregroundStyle(Color.accentColor)
+                    }
+                    if !settings.smarterCleanUp, polisher.state == .downloaded {
+                        Button("Delete the downloaded model", role: .destructive) { polisher.deleteModel() }
+                            .buttonStyle(.link).font(.caption)
+                    }
+                }
+                .onChange(of: settings.smarterCleanUp) { _, on in on ? polisher.enable() : polisher.disable() }
+            }
             Toggle("Add a space after each dictation", isOn: $settings.addTrailingSpace)
             Toggle("Play sounds when recording starts and stops", isOn: $settings.playSounds)
             if !Distribution.isAppStore {
@@ -190,6 +210,17 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    private var smarterStatus: String? {
+        guard settings.smarterCleanUp else { return nil }
+        switch polisher.state {
+        case .downloading(let p): return "Downloading… \(Int(p * 100))%"
+        case .loading: return "Loading…"
+        case .ready, .downloaded: return "On"
+        case .failed(let why): return why
+        case .notDownloaded: return nil
         }
     }
 

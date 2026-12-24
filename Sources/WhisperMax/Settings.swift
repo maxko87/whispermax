@@ -209,6 +209,9 @@ final class AppSettings: ObservableObject {
     @Published var addTrailingSpace: Bool { didSet { d.set(addTrailingSpace, forKey: "addTrailingSpace") } }
     /// Drop fillers and settle simple self-corrections (English, see `SpokenCleanup`).
     @Published var cleanUpSpeech: Bool { didSet { d.set(cleanUpSpeech, forKey: "cleanUpSpeech") } }
+    /// After the rules, a language model on this Mac takes one more look (see `Polisher`). Off by default:
+    /// it is a 6 GB download and adds about a second.
+    @Published var smarterCleanUp: Bool { didSet { d.set(smarterCleanUp, forKey: "smarterCleanUp") } }
     @Published var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
     /// "" = automatic (default mic, but the built-in mic when the default is Bluetooth).
     @Published var inputDeviceUID: String { didSet { d.set(inputDeviceUID, forKey: "inputDeviceUID") } }
@@ -230,6 +233,7 @@ final class AppSettings: ObservableObject {
             "vocabulary": "",
             "addTrailingSpace": true,
             "cleanUpSpeech": true,
+            "smarterCleanUp": false,
             "playSounds": true,
             "inputDeviceUID": "",
             "pasteLastShortcut": true,
@@ -242,6 +246,7 @@ final class AppSettings: ObservableObject {
         vocabulary = d.string(forKey: "vocabulary") ?? ""
         addTrailingSpace = d.bool(forKey: "addTrailingSpace")
         cleanUpSpeech = d.bool(forKey: "cleanUpSpeech")
+        smarterCleanUp = d.bool(forKey: "smarterCleanUp")
         playSounds = d.bool(forKey: "playSounds")
         inputDeviceUID = d.string(forKey: "inputDeviceUID") ?? ""
         pasteLastShortcut = d.bool(forKey: "pasteLastShortcut")
@@ -251,6 +256,9 @@ final class AppSettings: ObservableObject {
 
     /// The clean-up rules are English, so other languages are left alone.
     var cleansUpSpeech: Bool { cleanUpSpeech && language == "en" }
+
+    /// Smarter clean-up builds on the rules, so it needs them on.
+    var cleansUpSmarter: Bool { smarterCleanUp && cleansUpSpeech }
 
     var languageCode: String? { language.isEmpty ? nil : language }
 }

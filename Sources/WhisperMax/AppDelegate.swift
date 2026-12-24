@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         startMonitor()
 
         startModel()
+        if settings.cleansUpSmarter { Polisher.shared.enable() }
 
         transcriber.$state.sink { [weak self] _ in
             DispatchQueue.main.async { self?.updateIcon() }
