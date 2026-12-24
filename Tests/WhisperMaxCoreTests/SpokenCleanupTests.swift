@@ -158,6 +158,23 @@ final class SpokenCleanupTests: XCTestCase {
         XCTAssertEqual(SpokenCleanup.spellOutPounds("The £ sign costs $5."), "The £ sign costs $5.")
     }
 
+    /// Thousands said with a K are typed as money when the dictation is about money.
+    func testThousandsWithAK() {
+        check("Can you find any work I can offset against the income? I bet I could find twenty or thirty K to lower it by.",
+              "Can you find any work I can offset against the income? I bet I could find $20-30k to lower it by.")
+        check("Salary is somewhere around one fifty K.", "Salary is somewhere around $150k.")
+        check("Rent is three K a month.", "Rent is $3k a month.")
+        check("Budget is twenty to thirty K.", "Budget is $20-30k.")
+        check("He makes a hundred and twenty K.", "He makes $120k.")
+        check("Somewhere between fifty and sixty K a year.", "Somewhere between $50k and $60k a year.")
+        check("It came to $14,200, about $3K over budget.", "It came to $14,200, about $3K over budget.")
+        // Not money: a run, a screen, things counted.
+        check("I ran a five K this morning.", "I ran a five K this morning.")
+        check("The 4K monitor costs too much.", "The 4K monitor costs too much.")
+        check("We charge five bucks and have ten K users.", "We charge five bucks and have ten K users.")
+        check("Maybe twenty, thirty K.", "Maybe twenty, thirty K.")
+    }
+
     /// Text without a single letter used to be taken for noise, so "2025" on its own was never typed.
     func testNumbersOnTheirOwnAreTyped() {
         for (heard, typed) in [("2025", "2025"), ("2025.", "2025."), ("12:30", "12:30"), ("415-555-0147", "415-555-0147"), ("$20", "$20"), ("7", "7"), ("50%.", "50%."), ("dot dot dot", "...")] {

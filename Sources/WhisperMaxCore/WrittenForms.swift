@@ -33,7 +33,7 @@ enum WrittenForms {
 
     static func write(_ text: String) -> String {
         // The speech model sometimes writes both: "budget/slash 2026".
-        let text = commandNames(SpokenCode.write(Rewrite.sub(#"(?<=[a-z0-9])/slash (?=[a-z0-9])"#, "/", text)))
+        let text = SpokenMoney.write(commandNames(SpokenCode.write(Rewrite.sub(#"(?<=[a-z0-9])/slash (?=[a-z0-9])"#, "/", text))))
         guard Rewrite.matches(trigger, text) else { return bareName(SpokenCode.join(text)) }
         var out = commandLine(text)
         // "example dot com", "jane dot doe at": first the domain, then what stands before it.
