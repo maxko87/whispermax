@@ -243,9 +243,11 @@ final class Transcriber: ObservableObject {
         if let variant = ParakeetEngine.Variant(rawValue: id) {
             let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder, progress: report)
             engine.mendMadeUpWords()
-            // The small model that checks names from the screen and the vocabulary list (English only).
-            Task.detached(priority: .utility) {
-                do { try await engine.loadWordChecker(base: Self.parakeetFolder) } catch { NSLog("WhisperMax: word checker did not load: \(error.localizedDescription)") }
+            // The small model that checks names from the screen and the vocabulary list (English only),
+            // a 100 MB download the first time, so only when there is something for it to check.
+            let settings = AppSettings.shared
+            if settings.listensForScreenWords || !settings.vocabulary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                loadWordChecker(engine)
             }
             refreshDownloaded()
             return .parakeet(engine)
@@ -324,7 +326,19 @@ final class Transcriber: ObservableObject {
 
     /// Parakeet: listen for these names and terms in the dictation `memory` belongs to.
     func listen(for words: [String], in memory: ParakeetEngine.Memory) {
-        parakeet?.listen(for: words, in: memory)
+        guard let parakeet else { return }
+        // Words added to the vocabulary since launch: get the checker ready for next time.
+        loadWordChecker(parakeet)
+        parakeet.listen(for: words, in: memory)
+    }
+
+    private var wordCheckerAsked = false
+    private func loadWordChecker(_ engine: ParakeetEngine) {
+        guard !wordCheckerAsked else { return }
+        wordCheckerAsked = true
+        Task.detached(priority: .utility) {
+            do { try await engine.loadWordChecker(base: Self.parakeetFolder) } catch { NSLog("WhisperMax: word checker did not load: \(error.localizedDescription)") }
+        }
     }
 
     /// `memory` makes transcribing a growing recording again cheaper (Parakeet only).
