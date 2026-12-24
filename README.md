@@ -20,9 +20,20 @@ recommended model for English is NVIDIA's Parakeet TDT 0.6B v2 from
 [FluidAudio](https://github.com/FluidInference/FluidAudio): text appears a fraction of a second after
 you let go. Whisper models from
 [argmaxinc/whisperkit-coreml](https://huggingface.co/argmaxinc/whisperkit-coreml) via
-[WhisperKit](https://github.com/argmaxinc/WhisperKit) are recommended for other languages and are the
-only ones that use the vocabulary list. Apple Speech (macOS 26) is offered as the instant, less
-accurate option.
+[WhisperKit](https://github.com/argmaxinc/WhisperKit) are recommended for other languages. Apple Speech
+(macOS 26) is offered as the instant, less accurate option.
+
+In English, names and terms from the vocabulary list and from the text around the cursor in the app being
+dictated into ("Okafor", "Pydantic", "useEffect") are checked against the recording by a small second
+model (FluidInference's Parakeet CTC 110M, 100 MB), which swaps a word only where the recording sounds
+like it. Names fixed by hand after dictating are added to the vocabulary list. The screen text is read
+through the Accessibility permission WhisperMax already has for typing, kept for one dictation, and never
+leaves the Mac; password fields and password managers are skipped.
+
+Smarter clean-up, off by default, runs a language model on the Mac's GPU after the rules: Qwen3.5 9B in
+[MLX](https://github.com/ml-explore/mlx-swift-lm) 5-bit form, a 7.1 GB download, for Macs with 16 GB of
+memory or more. It fixes misheard words and changes of mind the rules miss, adds about half a second, and
+falls back to the rules' text if it takes too long.
 
 MIT licensed, see [LICENSE](LICENSE).
 
@@ -182,7 +193,7 @@ pause would bring Whisper down to about 0.6 to 1.2 s but breaks capitals and pun
 Apple Speech returned final text 0.1 to 0.2 s after the audio ended, with more errors on names and
 numbers. The Whisper encoder takes about 0.5 s on an M1 regardless of clip length (0.9 s in the
 older `_626MB` build), and running it on the GPU was no faster. Users on the `_626MB` build move to
-Parakeet v2 (English, no vocabulary list) or to the `_turbo_632MB` build after updating; the old
+Parakeet v2 (English) or to the `_turbo_632MB` build after updating; the old
 model keeps working while the new one downloads.
 
 ## fn key and Apple Dictation
