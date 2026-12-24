@@ -473,13 +473,18 @@ final class DictationController {
         NSLog("WhisperMax: \(String(format: "%.1f", summary.duration))s of audio, pasted \(String(format: "%.2f", latency))s after release")
     }
 
-    /// Pastes the text, or copies it in the App Store build.
-    private func insert(_ text: String, keepOnClipboard: Bool = false) {
+    /// Shown after Undo, which pastes the text and also leaves it on the clipboard.
+    static let copiedMessage = "Copied to your clipboard"
+
+    /// Pastes the text, or copies it in the App Store build. `quietly`: the caller says what happened.
+    @discardableResult
+    private func insert(_ text: String, keepOnClipboard: Bool = false, quietly: Bool = false) -> TextInserter.Outcome {
         let outcome = TextInserter.insert(settings.addTrailingSpace ? text + " " : text, keepOnClipboard: keepOnClipboard)
         Telemetry.shared.dictated()
-        if outcome == .copiedOnly {
+        if outcome == .copiedOnly, !quietly {
             say("Copied. Press ⌘V to paste")
         }
+        return outcome
     }
 
     // MARK: - Cancelling
@@ -541,8 +546,10 @@ final class DictationController {
                                                 model: transcriber.readyModelID, cancelled: true)
                 NSLog("WhisperMax: \(String(format: "%.1f", cancelled.audioSeconds))s of audio, cancelled and kept in the recent dictations")
             case .type(let text):
-                // Also left on the clipboard, in case the cursor has moved since.
-                insert(text, keepOnClipboard: true)
+                // Also left on the clipboard, in case the cursor has moved since. Say so, or if the paste
+                // missed, the text seems to have vanished.
+                let outcome = insert(text, keepOnClipboard: true, quietly: true)
+                say(outcome == .copiedOnly ? Self.copiedMessage + ". Press ⌘V to paste" : Self.copiedMessage)
                 if let id = cancelled.entryID { history.undoCancel(id) }
             case .showTranscribing:
                 cancelled.awaited = true
