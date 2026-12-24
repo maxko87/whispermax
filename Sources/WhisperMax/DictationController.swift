@@ -451,8 +451,10 @@ final class DictationController {
             }
             var seen: Set<String> = []
             let words = (listed + learned + (field?.terms ?? [])).filter { seen.insert($0.lowercased()).inserted }
+            let fromScreen = field?.terms.count ?? 0
             await MainActor.run {
                 self.learn(learned)
+                NSLog("WhisperMax: listening for \(words.count) word(s), \(fromScreen) from the screen")
                 guard !words.isEmpty, !session.cancelled else { return }
                 session.words = Array(words.prefix(150))
                 self.transcriber.listen(for: session.words, in: session.memory)
