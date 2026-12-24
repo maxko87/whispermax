@@ -30,6 +30,9 @@ public enum ContextTerms {
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
         let ns = text as NSString
         return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
+            // The name part of an email address ("d.ramirez@...") is not something anyone says that way.
+            let end = match.range.location + match.range.length
+            if end < ns.length, ns.substring(with: NSRange(location: end, length: 1)) == "@" { return nil }
             var word = ns.substring(with: match.range)
             // "Okafor's" is listened for as "Okafor", and "hasn't" as "has", which is everyday.
             if let ending = word.range(of: #"(n['’]t|['’](s|re|ve|ll|d|m))$"#, options: [.regularExpression, .caseInsensitive]) {

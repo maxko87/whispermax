@@ -39,7 +39,7 @@ public final class ParakeetEngine: @unchecked Sendable {
 
     /// How sure the word checker must be before a word from the screen replaces what was heard.
     /// Strict on purpose: a wrong swap costs more than a miss.
-    nonisolated(unsafe) public static var wordThresholds = VocabularyBoostingSession.Thresholds(cbw: 0, minSimilarity: 0.7)
+    nonisolated(unsafe) public static var wordThresholds = VocabularyBoostingSession.Thresholds(cbw: 0, minSimilarity: 0.6)
 
     /// Runs calls strictly one after another. AsrManager is an actor, but an actor lets a second
     /// call start while the first is waiting on the model, and a warm-up pass must never interleave
@@ -124,7 +124,10 @@ public final class ParakeetEngine: @unchecked Sendable {
     /// Gets them ready in the background; transcribing does not wait for it unless they are needed.
     public func listen(for terms: [String], in memory: Memory) {
         guard !terms.isEmpty, let models = lock.withLock({ checker }) else { return }
-        let vocabulary = CustomVocabularyContext(terms: terms.map { CustomVocabularyTerm(text: $0) })
+        // Names ("Okafor", "Pydantic") may be heard quite differently; ordinary lower-case words must be close.
+        let vocabulary = CustomVocabularyContext(terms: terms.map {
+            CustomVocabularyTerm(text: $0, minSimilarity: $0.contains(where: \.isUppercase) ? nil : 0.7)
+        })
         memory.listen(for: Task {
             try? await VocabularyBoostingSession(
                 vocabulary: vocabulary, ctcModels: models,
@@ -165,7 +168,7 @@ public final class ParakeetEngine: @unchecked Sendable {
             if heard.text == result.text, let timings = result.tokenTimings, let words = await memory?.wordsToListenFor?.value,
                words.hasCTCRescoringCandidates(text: result.text, tokenTimings: timings),
                let checked = await words.rescore(text: result.text, tokenTimings: timings, audioSamples: audio), checked.wasModified {
-                heard.text = checked.text
+                heard.text = ScreenWordGuard.keep(heard: heard.text, checked: checked.text)
             }
             guard let mend else { return heard }
             let doubted = Self.doubted(in: heard.pieces)

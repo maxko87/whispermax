@@ -62,3 +62,17 @@ final class LearnedWordsTests: XCTestCase {
         XCTAssertEqual(fixes("Please send the invoice to Bob and tell them it is due Friday.", "Please send the invoice to Kubernetes and tell them it is due Friday."), [])
     }
 }
+
+final class ScreenWordGuardTests: XCTestCase {
+    func testKeepsSwapsThatFitAndUndoesOnesThatLoseWords() {
+        XCTAssertEqual(ScreenWordGuard.keep(heard: "the Vyte build and web hook", checked: "the Vite build and webhook"), "the Vite build and webhook")
+        XCTAssertEqual(ScreenWordGuard.keep(heard: "email summit.northwind.io. today", checked: "email Northwind. today"), "email summit.northwind.io. today")
+        XCTAssertEqual(ScreenWordGuard.keep(heard: "join EastsideHelps and Kiera", checked: "join Eastside and Kiara"), "join EastsideHelps and Kiara")
+        XCTAssertEqual(ScreenWordGuard.keep(heard: "same text", checked: "same text"), "same text")
+        XCTAssertEqual(ScreenWordGuard.keep(heard: "a 16-week plan", checked: "a two-week plan"), "a 16-week plan")
+    }
+
+    func testSkipsTheNamePartOfEmailAddresses() {
+        XCTAssertEqual(ContextTerms.pick(before: "write to d.ramirez@acme.co or Okafor", isEveryday: { ["write", "acme"].contains($0) }), ["Okafor"])
+    }
+}
