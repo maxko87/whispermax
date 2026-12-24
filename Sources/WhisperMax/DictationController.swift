@@ -27,6 +27,8 @@ final class DictationController {
     /// How many loudness values in a row, 25 ms apart, were quiet enough to be a pause.
     private var quietLevels = 0
     private var session: Session?
+    /// What the last dictation typed, and into which app: the next one checks whether a name in it was fixed.
+    private var lastTyped: (app: pid_t, text: String, at: Date)?
     /// The dictation Undo would bring back, while that is on offer.
     private var undoable: Cancelled?
     private var chunkTimer: Timer?
@@ -53,6 +55,8 @@ final class DictationController {
         var aheadText: Task<String?, Never>?
         var aheadRunning = false
         var memory = ParakeetEngine.Memory()
+        /// Names and terms to listen for: the vocabulary list, then what was around the cursor.
+        var words: [String] = []
         /// Apple Speech streams while recording: the live session and how many samples it has been fed.
         var live: AnyObject?
         var liveStarting: Task<AnyObject?, Never>?
@@ -243,6 +247,7 @@ final class DictationController {
         soundWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
 
+        if transcriber.engine == .parakeet { listenForWords(in: session) }
         if transcriber.engine == .apple {
             let vocabulary = settings.vocabulary
             session.liveStarting = Task { await self.transcriber.makeLiveSession(vocabulary: vocabulary) }
@@ -429,6 +434,42 @@ final class DictationController {
         return .text(text)
     }
 
+    /// Gathers the names and terms to listen for, off the main thread: asking another app for its text
+    /// can take a moment. The vocabulary list comes first.
+    private func listenForWords(in session: Session) {
+        let listed = settings.vocabulary.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { $0.count >= 3 }
+        let screen = settings.listensForScreenWords ? NSWorkspace.shared.frontmostApplication : nil
+        // The last dictation, if it went into this same app recently: the user may have fixed a name in it since.
+        let typed = lastTyped.flatMap { last in
+            screen?.processIdentifier == last.app && Date().timeIntervalSince(last.at) < 20 * 60 ? last.text : nil
+        }
+        Task.detached(priority: .userInitiated) {
+            let field = screen.flatMap { ScreenContext.field(in: $0) }
+            var learned: [String] = []
+            if let typed, let field, let list = MadeUpWords.bundled {
+                learned = LearnedWords.fixes(typed: typed, now: field.before + field.after, isEveryday: list.isEveryday)
+            }
+            var seen: Set<String> = []
+            let words = (listed + learned + (field?.terms ?? [])).filter { seen.insert($0.lowercased()).inserted }
+            await MainActor.run {
+                self.learn(learned)
+                guard !words.isEmpty, !session.cancelled else { return }
+                session.words = Array(words.prefix(150))
+                self.transcriber.listen(for: session.words, in: session.memory)
+            }
+        }
+    }
+
+    /// Adds names the user fixed by hand to the vocabulary list, where they can see and remove them.
+    private func learn(_ words: [String]) {
+        let listed = Set(settings.vocabulary.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() })
+        let new = words.filter { !listed.contains($0.lowercased()) }
+        guard !new.isEmpty else { return }
+        let current = settings.vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.vocabulary = ([current].filter { !$0.isEmpty } + new).joined(separator: ", ")
+        NSLog("WhisperMax: learned \(new.count) word(s) from a fix")
+    }
+
     /// How long smarter clean-up may take before the text is typed without it: about a second for a
     /// sentence, more for a long dictation (most of which it has usually read at pauses already).
     static func smarterPatience(for text: String) -> TimeInterval {
@@ -482,6 +523,9 @@ final class DictationController {
             return
         }
         insert(text)
+        if settings.listensForScreenWords, let app = NSWorkspace.shared.frontmostApplication {
+            lastTyped = (app.processIdentifier, text, Date())
+        }
         let latency = Date().timeIntervalSince(releasedAt)
         history.add(text, audioSeconds: summary.duration, latency: latency, model: transcriber.readyModelID)
         NSLog("WhisperMax: \(String(format: "%.1f", summary.duration))s of audio, pasted \(String(format: "%.2f", latency))s after release")
@@ -631,12 +675,15 @@ final class DictationController {
         let piece = Array(pending[0..<cut])
         session.committed += cut
         session.memory = ParakeetEngine.Memory()
+        transcriber.listen(for: session.words, in: session.memory)
+        let pieceMemory = ParakeetEngine.Memory()
+        transcriber.listen(for: session.words, in: pieceMemory)
         let language = settings.languageCode
         let vocabulary = settings.vocabulary
         enqueue {
             guard !session.cancelled, AudioAnalysis.hasSpeech(AudioAnalysis.summarize(piece)) else { return }
             do {
-                session.pieces.add(try await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary))
+                session.pieces.add(try await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary, memory: pieceMemory))
             } catch {
                 NSLog("WhisperMax: transcribing part of a long dictation failed, will try again at the end: \(error)")
                 session.pieces.addFailed(piece)

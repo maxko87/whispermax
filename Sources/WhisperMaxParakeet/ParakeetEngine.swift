@@ -34,6 +34,12 @@ public final class ParakeetEngine: @unchecked Sendable {
     private let manager: AsrManager
     private let decoderLayers: Int
     private let serial = Serial()
+    private let lock = NSLock()
+    private var checker: CtcModels?
+
+    /// How sure the word checker must be before a word from the screen replaces what was heard.
+    /// Strict on purpose: a wrong swap costs more than a miss.
+    nonisolated(unsafe) public static var wordThresholds = VocabularyBoostingSession.Thresholds(cbw: 0, minSimilarity: 0.7)
 
     /// Runs calls strictly one after another. AsrManager is an actor, but an actor lets a second
     /// call start while the first is waiting on the model, and a warm-up pass must never interleave
@@ -94,11 +100,36 @@ public final class ParakeetEngine: @unchecked Sendable {
         fileprivate let windows = BatchWindowReuseContext(maximumEntries: 8)
         private let lock = NSLock()
         private var listens: [Range<Int>: ASRResult] = [:]
+        private var words: Task<VocabularyBoostingSession?, Never>?
         public init() {}
+
+        /// The words from the screen to listen for in this dictation, being got ready.
+        fileprivate func listen(for words: Task<VocabularyBoostingSession?, Never>) { lock.withLock { self.words = words } }
+        fileprivate var wordsToListenFor: Task<VocabularyBoostingSession?, Never>? { lock.withLock { words } }
 
         /// What a second listen to these samples gave. They don't change as the recording grows.
         fileprivate func listened(to part: Range<Int>) -> ASRResult? { lock.withLock { listens[part] } }
         fileprivate func keep(_ result: ASRResult, for part: Range<Int>) { lock.withLock { listens[part] = result } }
+    }
+
+    /// The word checker: a small second model (English only, about 100 MB, downloaded once) that tells
+    /// whether a word from the screen fits the recording better than what was heard.
+    public func loadWordChecker(base: URL) async throws {
+        guard variant == .englishV2, lock.withLock({ checker == nil }) else { return }
+        let models = try await CtcModels.downloadAndLoad(to: base.appendingPathComponent("parakeet-ctc-110m-coreml", isDirectory: true), variant: .ctc110m)
+        lock.withLock { checker = models }
+    }
+
+    /// Listen for these words (names and terms from the screen) in the dictation `memory` belongs to.
+    /// Gets them ready in the background; transcribing does not wait for it unless they are needed.
+    public func listen(for terms: [String], in memory: Memory) {
+        guard !terms.isEmpty, let models = lock.withLock({ checker }) else { return }
+        let vocabulary = CustomVocabularyContext(terms: terms.map { CustomVocabularyTerm(text: $0) })
+        memory.listen(for: Task {
+            try? await VocabularyBoostingSession(
+                vocabulary: vocabulary, ctcModels: models,
+                config: VocabularyRescorer.Config(spotterRescueEnabled: false), thresholds: Self.wordThresholds)
+        })
     }
 
     /// 16 kHz mono samples in, text out (with punctuation and capitals).
@@ -123,12 +154,18 @@ public final class ParakeetEngine: @unchecked Sendable {
                 }
             }
             guard checks else { return (result.text, []) }
-            let heard = await Self.addMissedSpeech(to: result, audio: audio) { part in
+            var heard = await Self.addMissedSpeech(to: result, audio: audio) { part in
                 if let known = memory?.listened(to: part) { return known }
                 var state = TdtDecoderState.make(decoderLayers: layers)
                 let heard = try await manager.transcribe(Array(audio[part]), decoderState: &state)
                 memory?.keep(heard, for: part)
                 return heard
+            }
+            // A name or term from the screen that the recording fits better than what was heard.
+            if heard.text == result.text, let timings = result.tokenTimings, let words = await memory?.wordsToListenFor?.value,
+               words.hasCTCRescoringCandidates(text: result.text, tokenTimings: timings),
+               let checked = await words.rescore(text: result.text, tokenTimings: timings, audioSamples: audio), checked.wasModified {
+                heard.text = checked.text
             }
             guard let mend else { return heard }
             let doubted = Self.doubted(in: heard.pieces)

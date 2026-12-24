@@ -166,9 +166,9 @@ struct SettingsView: View {
                 TextField("Names, product names and acronyms, separated by commas", text: $settings.vocabulary, axis: .vertical)
                     .lineLimit(2...4)
                     .textFieldStyle(.roundedBorder)
-                Text(ModelOption.named(settings.modelID)?.engine == .parakeet
-                     ? "Used by the Whisper models. Parakeet doesn't use it yet."
-                     : "Helps with names and jargon. Leave empty if you don't need it.")
+                Text(settings.modelID == "parakeet-tdt-0.6b-v3"
+                     ? "Used by the Whisper models and the English Parakeet model."
+                     : "Helps with names and jargon. Names you fix by hand after dictating are added here.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 4) {
@@ -197,6 +197,14 @@ struct SettingsView: View {
                     }
                 }
                 .onChange(of: settings.smarterCleanUp) { _, on in on ? polisher.enable() : polisher.disable() }
+            }
+            if settings.language == "en", !Distribution.isAppStore {
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Use names and terms on screen", isOn: $settings.useScreenWords)
+                    Text("Reads the text around the cursor in the app you\u{2019}re dictating into, so names and terms already there come out spelled the same, and notices names you fix after dictating. Never leaves this Mac.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Toggle("Add a space after each dictation", isOn: $settings.addTrailingSpace)
             Toggle("Play sounds when recording starts and stops", isOn: $settings.playSounds)

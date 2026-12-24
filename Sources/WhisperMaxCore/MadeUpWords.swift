@@ -93,6 +93,14 @@ public final class MadeUpWords: @unchecked Sendable {
         return nil
     }
 
+    /// A word in everyday use, such as "meeting" or "window", as opposed to a name or a term most people
+    /// rarely write ("Okafor", "kubectl").
+    public func isEveryday(_ word: String) -> Bool {
+        let bytes = Array(word.lowercased().utf8)
+        guard !bytes.isEmpty, bytes.allSatisfy({ $0 >= 97 && $0 <= 122 }) else { return false }
+        return isEveryday(bytes[...])
+    }
+
     private func isEveryday(_ word: ArraySlice<UInt8>) -> Bool {
         guard let place = find(word) else { return false }
         var low = 0, high = index.count

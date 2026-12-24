@@ -212,6 +212,8 @@ final class AppSettings: ObservableObject {
     /// After the rules, a language model on this Mac takes one more look (see `Polisher`). Off by default:
     /// it is a 6 GB download and adds about a second.
     @Published var smarterCleanUp: Bool { didSet { d.set(smarterCleanUp, forKey: "smarterCleanUp") } }
+    /// Listen for the names and terms around the cursor in the app being dictated into (see `ScreenContext`).
+    @Published var useScreenWords: Bool { didSet { d.set(useScreenWords, forKey: "useScreenWords") } }
     @Published var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
     /// "" = automatic (default mic, but the built-in mic when the default is Bluetooth).
     @Published var inputDeviceUID: String { didSet { d.set(inputDeviceUID, forKey: "inputDeviceUID") } }
@@ -234,6 +236,7 @@ final class AppSettings: ObservableObject {
             "addTrailingSpace": true,
             "cleanUpSpeech": true,
             "smarterCleanUp": false,
+            "useScreenWords": true,
             "playSounds": true,
             "inputDeviceUID": "",
             "pasteLastShortcut": true,
@@ -247,6 +250,7 @@ final class AppSettings: ObservableObject {
         addTrailingSpace = d.bool(forKey: "addTrailingSpace")
         cleanUpSpeech = d.bool(forKey: "cleanUpSpeech")
         smarterCleanUp = d.bool(forKey: "smarterCleanUp")
+        useScreenWords = d.bool(forKey: "useScreenWords")
         playSounds = d.bool(forKey: "playSounds")
         inputDeviceUID = d.string(forKey: "inputDeviceUID") ?? ""
         pasteLastShortcut = d.bool(forKey: "pasteLastShortcut")
@@ -259,6 +263,9 @@ final class AppSettings: ObservableObject {
 
     /// Smarter clean-up builds on the rules, so it needs them on.
     var cleansUpSmarter: Bool { smarterCleanUp && cleansUpSpeech }
+
+    /// The word checker is English only, and the App Store version may not read other apps.
+    var listensForScreenWords: Bool { useScreenWords && language == "en" && !Distribution.isAppStore }
 
     var languageCode: String? { language.isEmpty ? nil : language }
 }

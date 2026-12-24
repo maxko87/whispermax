@@ -243,6 +243,10 @@ final class Transcriber: ObservableObject {
         if let variant = ParakeetEngine.Variant(rawValue: id) {
             let engine = try await ParakeetEngine.load(variant, base: Self.parakeetFolder, progress: report)
             engine.mendMadeUpWords()
+            // The small model that checks names from the screen and the vocabulary list (English only).
+            Task.detached(priority: .utility) {
+                do { try await engine.loadWordChecker(base: Self.parakeetFolder) } catch { NSLog("WhisperMax: word checker did not load: \(error.localizedDescription)") }
+            }
             refreshDownloaded()
             return .parakeet(engine)
         }
@@ -316,6 +320,11 @@ final class Transcriber: ObservableObject {
             await parakeet.warmUp()
             self.warming = false
         }
+    }
+
+    /// Parakeet: listen for these names and terms in the dictation `memory` belongs to.
+    func listen(for words: [String], in memory: ParakeetEngine.Memory) {
+        parakeet?.listen(for: words, in: memory)
     }
 
     /// `memory` makes transcribing a growing recording again cheaper (Parakeet only).
