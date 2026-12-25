@@ -32,6 +32,8 @@ final class DictationController {
     /// The dictation Undo would bring back, while that is on offer.
     private var undoable: Cancelled?
     private var chunkTimer: Timer?
+    /// "Show words as you speak": transcribes what was said so far for the words above the pill.
+    private var liveTextTimer: Timer?
     /// Held while recording or transcribing so macOS gives dictation full speed.
     private var activity: NSObjectProtocol?
 
@@ -43,6 +45,13 @@ final class DictationController {
         get { recorder.stalledStartsForTesting }
         set { recorder.stalledStartsForTesting = newValue }
     }
+    /// Test hooks (--playback-test): recordings play this audio instead of using the microphone,
+    /// and the live text is reported with how many samples it covers.
+    var playbackForTesting: [Float]? {
+        get { recorder.playbackForTesting }
+        set { recorder.playbackForTesting = newValue }
+    }
+    var onLiveTextForTesting: ((String, Int) -> Void)?
 
     /// One recording, plus the text of any pieces already transcribed while it was still going.
     private final class Session {
@@ -61,6 +70,11 @@ final class DictationController {
         var live: AnyObject?
         var liveStarting: Task<AnyObject?, Never>?
         var fed = 0
+        /// The words above the pill: a pass for them is running, the end of the newest one, and the
+        /// finished stretches still being transcribed (until they are, part of the text is missing).
+        var previewRunning = false
+        var previewCovered = 0
+        var piecesPending = 0
     }
 
     /// A dictation cancelled with Escape or the X. Its audio is held only by the queued
@@ -207,7 +221,7 @@ final class DictationController {
             overlay.show(.message(message))
             return
         }
-        guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
+        guard recorder.playbackForTesting != nil || AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             machine.reset()
             overlay.show(.message("WhisperMax needs microphone access"))
             Permissions.shared.requestMicrophone()
@@ -264,8 +278,14 @@ final class DictationController {
                     guard let self else { return }
                     self.transcribeFinishedPieces()
                     // A pass in the last second kept the Neural Engine awake as well.
-                    let passed = session.ahead.covered.map { $0.upperBound > self.recorder.sampleCount - AudioAnalysis.sampleRate } ?? false
-                    if self.transcriber.engine == .parakeet, self.queuedJobs == 0, !session.aheadRunning, !passed { self.transcriber.warmUp() }
+                    let recently = self.recorder.sampleCount - AudioAnalysis.sampleRate
+                    let passed = (session.ahead.covered.map { $0.upperBound > recently } ?? false) || session.previewCovered > recently
+                    if self.transcriber.engine == .parakeet, self.queuedJobs == 0, !session.aheadRunning, !session.previewRunning, !passed { self.transcriber.warmUp() }
+                }
+            }
+            if transcriber.engine == .parakeet, settings.showLiveText {
+                liveTextTimer = Timer.scheduledTimer(withTimeInterval: LivePreview.refreshSeconds, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refreshLiveText(session) }
                 }
             }
         }
@@ -332,17 +352,51 @@ final class DictationController {
         guard AudioAnalysis.hasSpeech(AudioAnalysis.summarize(audio)) else { return }
         session.ahead.started(committed: session.committed, recent: recent, total: total)
         session.aheadRunning = true
+        session.previewCovered = max(session.previewCovered, total)
+        let committed = session.committed
         let memory = session.memory
         let pass = Task(priority: .userInitiated) { try? await self.transcriber.transcribe(audio, language: nil, vocabulary: "", memory: memory) }
         session.aheadText = pass
         Task {
             let text = await pass.value
             if session.aheadText == pass { session.aheadRunning = false }
+            if let text { self.showLiveText(session, text, committed: committed, covered: total) }
             // Smarter clean-up starts on what would be typed if nothing more is said.
             if self.settings.cleansUpSmarter, let text, let done = session.pieces.texts {
                 Polisher.shared.lookEarly(at: self.tidy(TextCleanup.join(done + [text])))
             }
         }
+    }
+
+    /// "Show words as you speak": transcribe everything said so far, for the words above the pill.
+    /// Only while nothing else is waiting for the model, so it never holds up a real transcription.
+    /// It shares the dictation's memory, so the passes after it only decode what is new.
+    private func refreshLiveText(_ session: Session) {
+        guard isRecording, self.session === session, !session.previewRunning, !session.aheadRunning, queuedJobs == 0 else { return }
+        let total = recorder.sampleCount
+        let newAudio = Double(total - max(session.previewCovered, session.committed)) / Double(AudioAnalysis.sampleRate)
+        guard newAudio >= LivePreview.minimumNewSeconds else { return }
+        let committed = session.committed
+        let audio = recorder.samples(from: committed, to: total)
+        guard AudioAnalysis.hasSpeech(AudioAnalysis.summarize(audio)) else { return }
+        session.previewRunning = true
+        session.previewCovered = total
+        let memory = session.memory
+        Task {
+            let text = try? await self.transcriber.transcribe(audio, language: nil, vocabulary: "", memory: memory)
+            session.previewRunning = false
+            if let text { self.showLiveText(session, text, committed: committed, covered: total) }
+        }
+    }
+
+    /// Shows the finished stretches plus `latest`, a pass over everything after `committed`, cleaned
+    /// up the way the typed text will be (smarter clean-up aside).
+    private func showLiveText(_ session: Session, _ latest: String, committed: Int, covered: Int) {
+        guard settings.showLiveText, isRecording, self.session === session, committed == session.committed,
+              let text = LivePreview.text(pieces: session.pieces.texts, piecesPending: session.piecesPending, latest: latest) else { return }
+        let shown = tidy(text)
+        overlay.showLiveText(LivePreview.tail(shown, limit: 2 * LivePreview.maxCharacters))
+        onLiveTextForTesting?(shown, covered)
     }
 
     private func finishRecording() {
@@ -648,6 +702,8 @@ final class DictationController {
         soundWork?.cancel()
         chunkTimer?.invalidate()
         chunkTimer = nil
+        liveTextTimer?.invalidate()
+        liveTextTimer = nil
     }
 
     private func transcriptionDone() {
@@ -683,6 +739,7 @@ final class DictationController {
         guard let cut = policy.cut(pending) else { return }
         let piece = Array(pending[0..<cut])
         session.committed += cut
+        session.piecesPending += 1
         session.memory = ParakeetEngine.Memory()
         transcriber.listen(for: session.words, in: session.memory)
         let pieceMemory = ParakeetEngine.Memory()
@@ -690,6 +747,7 @@ final class DictationController {
         let language = settings.languageCode
         let vocabulary = settings.vocabulary
         enqueue {
+            defer { session.piecesPending -= 1 }
             guard !session.cancelled, AudioAnalysis.hasSpeech(AudioAnalysis.summarize(piece)) else { return }
             do {
                 session.pieces.add(try await self.transcriber.transcribe(piece, language: language, vocabulary: vocabulary, memory: pieceMemory))

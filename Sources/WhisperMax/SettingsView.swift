@@ -206,6 +206,15 @@ struct SettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Show words as you speak", isOn: $settings.showLiveText)
+                    .disabled(ModelOption.named(settings.modelID)?.engine != .parakeet)
+                Text(ModelOption.named(settings.modelID)?.engine == .parakeet
+                     ? "Your words appear above the recording pill while you talk. What gets pasted is the same either way."
+                     : "Works with the Parakeet models.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Toggle("Add a space after each dictation", isOn: $settings.addTrailingSpace)
             Toggle("Play sounds when recording starts and stops", isOn: $settings.playSounds)
             if !Distribution.isAppStore {

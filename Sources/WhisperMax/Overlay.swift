@@ -26,6 +26,13 @@ final class OverlayModel: ObservableObject {
     func resetLevels() { waveform.levels = Array(repeating: 0, count: waveform.levels.count) }
 }
 
+/// The words shown above the pill while the user talks ("Show words as you speak").
+final class LiveTextModel: ObservableObject {
+    @Published var text = ""
+    /// The text's width: as wide as one line of it, up to the widest the box gets.
+    @Published var width: CGFloat = 0
+}
+
 /// The last loudness values, oldest first, each 0...1.
 final class WaveformModel: ObservableObject {
     @Published var levels: [Float] = Array(repeating: 0, count: 14)
@@ -40,8 +47,19 @@ final class OverlayController {
     }
 
     let model = OverlayModel()
+    let liveText = LiveTextModel()
     private let panel: NSPanel
+    /// The live text sits in a panel of its own above the pill, which never takes clicks: the pill's
+    /// panel takes them while it shows buttons, and a bigger one would catch clicks meant for the Dock.
+    private let textPanel: NSPanel
     private var hideWorkItem: DispatchWorkItem?
+
+    static let liveTextSize = NSSize(width: 480, height: 90)
+    /// The live text box shows at most this many lines; older words drop off the top.
+    static let liveTextLines = 3
+    static let liveTextFont = NSFont.systemFont(ofSize: 13)
+    /// The widest the text inside the box gets.
+    static let liveTextWidth: CGFloat = 432
 
     init() {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 220, height: 56),
@@ -58,10 +76,82 @@ final class OverlayController {
         let host = NSHostingView(rootView: OverlayView(model: model))
         host.frame = panel.contentRect(forFrameRect: panel.frame)
         panel.contentView = host
+
+        textPanel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.liveTextSize),
+                            styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: true)
+        textPanel.isFloatingPanel = true
+        textPanel.level = .statusBar
+        textPanel.backgroundColor = .clear
+        textPanel.isOpaque = false
+        textPanel.hasShadow = false
+        textPanel.hidesOnDeactivate = false
+        textPanel.ignoresMouseEvents = true
+        textPanel.collectionBehavior = panel.collectionBehavior
+        let textHost = NSHostingView(rootView: LiveTextView(model: liveText))
+        textHost.frame = textPanel.contentRect(forFrameRect: textPanel.frame)
+        textPanel.contentView = textHost
+    }
+
+    /// Shows `text` above the pill, newest words last, while it is listening or finishing up.
+    func showLiveText(_ text: String) {
+        switch model.mode {
+        case .listening, .transcribing: break
+        default: return
+        }
+        guard Self.layOut(text, in: liveText) else { return hideLiveText() }
+        if !textPanel.isVisible {
+            positionText()
+            textPanel.orderFrontRegardless()
+        }
+    }
+
+    func hideLiveText() {
+        guard textPanel.isVisible || !liveText.text.isEmpty else { return }
+        liveText.text = ""
+        textPanel.orderOut(nil)
+    }
+
+    /// Puts the end of `text` that fits into `model`, with its width. False if there is nothing to show.
+    @discardableResult
+    static func layOut(_ text: String, in model: LiveTextModel) -> Bool {
+        let fitted = fitted(text)
+        guard !fitted.isEmpty else { return false }
+        guard model.text != fitted else { return true }
+        let oneLine = (fitted as NSString).size(withAttributes: [.font: liveTextFont]).width
+        model.width = min(liveTextWidth, ceil(oneLine) + 4)
+        model.text = fitted
+        return true
+    }
+
+    /// The end of `text` that fits in the box: whole words, at most `liveTextLines` lines.
+    static func fitted(_ text: String) -> String {
+        let words = text.split(separator: " ", omittingEmptySubsequences: true)
+        let lineHeight = liveTextFont.ascender - liveTextFont.descender + liveTextFont.leading
+        func fits(from start: Int) -> Bool {
+            let candidate = (start > 0 ? "…" : "") + words[start...].joined(separator: " ")
+            let height = (candidate as NSString).boundingRect(
+                with: NSSize(width: liveTextWidth - 6, height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: liveTextFont]).height
+            return (height / lineHeight).rounded() <= CGFloat(liveTextLines)
+        }
+        guard !words.isEmpty else { return "" }
+        // The fewest words to drop from the front.
+        var low = 0, high = words.count - 1
+        while low < high {
+            let mid = (low + high) / 2
+            if fits(from: mid) { high = mid } else { low = mid + 1 }
+        }
+        return (low > 0 ? "…" : "") + words[low...].joined(separator: " ")
     }
 
     func show(_ mode: OverlayModel.Mode) {
         hideWorkItem?.cancel()
+        switch (model.mode, mode) {
+        case (.listening, .listening), (.listening, .transcribing), (.transcribing, .transcribing): break
+        // A new recording, a message or the Undo offer: the words of the last one go.
+        default: hideLiveText()
+        }
         if case .listening = model.mode, case .listening = mode {} else if case .listening = mode { model.resetLevels() }
         // Appearing, and turning into the hands-free pill on a double tap, are quick, so the pill is
         // on screen within a frame or two of the key press. Other changes keep the softer spring.
@@ -83,6 +173,7 @@ final class OverlayController {
 
     func hide(animated: Bool = true) {
         hideWorkItem?.cancel()
+        hideLiveText()
         guard animated else {
             model.mode = .hidden
             panel.orderOut(nil)
@@ -101,6 +192,44 @@ final class OverlayController {
         guard let frame = screen?.visibleFrame else { return }
         let size = panel.frame.size
         panel.setFrameOrigin(NSPoint(x: frame.midX - size.width / 2, y: frame.minY + 18))
+        if textPanel.isVisible { positionText() }
+    }
+
+    /// Just above the pill, on the same screen.
+    private func positionText() {
+        let pill = panel.frame
+        let size = textPanel.frame.size
+        // The pill is 36 points tall in the middle of its 56 point panel.
+        textPanel.setFrameOrigin(NSPoint(x: pill.midX - size.width / 2, y: pill.minY + 46 + 6))
+    }
+}
+
+/// The live text box: dark like the pill, as wide as its words, growing upward to three lines.
+struct LiveTextView: View {
+    @ObservedObject var model: LiveTextModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            if !model.text.isEmpty {
+                Text(model.text)
+                    .font(Font(OverlayController.liveTextFont))
+                    .foregroundStyle(.white.opacity(0.94))
+                    .lineLimit(OverlayController.liveTextLines)
+                    .multilineTextAlignment(.leading)
+                    .frame(width: model.width, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 9)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black.opacity(0.86))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.16), lineWidth: 0.5))
+                    )
+                    .shadow(color: .black.opacity(0.28), radius: 8, y: 3)
+            }
+        }
+        .padding(.bottom, 2)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

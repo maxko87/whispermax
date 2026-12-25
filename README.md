@@ -12,6 +12,7 @@
 - Hold fn: push to talk. Let go and the text is pasted at the cursor.
 - Double-tap fn (or fn + Space): hands-free until the next fn press.
 - Esc cancels, and you can undo that for 10 seconds (Esc again hides the offer). ⌃⌘V pastes the last dictation again.
+- Your words appear above the recording pill while you talk ("Show words as you speak" in Settings, Parakeet models). The final text is still made from the whole recording when you let go.
 - Fillers, false starts and corrections are cleaned up: "Tuesday, no wait, Wednesday" becomes "Wednesday". "Clean up what I say" in Settings switches it off (English only).
 
 Transcription runs on the Mac, and models are downloaded after install, never bundled. The
@@ -110,6 +111,9 @@ swift build -c release
 .build/release/WhisperMax --transcribe a.wav --live eager      # replay in real time, splitting at pauses
 .build/release/WhisperMax --transcribe --apple a.wav   # Apple Speech, streamed in real time
 .build/release/WhisperMax --render-overlays /tmp      # PNGs of the recording pill states
+# play recordings into the app in place of the microphone: one JSON line per dictation with the text,
+# how long after letting go it came, and the live text as it appeared (--compare: live text off, then on)
+.build/release/WhisperMax --playback-test --compare a.wav b.flac [--release-after 0.2]
 ```
 
 The microphone tests need microphone permission, so run them from a signed app (`-W` waits for it

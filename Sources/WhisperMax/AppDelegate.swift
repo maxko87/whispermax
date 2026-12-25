@@ -40,6 +40,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             previewOverlay(CommandLine.arguments[i + 1])
             return
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--playback-test") {
+            let a = CommandLine.arguments
+            var files: [String] = []
+            var release = 0.2
+            var modes: [Bool]?
+            var j = i + 1
+            while j < a.count {
+                if a[j] == "--release-after", j + 1 < a.count { release = Double(a[j + 1]) ?? release; j += 2; continue }
+                if a[j] == "--modes", j + 1 < a.count { modes = a[j + 1].split(separator: ",").map { $0 == "on" }; j += 2; continue }
+                if !a[j].hasPrefix("--") { files.append(a[j]) }
+                j += 1
+            }
+            runPlaybackTest(files: files, modes: modes ?? (a.contains("--compare") ? [false, true] : nil), releaseAfter: release)
+            return
+        }
         if let i = CommandLine.arguments.firstIndex(of: "--dictation-test") {
             let a = CommandLine.arguments
             runDictationTest(seconds: i + 1 < a.count ? Double(a[i + 1]) ?? 5 : 5, handsFree: !a.contains("hold"),
@@ -270,6 +285,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ("message-nothing", .message("Didn't hear anything")),
             ("message-longest", .message("Pick a speech model in WhisperMax settings")),
         ]
+        // The live text above the pill, short and long.
+        let words = LiveTextModel()
+        for (name, text) in [("live-short", "Can you send me the deck"),
+                             ("live-long", "Can you send me the deck from Tuesday's board meeting before lunch? I want to look at the hiring plan again, especially the part about the two new engineers we talked about, and the budget for the offsite in March.")] {
+            OverlayController.layOut(text, in: words)
+            model.mode = .listening(handsFree: false)
+            let view = VStack(spacing: -4) {
+                LiveTextView(model: words).frame(width: OverlayController.liveTextSize.width, height: OverlayController.liveTextSize.height)
+                OverlayView(model: model, asPicture: true).frame(width: 220, height: 56)
+            }.padding(24)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 3
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation,
+               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: folder).appendingPathComponent("overlay-\(name).png"))
+            }
+        }
         for (name, mode) in states {
             model.mode = mode
             // Transparent background, so the pills can be placed on App Store screenshots.
@@ -370,6 +402,88 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             print("Typed: \(typed ?? "nothing")")
             print("Pill said: \(said.isEmpty ? "nothing" : said.joined(separator: " | "))")
             exit(0)
+        }
+    }
+
+    /// Plays recordings into the app in place of the microphone, holding the key down for each one and
+    /// letting go `releaseAfter` seconds after its end. Prints one JSON line per dictation: what was
+    /// typed, how long after letting go, and the live text as it appeared. `modes` dictates each file
+    /// once per entry, live text off (false) or on (true), in reverse order for every other file
+    /// (--compare is off,on; --modes off,off measures how much the text varies by itself). No
+    /// microphone is used.
+    private func runPlaybackTest(files: [String], modes: [Bool]?, releaseAfter: Double) {
+        setvbuf(stdout, nil, _IOLBF, 0)
+        // Settings are saved, so put back what the user had before exiting.
+        let saved = (settings.playSounds, settings.showLiveText)
+        func restoreAndExit(_ code: Int32) -> Never {
+            (settings.playSounds, settings.showLiveText) = saved
+            UserDefaults.standard.synchronize()
+            exit(code)
+        }
+        settings.playSounds = false
+        startModel()
+        var typed: (text: String, at: Date)?
+        var live: [(at: Date, covered: Int, text: String)] = []
+        controller.deliverForTesting = { typed = ($0, Date()) }
+        controller.onLiveTextForTesting = { live.append((Date(), $1, $0)) }
+        Task { @MainActor in
+            func pause(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(max(0, s) * 1_000_000_000)) }
+            let launched = Date()
+            while !transcriber.isReady {
+                guard Date().timeIntervalSince(launched) < 1800 else { print("The speech model was not ready after 30 minutes."); restoreAndExit(1) }
+                await pause(0.2)
+            }
+            await pause(1)
+            let key = controller.monitor
+            for (n, file) in files.enumerated() {
+                guard let audio = try? AudioRecorder.loadFile(URL(fileURLWithPath: file)) else {
+                    print("{\"file\": \"\((file as NSString).lastPathComponent)\", \"error\": \"unreadable\"}")
+                    continue
+                }
+                let seconds = Double(audio.count) / AudioRecorder.target.sampleRate
+                let order = modes.map { n % 2 == 0 ? $0 : $0.reversed() } ?? [settings.showLiveText]
+                for (run, liveOn) in order.enumerated() {
+                    settings.showLiveText = liveOn
+                    controller.playbackForTesting = audio
+                    typed = nil
+                    live = []
+                    await pause(1.5)
+                    func cpuSeconds() -> Double {
+                        var usage = rusage()
+                        getrusage(RUSAGE_SELF, &usage)
+                        return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
+                    }
+                    let cpuBefore = cpuSeconds()
+                    key.onHotkeyDown?()
+                    let started = Date()
+                    await pause(seconds + releaseAfter)
+                    key.onHotkeyUp?()
+                    let released = Date()
+                    while typed == nil, controller.isRecording || controller.pendingTranscriptions > 0, Date().timeIntervalSince(released) < 30 {
+                        await pause(0.01)
+                    }
+                    let cpu = cpuSeconds() - cpuBefore
+                    // How long after the words were said each live text appeared.
+                    let lags = live.map { $0.at.timeIntervalSince(started) - Double($0.covered) / AudioRecorder.target.sampleRate }.sorted()
+                    let row: [String: Any] = [
+                        "file": (file as NSString).lastPathComponent,
+                        "seconds": (seconds * 100).rounded() / 100,
+                        "live": liveOn,
+                        "run": run,
+                        "latency": typed.map { ($0.at.timeIntervalSince(released) * 1000).rounded() / 1000 } ?? -1,
+                        "typed": typed?.text ?? "",
+                        "updates": live.count,
+                        "cpu": (cpu * 1000).rounded() / 1000,
+                        "first_update": live.first.map { ($0.at.timeIntervalSince(started) * 100).rounded() / 100 } ?? -1,
+                        "median_lag": lags.isEmpty ? -1 : (lags[lags.count / 2] * 1000).rounded() / 1000,
+                        "last_live": live.last?.text ?? "",
+                    ]
+                    if let data = try? JSONSerialization.data(withJSONObject: row, options: [.sortedKeys]), let line = String(data: data, encoding: .utf8) {
+                        print(line)
+                    }
+                }
+            }
+            restoreAndExit(0)
         }
     }
 

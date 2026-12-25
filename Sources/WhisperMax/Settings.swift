@@ -215,6 +215,8 @@ final class AppSettings: ObservableObject {
     /// Listen for the names and terms around the cursor in the app being dictated into (see `ScreenContext`).
     @Published var useScreenWords: Bool { didSet { d.set(useScreenWords, forKey: "useScreenWords") } }
     @Published var playSounds: Bool { didSet { d.set(playSounds, forKey: "playSounds") } }
+    /// Show the words above the pill while the user is still talking (Parakeet only).
+    @Published var showLiveText: Bool { didSet { d.set(showLiveText, forKey: "showLiveText") } }
     /// "" = automatic (default mic, but the built-in mic when the default is Bluetooth).
     @Published var inputDeviceUID: String { didSet { d.set(inputDeviceUID, forKey: "inputDeviceUID") } }
     @Published var pasteLastShortcut: Bool { didSet { d.set(pasteLastShortcut, forKey: "pasteLastShortcut") } }
@@ -238,6 +240,7 @@ final class AppSettings: ObservableObject {
             "smarterCleanUp": false,
             "useScreenWords": true,
             "playSounds": true,
+            "showLiveText": true,
             "inputDeviceUID": "",
             "pasteLastShortcut": true,
             "shareUsageStats": true,
@@ -252,6 +255,7 @@ final class AppSettings: ObservableObject {
         smarterCleanUp = d.bool(forKey: "smarterCleanUp")
         useScreenWords = d.bool(forKey: "useScreenWords")
         playSounds = d.bool(forKey: "playSounds")
+        showLiveText = d.bool(forKey: "showLiveText")
         inputDeviceUID = d.string(forKey: "inputDeviceUID") ?? ""
         pasteLastShortcut = d.bool(forKey: "pasteLastShortcut")
         shareUsageStats = d.bool(forKey: "shareUsageStats")

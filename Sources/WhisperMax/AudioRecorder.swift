@@ -40,6 +40,10 @@ final class AudioRecorder {
     private var readyRequest = 0
     private var listening = false
 
+    /// Test hook (--dictation-test --audio): recordings play this audio in real time instead of
+    /// opening a microphone, then silence. No microphone is touched.
+    var playbackForTesting: [Float]?
+
     /// Test hook (see MicTest): this many of the next microphone starts deliver no audio, the way
     /// a stalled microphone behaves, so the watchdog can be exercised.
     var stalledStartsForTesting: Int {
@@ -112,6 +116,11 @@ final class AudioRecorder {
         lock.unlock()
         queue.async { [self] in
             if let previous { close(previous) }
+            if let audio = playbackForTesting {
+                play(audio, into: capture)
+                DispatchQueue.main.async { completion(nil) }
+                return
+            }
             do {
                 try open(capture)
                 startWatchdog(capture)
@@ -376,8 +385,33 @@ final class AudioRecorder {
             return pcm
         }
         guard error == nil, let data = out.floatChannelData?[0], out.frameLength > 0 else { return }
-        let chunk = UnsafeBufferPointer(start: data, count: Int(out.frameLength))
+        store(UnsafeBufferPointer(start: data, count: Int(out.frameLength)), recordedAt: time, into: capture)
+    }
 
+    /// Plays `audio` into `capture` as if a microphone delivered it, 20 ms at a time, then silence.
+    private func play(_ audio: [Float], into capture: Capture) {
+        let started = DispatchTime.now().uptimeNanoseconds
+        var position = 0
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 0.02, repeating: 0.02, leeway: .milliseconds(2))
+        timer.setEventHandler { [weak self, weak capture] in
+            guard let self, let capture, !capture.ended else { return }
+            let due = Int(Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9 * Self.target.sampleRate)
+            guard due > position else { return }
+            var chunk = [Float](repeating: 0, count: due - position)
+            if position < audio.count {
+                let n = min(audio.count, due) - position
+                chunk.replaceSubrange(0..<n, with: audio[position..<(position + n)])
+            }
+            position = due
+            chunk.withUnsafeBufferPointer { self.store($0, recordedAt: mach_absolute_time(), into: capture) }
+        }
+        capture.watchdog = timer  // stopped along with the recording
+        timer.resume()
+    }
+
+    /// Adds audio that arrived to the recording, and passes its loudness on to the waveform.
+    private func store(_ chunk: UnsafeBufferPointer<Float>, recordedAt time: UInt64, into capture: Capture) {
         lock.lock()
         capture.samples.append(contentsOf: chunk)
         capture.chunks += 1
