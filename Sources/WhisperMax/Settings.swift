@@ -27,7 +27,7 @@ enum HotkeyChoice: String, CaseIterable, Identifiable {
 /// on Hugging Face, Parakeet models from FluidInference on Hugging Face; the Apple option uses the
 /// speech model built into macOS 26.
 struct ModelOption: Identifiable, Hashable {
-    enum Engine { case whisper, apple, parakeet }
+    enum Engine { case whisper, apple, parakeet, cohere }
 
     let id: String
     let name: String
@@ -46,6 +46,7 @@ struct ModelOption: Identifiable, Hashable {
     /// `replacement(for:language:vocabulary:)`.
     static let retiredWhisperTurboID = "openai_whisper-large-v3-v20240930_626MB"
     static let appleID = "apple-speech"
+    static let cohereID = "cohere-transcribe-2.0"
 
     /// Parakeet v2 for English: about ten times faster than Whisper and nearly as accurate.
     /// Whisper for everything else, where it is the most accurate option.
@@ -59,6 +60,11 @@ struct ModelOption: Identifiable, Hashable {
                     sizeLabel: "450 MB",
                     summary: "The fastest accurate model. Text appears a fraction of a second after you let go, and it's nearly as accurate as Whisper.",
                     engine: .parakeet, requiresM2: false, englishOnly: true),
+        ModelOption(id: cohereID,
+                    name: "Cohere Transcribe 2.0",
+                    sizeLabel: "4.3 GB",
+                    summary: "Fewer misheard words than Parakeet v2, so more of your dictations need no fixing. Slower: text appears about a second after you let go.",
+                    engine: .cohere, requiresM2: false, englishOnly: true),
         ModelOption(id: whisperTurboID,
                     name: "Whisper Large v3 Turbo",
                     sizeLabel: "632 MB",
@@ -113,6 +119,7 @@ struct ModelOption: Identifiable, Hashable {
 
     /// A limit worth stating plainly next to the model's name.
     var caveat: String? {
+        if engine == .cohere { return "English only. Ignores the vocabulary list and names on screen. Needs 16 GB of memory." }
         guard engine == .parakeet else { return nil }
         return englishOnly ? "English only. Ignores the vocabulary list." : "Ignores the vocabulary list."
     }
@@ -130,12 +137,16 @@ struct ModelOption: Identifiable, Hashable {
 
     var isAvailableOnThisMac: Bool {
         if requiresM2 && AppInfo.isM1 { return false }
+        if engine == .cohere && !Self.hasMemoryForCohere { return false }
         if engine == .apple, #unavailable(macOS 26.0) { return false }
         return true
     }
 
     /// How fast this model is on this Mac. Uses the user's own recent dictations when there are a
     /// few; before that, what was measured on an M1 Max (the same Neural Engine as every M1).
+    /// Cohere's model takes about 4.3 GB of memory while the app runs.
+    static var hasMemoryForCohere: Bool { ProcessInfo.processInfo.physicalMemory >= 16 * 1024 * 1024 * 1024 }
+
     func speedText(measured: (seconds: Double, count: Int)?) -> String? {
         let chip = AppInfo.chipName
         if let measured {
@@ -149,6 +160,10 @@ struct ModelOption: Identifiable, Hashable {
                 : "On your \(chip): should be faster than the 0.8 to 1.2 seconds measured on an M1. Your real speed shows here after a few dictations."
         case Self.appleID:
             return nil
+        case _ where engine == .cohere:
+            return AppInfo.isM1
+                ? "On your \(chip): text appears about 1 second after you let go, up to 4 seconds for dictations over 30 seconds."
+                : "On your \(chip): about the 1 second measured on an M1 and an M4, up to 4 seconds for dictations over 30 seconds. Your real speed shows here after a few dictations."
         case _ where engine == .parakeet:
             return AppInfo.isM1
                 ? "On your \(chip): text appears about 0.2 to 0.3 seconds after you let go."
@@ -159,7 +174,11 @@ struct ModelOption: Identifiable, Hashable {
     }
 
     var unavailableReason: String {
-        engine == .apple ? "Needs macOS 26 or newer." : "Needs an M2 or newer Mac."
+        switch engine {
+        case .apple: return "Needs macOS 26 or newer."
+        case .cohere: return "Needs a Mac with 16 GB of memory or more."
+        default: return "Needs an M2 or newer Mac."
+        }
     }
 
     /// Why this model can't be used with the Language setting `language`.

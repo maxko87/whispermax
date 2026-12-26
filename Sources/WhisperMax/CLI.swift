@@ -87,6 +87,20 @@ enum CLI {
             return
         }
 
+        if modelID == ModelOption.cohereID {
+            let loadStart = Date()
+            // --download-limit 1 lists what would be downloaded and stops before writing anything.
+            let limit = value("--download-limit").flatMap(Int64.init) ?? CohereEngine.downloadLimit
+            let base = value("--model-folder").map { URL(fileURLWithPath: $0) } ?? Transcriber.parakeetFolder
+            let engine = try await CohereEngine.load(base: base, limit: limit) { p in
+                let pct = Int(p * 100)
+                if pct % 10 == 0 { print("  \(pct)%") }
+            }
+            print(String(format: "Loaded %@ in %.1fs", modelID, Date().timeIntervalSince(loadStart)))
+            try await timeFiles(files) { samples in (try await engine.transcribe(samples), nil) }
+            return
+        }
+
         var folder = Transcriber.modelFolder(modelID)
         if !FileManager.default.fileExists(atPath: folder.appendingPathComponent("AudioEncoder.mlmodelc").path) {
             print("Downloading \(modelID)…")
@@ -230,7 +244,7 @@ enum CLI {
 
     private static func fileArgs() -> [String] {
         let args = CommandLine.arguments
-        let flagsWithValues: Set<String> = ["--model", "--encoder", "--decoder", "--vocab", "--runs", "--gap", "--live"]
+        let flagsWithValues: Set<String> = ["--model", "--encoder", "--decoder", "--vocab", "--runs", "--gap", "--live", "--download-limit", "--model-folder"]
         var files: [String] = []
         var i = 1
         while i < args.count {

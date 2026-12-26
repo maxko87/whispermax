@@ -22,7 +22,11 @@ recommended model for English is NVIDIA's Parakeet TDT 0.6B v2 from
 you let go. Whisper models from
 [argmaxinc/whisperkit-coreml](https://huggingface.co/argmaxinc/whisperkit-coreml) via
 [WhisperKit](https://github.com/argmaxinc/WhisperKit) are recommended for other languages. Apple Speech
-(macOS 26) is offered as the instant, less accurate option.
+(macOS 26) is offered as the instant, less accurate option. For English, Cohere Transcribe 2.0
+(Apache 2.0, [FluidInference's Core ML copy](https://huggingface.co/FluidInference/cohere-transcribe-2.0-coreml))
+is the most accurate option: on Voice Arena's 151 public dictations it left 79.5% needing no edits,
+against 69.5% for Parakeet v2, with the same clean-up. It costs a 4.3 GB download, 16 GB of memory,
+and about a second of waiting after each dictation.
 
 In English, names and terms from the vocabulary list and from the text around the cursor in the app being
 dictated into ("Okafor", "Pydantic", "useEffect") are checked against the recording by a small second
@@ -178,6 +182,11 @@ Word errors are counted after normalizing case, punctuation and number spellings
 | Whisper Large v3 Turbo (`openai_whisper-large-v3-v20240930_turbo_632MB`) | 0.7 to 1.3 s | 4.1 s | 0.4% |
 | Same model, `..._626MB` build (the default through 1.0.5) | 1.1 to 1.8 s | 5.4 s | 0.4% (identical text) |
 | Whisper Small, English (`openai_whisper-small.en_217MB`) | 0.4 to 1.2 s | 3.7 s | 0.8% |
+
+Cohere Transcribe 2.0 (`cohere-transcribe-2.0`), measured separately on Voice Arena's 151 public
+dictations: median 1.08 s on the M1 Max (0.9 s under 8 seconds of audio, 1.5 s at 15 to 30 seconds,
+4 s past 30 seconds), and 1.0 s on an M4. Its encoder always runs over a full 35 second window,
+however short the dictation.
 
 In the app, Parakeet doesn't wait for you to let go. Each time you pause, it transcribes everything
 since the last cut (`LookAhead`), and if nothing more is said that text is pasted. In a test on five

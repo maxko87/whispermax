@@ -46,6 +46,7 @@ final class Transcriber: ObservableObject {
 
     private var kit: WhisperKit?
     private var parakeet: ParakeetEngine?
+    private var cohere: CohereEngine?
     private var loadedID: String?
     private var loadTask: Task<Void, Never>?
     private var switchTask: Task<Void, Never>?
@@ -67,6 +68,7 @@ final class Transcriber: ObservableObject {
         if let variant = ParakeetEngine.Variant(rawValue: id) {
             return ParakeetEngine.isDownloaded(variant, base: parakeetFolder)
         }
+        if id == ModelOption.cohereID { return CohereEngine.isDownloaded(base: parakeetFolder) }
         return FileManager.default.fileExists(atPath: modelFolder(id).appendingPathComponent(completeMarker).path)
     }
 
@@ -76,6 +78,9 @@ final class Transcriber: ObservableObject {
     init() {
         refreshDownloaded()
     }
+
+    /// Whether a model is loaded, whichever kind.
+    private var hasModel: Bool { kit != nil || parakeet != nil || cohere != nil || appleLocale != nil }
 
     var isReady: Bool { if case .ready = state { return true } else { return false } }
     /// Engine of the model that is loaded and ready.
@@ -131,6 +136,7 @@ final class Transcriber: ObservableObject {
             // Free the other models' memory while Apple's is in use.
             kit = nil
             parakeet = nil
+            cohere = nil
             loadedID = id
             appleLocale = locale
             refreshDownloaded()
@@ -158,7 +164,7 @@ final class Transcriber: ObservableObject {
         switchTask?.cancel()
         pendingSwitch = nil
         guard !id.isEmpty else { state = .noModel; return }
-        if loadedID == id, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: id); return }
+        if loadedID == id, hasModel { state = .ready(id: id); return }
         loadTask?.cancel()
         if ModelOption.named(id)?.engine == .apple {
             useApple(id)
@@ -179,7 +185,7 @@ final class Transcriber: ObservableObject {
                 guard !(error is CancellationError), !Task.isCancelled else { return }
                 NSLog("WhisperMax: model \(id) failed: \(error)")
                 state = .failed("Couldn't load the model: \(error.localizedDescription)")
-                if let loadedID, kit != nil || parakeet != nil || appleLocale != nil { state = .ready(id: loadedID) }
+                if let loadedID, hasModel { state = .ready(id: loadedID) }
             }
         }
     }
@@ -229,6 +235,7 @@ final class Transcriber: ObservableObject {
     private enum Loaded {
         case whisper(WhisperKit)
         case parakeet(ParakeetEngine)
+        case cohere(CohereEngine)
     }
 
     /// Downloads `id` if needed and loads it, without touching the model in use. `progress` gets
@@ -251,6 +258,11 @@ final class Transcriber: ObservableObject {
             }
             refreshDownloaded()
             return .parakeet(engine)
+        }
+        if id == ModelOption.cohereID {
+            let engine = try await CohereEngine.load(base: Self.parakeetFolder, progress: report)
+            refreshDownloaded()
+            return .cohere(engine)
         }
         let folder: URL
         if Self.isDownloaded(id) {
@@ -284,8 +296,9 @@ final class Transcriber: ObservableObject {
 
     private func install(_ model: Loaded, id: String) {
         switch model {
-        case .whisper(let newKit): kit = newKit; parakeet = nil
-        case .parakeet(let engine): parakeet = engine; kit = nil
+        case .whisper(let newKit): kit = newKit; parakeet = nil; cohere = nil
+        case .parakeet(let engine): parakeet = engine; kit = nil; cohere = nil
+        case .cohere(let engine): cohere = engine; kit = nil; parakeet = nil
         }
         appleLocale = nil
         loadedID = id
@@ -304,6 +317,8 @@ final class Transcriber: ObservableObject {
         guard id != loadedID, ModelOption.named(id)?.engine != .apple else { return }
         if let variant = ParakeetEngine.Variant(rawValue: id) {
             ParakeetEngine.delete(variant, base: Self.parakeetFolder)
+        } else if id == ModelOption.cohereID {
+            CohereEngine.delete(base: Self.parakeetFolder)
         } else {
             try? FileManager.default.removeItem(at: Self.modelFolder(id))
         }
@@ -346,6 +361,10 @@ final class Transcriber: ObservableObject {
         if let parakeet {
             // Parakeet picks the language itself and has no prompt, so the vocabulary list doesn't apply.
             return try await parakeet.transcribe(samples, memory: memory)
+        }
+        if let cohere {
+            // English only (see ModelOption), and it has no prompt for the vocabulary list.
+            return try await cohere.transcribe(samples)
         }
         guard let kit, let loadedID else { throw TranscriberError.notReady }
         let englishOnly = ModelOption.named(loadedID)?.englishOnly ?? loadedID.hasSuffix(".en")
