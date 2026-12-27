@@ -250,10 +250,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let available = updater.available {
             let update = NSMenuItem(title: "Get WhisperMax \(available.version)…", action: #selector(openWebsite), keyEquivalent: "")
             update.target = self
+            update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
             menu.addItem(update)
         }
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettingsAction), keyEquivalent: ",")
         settingsItem.target = self
+        // macOS 26 gives Quit an icon of its own, which pushed Settings in on its own: give the rest of
+        // this group icons too so they line up.
+        settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         menu.addItem(settingsItem)
         let quit = NSMenuItem(title: "Quit WhisperMax", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(quit)

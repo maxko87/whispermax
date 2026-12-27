@@ -58,37 +58,37 @@ struct ModelOption: Identifiable, Hashable {
         ModelOption(id: parakeetEnglishID,
                     name: "Parakeet v2",
                     sizeLabel: "450 MB",
-                    summary: "The fastest accurate model. Text appears a fraction of a second after you let go, and it's nearly as accurate as Whisper.",
+                    summary: "Fast and accurate. English only.",
                     engine: .parakeet, requiresM2: false, englishOnly: true),
         ModelOption(id: cohereID,
                     name: "Cohere Transcribe 2.0",
                     sizeLabel: "4.3 GB",
-                    summary: "Fewer misheard words than Parakeet v2, so more of your dictations need no fixing. Slower: text appears about a second after you let go.",
+                    summary: "Fewest misheard words. English only, no vocabulary list.",
                     engine: .cohere, requiresM2: false, englishOnly: true),
         ModelOption(id: whisperTurboID,
                     name: "Whisper Large v3 Turbo",
                     sizeLabel: "632 MB",
-                    summary: "The most accurate, including names, numbers and punctuation. Many languages, and uses the vocabulary list.",
+                    summary: "Best for languages other than English.",
                     engine: .whisper, requiresM2: false, englishOnly: false),
         ModelOption(id: parakeetMultilingualID,
                     name: "Parakeet v3",
                     sizeLabel: "470 MB",
-                    summary: "As fast as Parakeet v2, for English and 24 other European languages. A little less accurate on English than v2.",
+                    summary: "Fast. English and 24 other European languages.",
                     engine: .parakeet, requiresM2: false, englishOnly: false),
         ModelOption(id: appleID,
                     name: "Apple Speech",
                     sizeLabel: "built into macOS",
-                    summary: "Instant: text appears the moment you let go. Makes more mistakes on names, numbers and jargon.",
+                    summary: "Instant, but more mistakes on names and numbers.",
                     engine: .apple, requiresM2: false, englishOnly: false),
         ModelOption(id: "openai_whisper-large-v3-v20240930",
                     name: "Whisper Large v3 Turbo, full precision",
                     sizeLabel: "1.6 GB",
-                    summary: "A little better on rare words than Whisper Large v3 Turbo, uses more memory. Needs an M2 or newer.",
+                    summary: "A little better on rare words than Turbo.",
                     engine: .whisper, requiresM2: true, englishOnly: false),
         ModelOption(id: "openai_whisper-large-v3_947MB",
                     name: "Whisper Large v3 (original)",
                     sizeLabel: "948 MB",
-                    summary: "Several times slower. Sometimes better for languages other than English.",
+                    summary: "Slower. Sometimes better outside English.",
                     engine: .whisper, requiresM2: false, englishOnly: false),
     ]
 
@@ -117,13 +117,6 @@ struct ModelOption: Identifiable, Hashable {
         return language == "en" && !usesVocabulary ? parakeetEnglishID : whisperTurboID
     }
 
-    /// A limit worth stating plainly next to the model's name.
-    var caveat: String? {
-        if engine == .cohere { return "English only. Ignores the vocabulary list and names on screen. Needs 16 GB of memory." }
-        guard engine == .parakeet else { return nil }
-        return englishOnly ? "English only. Ignores the vocabulary list." : "Ignores the vocabulary list."
-    }
-
     /// Languages Parakeet v3 knows, among the ones in the Language picker ("" is auto-detect,
     /// which v3 does among its own 25 languages).
     private static let parakeetV3Languages: Set<String> = ["", "en", "es", "fr", "de", "it", "pt", "ru", "uk"]
@@ -142,34 +135,20 @@ struct ModelOption: Identifiable, Hashable {
         return true
     }
 
-    /// How fast this model is on this Mac. Uses the user's own recent dictations when there are a
-    /// few; before that, what was measured on an M1 Max (the same Neural Engine as every M1).
     /// Cohere's model takes about 4.3 GB of memory while the app runs.
     static var hasMemoryForCohere: Bool { ProcessInfo.processInfo.physicalMemory >= 16 * 1024 * 1024 * 1024 }
 
+    /// How soon text appears with this model: the user's own recent dictations once there are a
+    /// few, before that what was measured on an M1 Max (newer chips are at least as fast).
     func speedText(measured: (seconds: Double, count: Int)?) -> String? {
-        let chip = AppInfo.chipName
         if let measured {
-            let seconds = String(format: "%.1f", measured.seconds)
-            return "On your \(chip): text has been ready about \(seconds) seconds after you let go (typical of your last \(measured.count) dictations)."
+            return "Text appears in about \(String(format: "%.1f", measured.seconds)) seconds on this Mac."
         }
-        switch id {
-        case Self.whisperTurboID:
-            return AppInfo.isM1
-                ? "On your \(chip): text appears about 0.8 to 1.2 seconds after you let go."
-                : "On your \(chip): should be faster than the 0.8 to 1.2 seconds measured on an M1. Your real speed shows here after a few dictations."
-        case Self.appleID:
-            return nil
-        case _ where engine == .cohere:
-            return AppInfo.isM1
-                ? "On your \(chip): text appears about 1 second after you let go, up to 4 seconds for dictations over 30 seconds."
-                : "On your \(chip): about the 1 second measured on an M1 and an M4, up to 4 seconds for dictations over 30 seconds. Your real speed shows here after a few dictations."
-        case _ where engine == .parakeet:
-            return AppInfo.isM1
-                ? "On your \(chip): text appears about 0.2 to 0.3 seconds after you let go."
-                : "On your \(chip): should be at least as fast as the 0.2 to 0.3 seconds measured on an M1. Your real speed shows here after a few dictations."
-        default:
-            return "Your speed on this \(chip) shows here after a few dictations."
+        switch engine {
+        case .parakeet: return "Text appears in about 0.3 seconds."
+        case .cohere: return "Text appears in about 1 second."
+        case .whisper where id == Self.whisperTurboID: return "Text appears in about 1 second."
+        default: return nil
         }
     }
 

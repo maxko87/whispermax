@@ -343,11 +343,6 @@ private struct ModelRow: View {
                 Text(unsupportedReason ?? option.summary)
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !unsupported, let caveat = option.caveat {
-                    Text(caveat)
-                        .font(.caption.weight(.medium)).foregroundStyle(.primary.opacity(0.75))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
                 if !unsupported, let speed {
                     Text(speed)
                         .font(.caption).foregroundStyle(.secondary)
@@ -386,8 +381,8 @@ private struct ModelRow: View {
         switch state {
         case .downloading(let id, let p) where id == option.id: return "Downloading… \(Int(p * 100))%"
         case .loading(let id) where id == option.id: return "Optimizing for this Mac. The first time takes a few minutes…"
-        case .ready(let id) where id == option.id: return "In use"
-        default: return downloaded ? (option.engine == .apple ? "Installed" : "Downloaded") : nil
+        // The filled circle shows the model in use, and Use against Download shows what's on this Mac.
+        default: return nil
         }
     }
 }
