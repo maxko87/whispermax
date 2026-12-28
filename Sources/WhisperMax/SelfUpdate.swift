@@ -7,7 +7,7 @@ import WhisperMaxCore
 /// at a quiet moment. Permissions and Open at Login carry over, since the path, bundle ID and
 /// signing team stay the same.
 enum SelfUpdate {
-    enum Failure: Error { case notAllowedURL, download, unzip, notFound, badSignature, wrongVersion }
+    enum Failure: Error { case notAllowedURL, download, unzip, notFound, badSignature, wrongVersion, needsNewerMacOS }
 
     /// Only this project's GitHub releases.
     static let releasePrefix = "https://github.com/maxko87/whispermax/releases/download/"
@@ -43,7 +43,7 @@ enum SelfUpdate {
         return app
     }
 
-    /// Intact, signed by this project, and the version the website announced.
+    /// Intact, signed by this project, the version the website announced, and able to run here.
     static func verify(_ app: URL, version: String) throws {
         var code: SecStaticCode?
         var required: SecRequirement?
@@ -54,11 +54,17 @@ enum SelfUpdate {
         guard SecStaticCodeCheckValidityWithErrors(code, flags, required, nil) == errSecSuccess else { throw Failure.badSignature }
         let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
         guard info?["CFBundleShortVersionString"] as? String == version else { throw Failure.wrongVersion }
+        guard VersionCompare.canRun(on: AppInfo.systemVersion, needing: info?["LSMinimumSystemVersion"] as? String) else { throw Failure.needsNewerMacOS }
     }
 
     /// Swaps the new app into place. The running copy keeps working until it quits.
     static func install(_ app: URL, over target: URL = Bundle.main.bundleURL) throws {
         _ = try FileManager.default.replaceItemAt(target, withItemAt: app)
+        discard(app)
+    }
+
+    /// Clears away a downloaded app and the temporary folder around it.
+    static func discard(_ app: URL) {
         try? FileManager.default.removeItem(at: app.deletingLastPathComponent())
     }
 
@@ -100,7 +106,7 @@ enum SelfUpdate {
                 let (data, _) = try await URLSession.shared.data(from: feed)
                 let release = try JSONDecoder().decode(Updater.Release.self, from: data)
                 let current = NSDictionary(contentsOf: target.appendingPathComponent("Contents/Info.plist"))?["CFBundleShortVersionString"] as? String ?? "0"
-                guard VersionCompare.isNewer(release.version, than: current) else { print("up to date: \(current)"); exit(0) }
+                guard release.isUpdate(to: current) else { print("nothing newer for macOS \(AppInfo.systemVersion): \(current)"); exit(0) }
                 print("can replace: \(canReplace(target))")
                 let app = try await download(version: release.version, from: release.url, replacing: target, anyURL: true)
                 print("verified \(release.version)")

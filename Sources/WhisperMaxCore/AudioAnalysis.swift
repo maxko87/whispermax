@@ -132,4 +132,9 @@ public enum VersionCompare {
         }
         return false
     }
+
+    /// True when macOS `system` is new enough for an app that needs `minimum` (nil: it needs nothing).
+    public static func canRun(on system: String, needing minimum: String?) -> Bool {
+        minimum.map { !isNewer($0, than: system) } ?? true
+    }
 }

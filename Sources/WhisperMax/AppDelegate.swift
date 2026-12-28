@@ -106,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             updater.isBusy = { [weak self] in
                 guard let self else { return false }
                 return self.controller.isRecording || self.controller.pendingTranscriptions > 0
+                    || self.transcriber.isPreparing || Polisher.shared.isPreparing
             }
             updater.start()
         }

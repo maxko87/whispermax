@@ -43,6 +43,13 @@ final class Transcriber: ObservableObject {
     }
     @Published private(set) var downloadedIDs: Set<String> = []
     @Published private(set) var pendingSwitch: PendingSwitch?
+    /// A model is downloading or loading, which quitting would cut short.
+    var isPreparing: Bool {
+        switch state {
+        case .downloading, .loading: return true
+        default: return pendingSwitch != nil
+        }
+    }
 
     private var kit: WhisperKit?
     private var parakeet: ParakeetEngine?

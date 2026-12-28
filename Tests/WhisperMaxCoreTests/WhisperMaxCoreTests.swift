@@ -355,4 +355,11 @@ final class AudioAnalysisTests: XCTestCase {
         XCTAssertFalse(VersionCompare.isNewer("1.0", than: "1.0.0"))
         XCTAssertTrue(VersionCompare.isNewer("1.0.1", than: "1.0"))
     }
+
+    func testUpdateNeedsANewEnoughMacOS() {
+        XCTAssertTrue(VersionCompare.canRun(on: "14.0.0", needing: "14.0"))
+        XCTAssertTrue(VersionCompare.canRun(on: "26.5.1", needing: "14.0"))
+        XCTAssertFalse(VersionCompare.canRun(on: "14.6.1", needing: "15.0"))
+        XCTAssertTrue(VersionCompare.canRun(on: "14.6.1", needing: nil))
+    }
 }

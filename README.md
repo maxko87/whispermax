@@ -105,7 +105,7 @@ and change the bundle id prefix. Bug reports and pull requests are welcome at
 - `scripts/build-appstore.sh`: archives the sandboxed build and uploads it to App Store Connect.
 - `appstore/`: the App Store screenshots (2880x1800) and the HTML they were rendered from.
 - `docs/`: the website at whispermax.app (GitHub Pages), including `version.json`, which running
-  apps check once a day, and `install.sh`.
+  apps check every 6 hours, and `install.sh`.
 
 ## Commands
 
@@ -161,8 +161,10 @@ Both scripts need Xcode signed in to the developer account (Xcode, Settings, Acc
 1. Bump `VERSION`.
 2. `./scripts/build-app.sh` (website build). Then publish the zip and the site:
    `gh release create v$(cat VERSION) dist/WhisperMax.zip --title "WhisperMax $(cat VERSION)"`,
-   commit `docs/version.json`, and push to main. Running apps see the new `version.json` within a
-   day and show "Get WhisperMax x.y". The download button always points at the latest release.
+   commit `docs/version.json`, and push to main. Running apps see the new `version.json` within
+   6 hours and update themselves. To stop a bad release, put the previous `version.json` back: apps
+   that have downloaded it but not installed it yet drop it at their next check. The download button
+   always points at the latest release.
 3. `./scripts/build-appstore.sh` (App Store). In App Store Connect, add a new macOS version, pick
    the processed build, and submit it for review. App Privacy (because of the anonymous usage
    counts): Identifiers, Device ID; Usage Data, Product Interaction; Diagnostics, Other Diagnostic

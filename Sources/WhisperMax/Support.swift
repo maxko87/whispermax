@@ -18,6 +18,11 @@ enum AppInfo {
     static var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
     }
+    /// Like "14.6.1".
+    static var systemVersion: String {
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"
+    }
     static let website = URL(string: "https://whispermax.app")!
     static let versionURL = URL(string: "https://whispermax.app/version.json")!
 
@@ -199,16 +204,27 @@ final class History: ObservableObject {
     func finishSaving() { saving.sync {} }
 }
 
-/// Checks whispermax.app for a newer build once a day.
+/// Checks whispermax.app for a newer build every 6 hours.
 final class Updater: ObservableObject {
-    struct Release: Decodable { let version: String; let url: String? }
+    struct Release: Decodable {
+        let version: String
+        let url: String?
+        let minimumSystemVersion: String?
+
+        /// Newer than `current`, and this macOS can open it.
+        func isUpdate(to current: String) -> Bool {
+            VersionCompare.isNewer(version, than: current)
+                && VersionCompare.canRun(on: AppInfo.systemVersion, needing: minimumSystemVersion)
+        }
+    }
 
     @Published private(set) var available: Release?
     /// A newer version, downloaded and checked, waiting for a quiet moment (`SelfUpdate`).
     @Published private(set) var ready: (release: Release, app: URL)?
     @Published private(set) var downloading: String?
     @Published private(set) var lastChecked: Date?
-    /// True while a dictation is being recorded or transcribed: never restart then.
+    /// True while a dictation is being recorded or transcribed, or a model is downloading or
+    /// loading: never restart by itself then.
     var isBusy: () -> Bool = { false }
     private var timers: [Timer] = []
 
@@ -231,7 +247,14 @@ final class Updater: ObservableObject {
             let release = data.flatMap { try? JSONDecoder().decode(Release.self, from: $0) }
             DispatchQueue.main.async {
                 self.lastChecked = Date()
-                if let release, VersionCompare.isNewer(release.version, than: AppInfo.version) {
+                // No answer (offline, say): what was found before still stands.
+                guard let release else { completion?(false); return }
+                // Pulled or replaced since it was downloaded, so don't install it anymore.
+                if let ready = self.ready, ready.release.version != release.version {
+                    self.ready = nil
+                    SelfUpdate.discard(ready.app)
+                }
+                if release.isUpdate(to: AppInfo.version) {
                     self.available = release
                     self.fetch(release)
                     completion?(true)
@@ -254,13 +277,16 @@ final class Updater: ObservableObject {
             }
             await MainActor.run {
                 self.downloading = nil
-                if let app { self.ready = (release, app) }
+                guard let app else { return }
+                // Pulled or replaced during the download.
+                guard self.available?.version == release.version else { return SelfUpdate.discard(app) }
+                self.ready = (release, app)
             }
         }
     }
 
-    /// Installs once the Mac has had no key press or mouse move for 3 minutes and no dictation is
-    /// under way, so the restart (a few seconds) never gets in the way.
+    /// Installs once the Mac has had no key press or mouse move for 3 minutes and nothing is under
+    /// way (`isBusy`), so the restart (a few seconds) never gets in the way.
     private func installIfQuiet() {
         guard ready != nil, !isBusy(), SelfUpdate.idleSeconds >= 180 else { return }
         installNow()
