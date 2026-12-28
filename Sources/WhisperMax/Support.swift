@@ -204,12 +204,24 @@ final class Updater: ObservableObject {
     struct Release: Decodable { let version: String; let url: String? }
 
     @Published private(set) var available: Release?
+    /// A newer version, downloaded and checked, waiting for a quiet moment (`SelfUpdate`).
+    @Published private(set) var ready: (release: Release, app: URL)?
+    @Published private(set) var downloading: String?
     @Published private(set) var lastChecked: Date?
-    private var timer: Timer?
+    /// True while a dictation is being recorded or transcribed: never restart then.
+    var isBusy: () -> Bool = { false }
+    private var timers: [Timer] = []
+
+    /// A newer version this copy can't install by itself (a folder it can't write to, or the
+    /// download failed): the menu and Settings link to the website instead.
+    var needsManualUpdate: Bool { available != nil && ready == nil && downloading == nil }
 
     func start() {
         check()
-        timer = Timer.scheduledTimer(withTimeInterval: 24 * 3600, repeats: true) { [weak self] _ in self?.check() }
+        timers = [
+            Timer.scheduledTimer(withTimeInterval: 6 * 3600, repeats: true) { [weak self] _ in self?.check() },
+            Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in self?.installIfQuiet() },
+        ]
     }
 
     func check(completion: ((Bool) -> Void)? = nil) {
@@ -221,6 +233,7 @@ final class Updater: ObservableObject {
                 self.lastChecked = Date()
                 if let release, VersionCompare.isNewer(release.version, than: AppInfo.version) {
                     self.available = release
+                    self.fetch(release)
                     completion?(true)
                 } else {
                     self.available = nil
@@ -228,6 +241,41 @@ final class Updater: ObservableObject {
                 }
             }
         }.resume()
+    }
+
+    private func fetch(_ release: Release) {
+        guard SelfUpdate.canReplace(), ready?.release.version != release.version, downloading == nil else { return }
+        downloading = release.version
+        Task {
+            let app: URL?
+            do { app = try await SelfUpdate.download(version: release.version, from: release.url) } catch {
+                NSLog("WhisperMax: update download failed: \(error)")
+                app = nil
+            }
+            await MainActor.run {
+                self.downloading = nil
+                if let app { self.ready = (release, app) }
+            }
+        }
+    }
+
+    /// Installs once the Mac has had no key press or mouse move for 3 minutes and no dictation is
+    /// under way, so the restart (a few seconds) never gets in the way.
+    private func installIfQuiet() {
+        guard ready != nil, !isBusy(), SelfUpdate.idleSeconds >= 180 else { return }
+        installNow()
+    }
+
+    /// Swaps in the downloaded version, then relaunches (or not, when quitting anyway).
+    func installNow(relaunch: Bool = true) {
+        guard let ready else { return }
+        self.ready = nil
+        do {
+            try SelfUpdate.install(ready.app)
+            if relaunch { SelfUpdate.relaunch() }
+        } catch {
+            NSLog("WhisperMax: update install failed: \(error)")
+        }
     }
 }
 

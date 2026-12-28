@@ -267,7 +267,11 @@ struct SettingsView: View {
                 Text("Version \(AppInfo.version)").foregroundStyle(.secondary)
                 if Distribution.isAppStore {
                     EmptyView()
-                } else if let available = updater.available {
+                } else if let ready = updater.ready {
+                    Button("Restart to update to \(ready.release.version)") { updater.installNow() }
+                } else if let version = updater.downloading {
+                    Text("Downloading version \(version)…").foregroundStyle(.secondary).font(.caption)
+                } else if updater.needsManualUpdate, let available = updater.available {
                     Button("Get version \(available.version)") { NSWorkspace.shared.open(AppInfo.website) }
                 } else {
                     Button("Check for updates") {

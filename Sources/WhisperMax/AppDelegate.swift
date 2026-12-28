@@ -103,12 +103,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         if !Distribution.isAppStore {
             offerMoveToApplications()
+            updater.isBusy = { [weak self] in
+                guard let self else { return false }
+                return self.controller.isRecording || self.controller.pendingTranscriptions > 0
+            }
             updater.start()
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         history.finishSaving()
+        updater.installNow(relaunch: false)
 #if !APPSTORE
         AppleDictationShortcut.restore()
 #endif
@@ -277,7 +282,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(recent)
         menu.addItem(.separator())
 
-        if let available = updater.available {
+        if let ready = updater.ready {
+            let update = NSMenuItem(title: "Restart to Update to \(ready.release.version)", action: #selector(updateNowAction), keyEquivalent: "")
+            update.target = self
+            update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+            menu.addItem(update)
+        } else if updater.needsManualUpdate, let available = updater.available {
             let update = NSMenuItem(title: "Get WhisperMax \(available.version)…", action: #selector(openWebsite), keyEquivalent: "")
             update.target = self
             update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
@@ -303,6 +313,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openWebsite() { NSWorkspace.shared.open(AppInfo.website) }
+    @objc private func updateNowAction() { updater.installNow() }
     @objc private func showSettingsAction() { showSettings() }
 
     /// Writes a PNG of each pill state, for checking the design without a live recording.

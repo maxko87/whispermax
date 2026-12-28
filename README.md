@@ -98,7 +98,10 @@ and change the bundle id prefix. Bug reports and pull requests are welcome at
   `WhisperMaxApp` (website, Developer ID, pastes into other apps) and `WhisperMaxStore` (Mac App
   Store, sandboxed, built with the `APPSTORE` flag; see `Distribution` in `Support.swift`).
 - `scripts/build-app.sh`: archives, signs with Developer ID, notarizes, zips into `dist/`, and
-  updates `docs/version.json`.
+  updates `docs/version.json`. The app checks that file every 6 hours, downloads the new zip, checks
+  it is signed by this project's Developer ID, swaps it in after 3 minutes without input (or at
+  quit) and relaunches (`SelfUpdate.swift`). Test it with `WhisperMax --update-test <version.json URL>
+  <copy of WhisperMax.app>`.
 - `scripts/build-appstore.sh`: archives the sandboxed build and uploads it to App Store Connect.
 - `appstore/`: the App Store screenshots (2880x1800) and the HTML they were rendered from.
 - `docs/`: the website at whispermax.app (GitHub Pages), including `version.json`, which running
