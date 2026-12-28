@@ -19,6 +19,13 @@ final class Polisher: ObservableObject {
     }
 
     @Published private(set) var state: State
+    /// The model is downloading or loading, which quitting would cut short.
+    var isPreparing: Bool {
+        switch state {
+        case .downloading, .loading: return true
+        default: return false
+        }
+    }
 
     static let folder = Transcriber.baseFolder.appendingPathComponent("models/smarter-cleanup/qwen3.5-9b-5bit", isDirectory: true)
     /// The model takes about 7 GB of memory while loaded.
