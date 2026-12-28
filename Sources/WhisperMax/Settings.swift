@@ -274,6 +274,9 @@ final class AppSettings: ObservableObject {
 
 enum LoginItem {
     static func set(_ on: Bool) {
+        // A bare test binary would register itself, and macOS would then open it in Terminal at
+        // every login next to the real app. Only the app itself opens at login.
+        guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         let service = SMAppService.mainApp
         do {
             if on, service.status != .enabled { try service.register() }

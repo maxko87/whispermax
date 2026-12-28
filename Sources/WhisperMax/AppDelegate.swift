@@ -205,25 +205,55 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         button.toolTip = status[1]
     }
 
+    private var keyPermissionName: String { Distribution.isAppStore ? "Input Monitoring" : "Accessibility" }
+
     private var statusLine: String {
-        if !permissions.microphoneOK || !permissions.accessibility { return "WhisperMax needs permissions" }
+        if !permissions.microphoneOK { return "Allow microphone access…" }
+        if !permissions.accessibility { return "Allow \(keyPermissionName) access…" }
         switch transcriber.state {
-        case .noModel: return "Choose a speech model"
+        case .noModel: return "Choose a speech model…"
         case .downloading(_, let p): return "Downloading model… \(Int(p * 100))%"
         case .loading: return "Preparing model…"
         case .failed(let message): return message
-        case .ready: return controller.monitor.isRunning ? "Ready. Hold \(settings.hotkey.shortName) to dictate" : (Distribution.isAppStore ? "Waiting for Input Monitoring access" : "Waiting for Accessibility access")
+        case .ready: return controller.monitor.isRunning ? "Ready. Hold \(settings.hotkey.shortName) to dictate" : "Allow \(keyPermissionName) access…"
         }
+    }
+
+    /// What clicking the status line does when something needs fixing; nil when all is well.
+    private var statusFix: Selector? {
+        if !permissions.microphoneOK { return #selector(allowMicrophoneAction) }
+        if !permissions.accessibility { return #selector(allowKeyAccessAction) }
+        switch transcriber.state {
+        case .noModel, .failed: return #selector(showSettingsAction)
+        case .ready where !controller.monitor.isRunning: return #selector(allowKeyAccessAction)
+        default: return nil
+        }
+    }
+
+    @objc private func allowMicrophoneAction() { permissions.requestMicrophone() }
+
+    @objc private func allowKeyAccessAction() {
+        guard permissions.accessibility else { return permissions.requestAccessibility() }
+        // macOS says it's allowed but isn't passing key presses on yet (common right after an
+        // update): show the list so the switch can be turned off and on.
+        let pane = Distribution.isAppStore ? "Privacy_ListenEvent" : "Privacy_Accessibility"
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") { NSWorkspace.shared.open(url) }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let header = NSMenuItem(title: statusLine, action: nil, keyEquivalent: "")
-        header.isEnabled = false
+        // When something needs fixing, the top line says what and fixes it when clicked.
+        let fix = statusFix
+        let header = NSMenuItem(title: statusLine, action: fix, keyEquivalent: "")
+        header.target = self
+        header.isEnabled = fix != nil
+        if fix != nil { header.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil) }
         menu.addItem(header)
-        let hint = NSMenuItem(title: "Double-tap \(settings.hotkey.shortName) for hands-free", action: nil, keyEquivalent: "")
-        hint.isEnabled = false
-        menu.addItem(hint)
+        if fix == nil {
+            let hint = NSMenuItem(title: "Double-tap \(settings.hotkey.shortName) for hands-free", action: nil, keyEquivalent: "")
+            hint.isEnabled = false
+            menu.addItem(hint)
+        }
         menu.addItem(.separator())
 
         let pasteLast = NSMenuItem(title: Distribution.isAppStore ? "Copy Last Dictation" : "Paste Last Dictation",
